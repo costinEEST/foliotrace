@@ -23,6 +23,8 @@
   let anchors = $state<string[]>([]);
   let numbering = $state(localStorage.getItem('foliotrace-numbering') === 'label' ? 'label' : 'pdf');
   let question = $state('');
+  let scope = $state<'book' | 'page'>('book');
+  let askedPage = $state<number>();
   let passages = $state<Passage[]>();
   let claims = $state<Claim[]>();
   let importing = $state(false);
@@ -70,6 +72,7 @@
     passages = undefined;
     claims = undefined;
     question = '';
+    askedPage = undefined;
     goTo(Number.isSafeInteger(initialPage) && initialPage > 0 ? Math.min(initialPage, result.pages) : 1);
   }
 
@@ -197,6 +200,8 @@
     event.preventDefault();
     if (!book || !question.trim() || searching) return;
     const current = ++request;
+    const sourcePage = scope === 'page' ? page : undefined;
+    askedPage = sourcePage;
     searching = true;
     passages = undefined;
     claims = undefined;
@@ -206,7 +211,7 @@
       const query = {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: question }),
+        body: JSON.stringify({ text: question, page: sourcePage }),
       };
       const result = await api<{ passages: Passage[]; claims?: Claim[] }>(`${source}/ask`, query);
       if (current !== request) return;
@@ -288,18 +293,25 @@
     <div class="workspace">
       <section class="questions" aria-labelledby="questions-title">
         <h2 id="questions-title">Ask this book</h2>
-        <form onsubmit={ask}>
+        <form aria-labelledby="questions-title" onsubmit={ask}>
           <label for="question">Question about {book.title}</label>
           <textarea id="question" bind:value={question} required maxlength="2000" rows="3"></textarea>
-          <button type="submit" disabled={searching || !question.trim()}>Ask book</button>
+          <fieldset class="question-scope">
+            <legend>Search scope</legend>
+            <div class="scope-options">
+              <label><input type="radio" name="scope" value="book" bind:group={scope} /> Whole book</label>
+              <label><input type="radio" name="scope" value="page" bind:group={scope} /> Current page (PDF page {page})</label>
+            </div>
+          </fieldset>
+          <button type="submit" disabled={searching || !question.trim()}>{scope === 'book' ? 'Ask book' : 'Ask page'}</button>
         </form>
         <p role="status" class:sr-only={!searching}>
           {searching
-            ? (passages ? 'Generating an answer with Ollama…' : 'Searching the book…')
-            : (claims?.length ? 'Answer ready.' : (claims ? 'Insufficient evidence in this book.' : ''))}
+            ? (passages ? 'Generating an answer with Ollama…' : (askedPage ? `Searching PDF page ${askedPage}…` : 'Searching the book…'))
+            : (claims?.length ? 'Answer ready.' : (claims ? (askedPage ? `Insufficient evidence on PDF page ${askedPage}.` : 'Insufficient evidence in this book.') : ''))}
         </p>
         {#if claims}
-          <h3>Answer</h3>
+          <h3>{askedPage ? `Answer about PDF page ${askedPage}` : 'Answer'}</h3>
           {#each claims as claim (claim)}
             <p class="answer-claim">
               {claim.text}
@@ -308,13 +320,13 @@
               {/each}
             </p>
           {:else}
-            <p>I couldn’t find enough evidence in this book to answer that question.</p>
+            <p>{askedPage ? 'This page has insufficient evidence to answer the question.' : 'I couldn’t find enough evidence in this book to answer that question.'}</p>
           {/each}
         {/if}
         {#if passages?.length}
-          <h3>Passages from the book</h3>
+          <h3>{askedPage ? `Passages from PDF page ${askedPage}` : 'Passages from the book'}</h3>
             <ol>
-              {#each passages as passage (passage.page)}
+              {#each passages as passage (passage)}
                 <li>
                   {#if passage.section}<strong>{passage.section}</strong>{/if}
                   {@render citationLink(passage.page, [passage.excerpt])}

@@ -8,10 +8,15 @@ from typing import Annotated
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints
 from pypdf.errors import PdfReadError
 
-from backend.answers import AnswerUnavailable, answer_book, answer_document_question
+from backend.answers import (
+    AnswerUnavailable,
+    answer_book,
+    answer_document_question,
+    answer_from_passages,
+)
 from backend.library import Library
 from backend.ocr import OcrWord
 
@@ -27,6 +32,7 @@ class Question(BaseModel):
     text: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)
     ]
+    page: Annotated[int, Field(strict=True, ge=1)] | None = None
 
 
 @app.get("/api/books")
@@ -81,7 +87,11 @@ def get_ocr_words(book_id: BookId, page: int) -> list[OcrWord]:
 
 @app.post("/api/books/{book_id}/ask")
 def ask(book_id: BookId, question: Question) -> dict:
-    get_book(book_id)
+    book = get_book(book_id)
+    if question.page is not None:
+        if question.page > book["pages"]:
+            raise HTTPException(422, "PDF page is outside this book.")
+        return {"passages": library.search_page(book_id, question.page, question.text)}
     direct = answer_document_question(library, book_id, question.text)
     if direct is not None:
         return {"passages": [], "claims": direct}
@@ -90,9 +100,16 @@ def ask(book_id: BookId, question: Question) -> dict:
 
 @app.post("/api/books/{book_id}/answer")
 def answer(book_id: BookId, question: Question) -> dict:
-    get_book(book_id)
+    book = get_book(book_id)
+    if question.page is not None and question.page > book["pages"]:
+        raise HTTPException(422, "PDF page is outside this book.")
     try:
-        return {"claims": answer_book(library, book_id, question.text)}
+        if question.page is None:
+            return {"claims": answer_book(library, book_id, question.text)}
+        passages = library.search_page(book_id, question.page, question.text)
+        return {
+            "claims": answer_from_passages(question.text, passages, page=question.page)
+        }
     except AnswerUnavailable as error:
         raise HTTPException(503, str(error)) from error
 

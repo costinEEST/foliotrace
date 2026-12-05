@@ -130,6 +130,11 @@ Start Ollama with the default `qwen3.5:4b` model, open a book, and select
 **Ask book**. Matching passages stay visible while the model works or if
 Ollama is unavailable. Citations link to the original PDF pages.
 
+Choose **Current page** to ask about the physical PDF page shown next to the
+option. The question uses the indexed text from that page, including OCR text
+when available. The submitted page stays fixed if you navigate while the answer
+loads. **Whole book** is the default.
+
 The [local model guide](docs/local-models.md) covers setup, laptop compatibility,
 the model comparison, answer evaluation, and the proposed Qwen4 CUDA setup.
 

@@ -102,6 +102,24 @@ def page_passages(body: str) -> list[str]:
     return passages
 
 
+def passage_query(question: str) -> str:
+    words = re.findall(r"[^\W_]+", question.lower())
+    terms = list(dict.fromkeys(word for word in words if word not in STOP_WORDS))[:32]
+    if not terms:
+        return ""
+    term_set = set(terms)
+    # Give BM25 evidence that adjacent terms belong together while keeping
+    # individual terms available for sections that phrase an idea differently.
+    phrases = list(
+        dict.fromkeys(
+            f"{left} {right}"
+            for left, right in pairwise(words)
+            if left in term_set and right in term_set and left != right
+        )
+    )[:32]
+    return " OR ".join(f'"{term}"' for term in [*terms, *phrases])
+
+
 def passage_table_name(book_id: str) -> str:
     return "book_passages_v1_" + hashlib.sha256(book_id.encode()).hexdigest()
 
@@ -372,23 +390,9 @@ class Library:
     def search(
         self, book_id: str, question: str, *, full_text: bool = False
     ) -> list[dict]:
-        words = re.findall(r"[^\W_]+", question.lower())
-        terms = list(dict.fromkeys(word for word in words if word not in STOP_WORDS))[
-            :32
-        ]
-        if not terms:
+        query = passage_query(question)
+        if not query:
             return []
-        term_set = set(terms)
-        # Give BM25 evidence that adjacent terms belong together while keeping
-        # individual terms available for sections that phrase an idea differently.
-        phrases = list(
-            dict.fromkeys(
-                f"{left} {right}"
-                for left, right in pairwise(words)
-                if left in term_set and right in term_set and left != right
-            )
-        )[:32]
-        query = " OR ".join(f'"{term}"' for term in [*terms, *phrases])
         with self.connect() as db:
             table = book_passage_table(db, book_id)
             ranking = f"ORDER BY bm25({table}, 0, 0, 0.25, 1), page, ordinal"
@@ -419,6 +423,46 @@ class Library:
                         passage["anchors"] = [passage["excerpt"], example]
                         passage["excerpt"] += "\n\n" + example
             return list(hits.values())
+
+    def search_page(self, book_id: str, page: int, question: str) -> list[dict]:
+        query = passage_query(question)
+        with self.connect() as db:
+            table = book_passage_table(db, book_id)
+            select = f"SELECT ordinal, page, section, body AS excerpt FROM {table}"
+            ranked = (
+                db.execute(
+                    f"{select} WHERE {table} MATCH ? AND page = ? "
+                    f"ORDER BY bm25({table}, 0, 0, 0.25, 1), ordinal LIMIT 5",
+                    (query, page),
+                ).fetchall()
+                if query
+                else []
+            )
+            # Fill the remaining slots with page text for deictic questions
+            # such as "Explain this example", which may have no keyword hits.
+            ordered = db.execute(
+                f"{select} WHERE page = ? ORDER BY ordinal LIMIT 5", (page,)
+            )
+            selected = {row["ordinal"]: row for row in [*ranked, *ordered]}
+            ordinals = sorted(list(selected)[:5])
+            passages: list[dict] = []
+            previous = -2
+            for ordinal in ordinals:
+                row = selected[ordinal]
+                excerpt = row["excerpt"]
+                # Keep adjacent fragments in reading order so split headings
+                # and OCR lines can be understood together.
+                if (
+                    ordinal == previous + 1
+                    and len(passages[-1]["excerpt"]) + len(excerpt) <= 1500
+                ):
+                    passages[-1]["excerpt"] += "\n\n" + excerpt
+                else:
+                    passages.append(
+                        {"page": page, "section": row["section"], "excerpt": excerpt}
+                    )
+                previous = ordinal
+            return passages
 
 
 def read_outline(reader: PdfReader) -> tuple[dict[int, str], set[int]]:

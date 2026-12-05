@@ -1,0 +1,71 @@
+import json
+from io import BytesIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+from unittest.mock import patch
+
+from fastapi import HTTPException
+
+from backend.library import Library
+from backend.main import Question, answer, ask
+
+
+class PageScopeTests(TestCase):
+    def setUp(self):
+        directory = self.enterContext(TemporaryDirectory())
+        library = Library(Path(directory))
+        self.book_id = "a" * 64
+        with library.connect() as db, db:
+            db.execute(
+                "INSERT INTO books VALUES (?, 'Example book', 3)", (self.book_id,)
+            )
+            db.executemany(
+                "INSERT INTO passages VALUES (?, ?, '', ?)",
+                [
+                    (self.book_id, 1, "The sundial uses a shadow to show the hour."),
+                    (self.book_id, 2, "This sundial has Roman numerals."),
+                ],
+            )
+        self.enterContext(patch("backend.main.library", library))
+
+    def test_scoped_question_only_sends_selected_page_to_ollama(self):
+        query = Question(text="How does this sundial work?", page=2)
+        self.assertEqual([p["page"] for p in ask(self.book_id, query)["passages"]], [2])
+        whole_book = ask(self.book_id, Question(text=query.text))
+        self.assertEqual({p["page"] for p in whole_book["passages"]}, {1, 2})
+
+        model_claim = {"text": "The sundial has Roman numerals.", "passage_ids": [1]}
+        reply = BytesIO(
+            json.dumps(
+                {"message": {"content": json.dumps({"claims": [model_claim]})}}
+            ).encode()
+        )
+        with patch("backend.answers.urlopen", return_value=reply) as chat:
+            result = answer(self.book_id, query)
+        request = json.loads(chat.call_args.args[0].data)
+        evidence = json.loads(request["messages"][1]["content"])["passages"]
+        self.assertEqual(
+            [p["text"] for p in evidence], ["This sundial has Roman numerals."]
+        )
+        self.assertEqual(result["claims"][0]["pages"], [2])
+
+    def test_scoped_question_falls_back_to_page_text_without_matching_terms(self):
+        query = Question(text="Explain this example", page=2)
+        passages = ask(self.book_id, query)["passages"]
+        self.assertEqual(
+            [p["excerpt"] for p in passages], ["This sundial has Roman numerals."]
+        )
+
+    def test_blank_page_does_not_use_document_metadata_or_call_ollama(self):
+        query = Question(text="How many pages does the PDF have?", page=3)
+        self.assertEqual(ask(self.book_id, query), {"passages": []})
+        with patch("backend.answers.urlopen") as chat:
+            self.assertEqual(answer(self.book_id, query), {"claims": []})
+        chat.assert_not_called()
+
+    def test_page_outside_book_is_rejected_by_both_routes(self):
+        for endpoint in (ask, answer):
+            with self.assertRaises(HTTPException) as error:
+                endpoint(self.book_id, Question(text="Explain this example", page=4))
+            self.assertEqual(error.exception.status_code, 422)
