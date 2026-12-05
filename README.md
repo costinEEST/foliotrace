@@ -46,7 +46,23 @@ Open <http://127.0.0.1:8000>.
 
 ## Import and read PDFs
 
-Choose, drop, or paste a PDF with searchable text.
+Choose, drop, or paste a PDF. Foliotrace uses the embedded text where
+available and runs local OCR on pages with no text or only recognized
+archive footers when Tesseract is installed.
+
+```sh
+# Install Tesseract with English OCR on macOS.
+brew install tesseract
+
+# Check which recognition languages are available.
+tesseract --list-langs
+```
+
+English (`eng`) is the default. Set `FOLIOTRACE_OCR_LANGUAGE` when starting
+FastAPI to use other installed languages, such as `ron+eng` for Romanian and
+English. Upload the same file again to add OCR to a previously imported book
+or to apply a new language setting. Foliotrace refreshes the existing book's
+search index and retains the original PDF and citation links.
 
 Import progress counts processed pages and reaches 100% once the book and its
 search index are saved. The reader tracks two stages, getting the page data
@@ -88,7 +104,7 @@ when starting the app.
 FOLIOTRACE_DATA="/path/to/folio-library" uv run --locked uvicorn backend.main:app
 ```
 
-Verified printed-page mappings and OCR are future work.
+Verified printed-page mappings are future work.
 
 #### Database schema
 
@@ -96,10 +112,11 @@ Verified printed-page mappings and OCR are future work.
 | --- | --- | --- |
 | `books` | `id TEXT PRIMARY KEY`, `title TEXT NOT NULL`, `pages INTEGER NOT NULL` | One row per imported PDF. The ID is the file's SHA-256 hash and `pages` is the physical page count. |
 | `pages` | `book_id TEXT NOT NULL`, `page INTEGER NOT NULL`, `label TEXT` | One row per physical page, with a composite primary key of `(book_id, page)` and an optional embedded PDF label. |
-| `passages` (FTS5) | `book_id`, `page`, `section`, `body` | Stores extracted text by physical page for indexing. FTS5 indexes `section` and `body`. |
+| `book_ocr` | `book_id TEXT PRIMARY KEY`, `language TEXT NOT NULL` | Records the OCR language used on the last completed import with Tesseract available. |
+| `passages` (FTS5) | `book_id`, `page`, `section`, `body` | Stores embedded or OCR text by physical page for indexing. FTS5 indexes `section` and `body`. |
 | `book_passages_v1_<hash>` (FTS5, one per book) | `page`, `ordinal`, `section`, `body` | Derived paragraph and code passages. Search ranks `section` and `body` within this book. |
 
-`pages.book_id` and `passages.book_id` reference the book ID in application
+`pages.book_id`, `book_ocr.book_id`, and `passages.book_id` reference the book ID in application
 code. The schema uses 1-based physical page numbers throughout. The per-book
 index name uses a SHA-256 hash of the book ID, and the index is built from
 `passages` on first search.

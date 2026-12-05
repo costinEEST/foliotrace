@@ -1,16 +1,19 @@
 import hashlib
+import os
 import re
-import shutil
 import sqlite3
 from collections.abc import Iterator
-from contextlib import closing, contextmanager
+from contextlib import ExitStack, closing, contextmanager
 from itertools import pairwise
 from pathlib import Path
+from shutil import copyfileobj, which
 from tempfile import NamedTemporaryFile
 from typing import BinaryIO
 
 from pypdf import PdfReader
 from pypdf.errors import PdfReadError
+
+from backend.ocr import PdfOcr, has_searchable_text
 
 STOP_WORDS = set(
     [
@@ -96,10 +99,14 @@ def page_passages(body: str) -> list[str]:
     return passages
 
 
+def passage_table_name(book_id: str) -> str:
+    return "book_passages_v1_" + hashlib.sha256(book_id.encode()).hexdigest()
+
+
 def book_passage_table(db: sqlite3.Connection, book_id: str) -> str:
     # A separate FTS corpus keeps BM25 statistics local to the selected book.
     # Both the identifier and the rebuild version are controlled here.
-    table = "book_passages_v1_" + hashlib.sha256(book_id.encode()).hexdigest()
+    table = passage_table_name(book_id)
     existing = "SELECT 1 FROM sqlite_schema WHERE name = ?"
     if not db.execute(existing, (table,)).fetchone():
         with db:
@@ -109,19 +116,23 @@ def book_passage_table(db: sqlite3.Connection, book_id: str) -> str:
                     f"CREATE VIRTUAL TABLE {table} USING fts5("
                     "page UNINDEXED, ordinal UNINDEXED, section, body, tokenize='porter unicode61')"
                 )
-                pages = db.execute(
-                    "SELECT page, section, body FROM passages WHERE book_id = ? ORDER BY page",
-                    (book_id,),
-                )
-                db.executemany(
-                    f"INSERT INTO {table} VALUES (?, ?, ?, ?)",
-                    (
-                        (row["page"], position, row["section"], passage)
-                        for row in pages
-                        for position, passage in enumerate(page_passages(row["body"]))
-                    ),
-                )
+                populate_passage_table(db, table, book_id)
     return table
+
+
+def populate_passage_table(db: sqlite3.Connection, table: str, book_id: str) -> None:
+    pages = db.execute(
+        "SELECT page, section, body FROM passages WHERE book_id = ? ORDER BY page",
+        (book_id,),
+    )
+    db.executemany(
+        f"INSERT INTO {table} VALUES (?, ?, ?, ?)",
+        (
+            (row["page"], position, row["section"], passage)
+            for row in pages
+            for position, passage in enumerate(page_passages(row["body"]))
+        ),
+    )
 
 
 class Library:
@@ -141,6 +152,9 @@ class Library:
                     book_id TEXT NOT NULL, page INTEGER NOT NULL, label TEXT,
                     PRIMARY KEY (book_id, page)
                 );
+                CREATE TABLE IF NOT EXISTS book_ocr (
+                    book_id TEXT PRIMARY KEY, language TEXT NOT NULL
+                );
                 CREATE VIRTUAL TABLE IF NOT EXISTS passages USING fts5(
                     book_id UNINDEXED, page UNINDEXED, section, body,
                     tokenize='porter unicode61'
@@ -159,10 +173,21 @@ class Library:
                 author = " ".join((metadata.author or "").split()) if metadata else ""
                 if not author or author.casefold() in {"unknown", "anonymous", "n/a"}:
                     return None
-                name = re.compile(rf"(?<!\w){re.escape(author)}(?!\w)", re.I)
+                # OCR can omit the period after an initial.
+                name = re.compile(
+                    rf"(?<!\w){re.escape(author.removesuffix('.'))}(?!\w)", re.I
+                )
                 for number, page in enumerate(reader.pages[:6], start=1):
                     if name.search(" ".join(page.extract_text().split())):
                         return author, number
+                with self.connect() as db:
+                    for row in db.execute(
+                        "SELECT page, body FROM passages WHERE book_id = ? AND page <= 6 "
+                        "ORDER BY page",
+                        (book_id,),
+                    ):
+                        if name.search(" ".join(row["body"].split())):
+                            return author, row["page"]
                 return author, None
         except OSError, PdfReadError:
             return None
@@ -196,13 +221,23 @@ class Library:
 
     def import_pdf_events(self, stream: BinaryIO, filename: str) -> Iterator[dict]:
         self.directory.mkdir(parents=True, exist_ok=True)
-        with NamedTemporaryFile(dir=self.directory, suffix=".pdf") as upload:
-            shutil.copyfileobj(stream, upload)
+        with (
+            NamedTemporaryFile(dir=self.directory, suffix=".pdf") as upload,
+            ExitStack() as cleanup,
+        ):
+            copyfileobj(stream, upload)
             upload.flush()
             upload.seek(0)
             with open(upload.name, "rb") as source:
                 book_id = hashlib.file_digest(source, "sha256").hexdigest()
-            if existing := self.book(book_id):
+            executable = which("tesseract")
+            language = os.environ.get("FOLIOTRACE_OCR_LANGUAGE", "eng")
+            existing = self.book(book_id)
+            with self.connect() as db:
+                indexed = db.execute(
+                    "SELECT language FROM book_ocr WHERE book_id = ?", (book_id,)
+                ).fetchone()
+            if existing and (not executable or (indexed and indexed[0] == language)):
                 yield {"type": "complete", "book": existing}
                 return
 
@@ -223,26 +258,38 @@ class Library:
             sections, reference_pages = read_outline(reader)
             passages = []
             section = ""
+            ocr = None
             yield {"type": "pages", "processed": 0, "total": page_count}
             for number, page in enumerate(reader.pages, start=1):
                 section = sections.get(number, section)
                 if number not in reference_pages:
                     body = page.extract_text(extraction_mode="layout").strip()
+                    if not has_searchable_text(body):
+                        if executable:
+                            if ocr is None:
+                                ocr = PdfOcr(upload.name, executable, language)
+                                cleanup.callback(ocr.close)
+                            body = ocr.read_page(number)
+                        else:
+                            body = ""
                     if body:
                         passages.append((book_id, number, section, body))
                 yield {"type": "pages", "processed": number, "total": page_count}
             if not passages:
-                raise ValueError(
-                    "This PDF has no searchable text. Scanned PDFs need OCR."
-                )
+                if not executable:
+                    raise ValueError(
+                        "This PDF has no searchable text. Install Tesseract to import scans."
+                    )
+                raise ValueError("This PDF has no text that Tesseract could recognize.")
 
             yield {"type": "saving"}
             destination = self.pdf_path(book_id)
             with self.connect() as db, db:
                 db.execute("BEGIN IMMEDIATE")
-                if not db.execute(
-                    "SELECT 1 FROM books WHERE id = ?", (book_id,)
-                ).fetchone():
+                saved = db.execute(
+                    "SELECT title FROM books WHERE id = ?", (book_id,)
+                ).fetchone()
+                if not saved:
                     db.execute(
                         "INSERT INTO books VALUES (?, ?, ?)",
                         (book_id, title, page_count),
@@ -254,10 +301,25 @@ class Library:
                             for number, label in enumerate(labels, start=1)
                         ),
                     )
-                    db.executemany("INSERT INTO passages VALUES (?, ?, ?, ?)", passages)
                     upload.seek(0)
                     with destination.open("wb") as output:
-                        shutil.copyfileobj(upload, output)
+                        copyfileobj(upload, output)
+                else:
+                    title = saved["title"]
+                if not saved or executable:
+                    db.execute("DELETE FROM passages WHERE book_id = ?", (book_id,))
+                    db.executemany("INSERT INTO passages VALUES (?, ?, ?, ?)", passages)
+                    table = passage_table_name(book_id)
+                    if db.execute(
+                        "SELECT 1 FROM sqlite_schema WHERE name = ?", (table,)
+                    ).fetchone():
+                        db.execute(f"DELETE FROM {table}")
+                        populate_passage_table(db, table, book_id)
+                    if executable:
+                        db.execute(
+                            "INSERT OR REPLACE INTO book_ocr VALUES (?, ?)",
+                            (book_id, language),
+                        )
             yield {
                 "type": "complete",
                 "book": {
