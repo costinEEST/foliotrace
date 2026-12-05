@@ -14,7 +14,15 @@
   let highlights = $state<PassageHighlight[]>([]);
   let scrolledTerms: string[] | undefined;
   let width = $state(0);
+  let textOpen = $state(false);
+  let pageText = $state<string>();
+  let textError = $state(false);
   GlobalWorkerOptions.workerSrc = worker;
+
+  async function getOcrWords(number: number, signal: AbortSignal): Promise<OcrWord[]> {
+    const response = await fetch(`${url}/ocr/${number}`, { signal });
+    return response.ok ? response.json() : [];
+  }
 
   onMount(() => {
     const loading = getDocument({ url });
@@ -23,6 +31,36 @@
   });
 
   let documentTask = $state.raw<ReturnType<typeof getDocument>>();
+  $effect(() => {
+    const task = documentTask;
+    const number = page;
+    if (!textOpen || !task) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    pageText = undefined;
+    textError = false;
+    void (async () => {
+      try {
+        const pdf = await task.promise;
+        const sheet = await pdf.getPage(number);
+        const [content, words] = await Promise.all([
+          sheet.getTextContent(),
+          getOcrWords(number, signal).catch(() => []),
+        ]);
+        if (signal.aborted) return;
+        pageText = words.length
+          ? words.map(([word], index) => {
+              const next = words[index + 1];
+              return word + (next && Math.abs(next[2] - words[index][2]) > words[index][4] ? '\n' : ' ');
+            }).join('').trim()
+          : content.items.map(item => 'str' in item ? item.str + (item.hasEOL ? '\n' : ' ') : '').join('').trim();
+      } catch {
+        if (!signal.aborted) textError = true;
+      }
+    })();
+    return () => controller.abort();
+  });
+
   $effect(() => {
     const task = documentTask;
     const number = page;
@@ -56,9 +94,7 @@
               .then(content => passageHighlights(content, viewport, terms)).catch(() => []);
             if (native.length || abort.signal.aborted) return native;
             try {
-              const response = await fetch(`${url}/ocr/${number}`, { signal: abort.signal });
-              if (!response.ok) return [];
-              const words: OcrWord[] = await response.json();
+              const words = await getOcrWords(number, abort.signal);
               return ocrHighlights(words, terms);
             } catch {
               return [];
@@ -93,6 +129,21 @@
   });
 </script>
 
+<details class="page-text" ontoggle={(event) => { textOpen = event.currentTarget.open; }}>
+  <summary>Read page text</summary>
+  {#if textOpen}
+    {#if textError}
+      <div role="alert">This page’s text could not be loaded.</div>
+    {:else if pageText === undefined}
+      <div role="status">Loading text for PDF page {page}…</div>
+    {:else if pageText}
+      <div class="page-transcript"><h3>PDF page {page} text</h3><div>{pageText}</div></div>
+    {:else}
+      <div role="status">Text is unavailable for PDF page {page}.</div>
+    {/if}
+  {/if}
+</details>
+
 <div class="paper" bind:this={paper} bind:clientWidth={width}>
   {#if busy}
     <div class="loading-progress page-progress" class:over-page={renderedPage !== undefined}>
@@ -114,11 +165,12 @@
     width="612"
     height="792"
     class:unavailable={!!error}
+    aria-label={`PDF page ${renderedPage ?? page}`}
     aria-hidden={busy || !!error}
   >PDF page {renderedPage ?? page}</canvas>
   {#if !error}
     <div class="passage-highlights" aria-hidden="true">
-      {#each highlights as highlight}
+      {#each highlights as highlight (highlight)}
         <span class="passage-highlight"
           style:left={`${highlight.left}%`}
           style:top={`${highlight.top}%`}
@@ -130,6 +182,7 @@
   {/if}
   <span class="sr-only" role="status">{!busy && !error && highlights.length ? `Source passage highlighted on PDF page ${renderedPage}.` : ''}</span>
 </div>
+
 
 <style>
   .paper { position: relative; background: white; color: #17233a; }
@@ -158,6 +211,20 @@
     outline: 2px solid black;
     outline-offset: 2px;
     transform-origin: top left;
+  }
+  .page-text { margin-block-end: 0.75rem; }
+  .page-text summary {
+    min-block-size: 2.75rem;
+    padding: 0.5rem 0.75rem;
+    box-sizing: border-box;
+    border: 1px solid var(--control-border);
+    border-radius: 0.5rem;
+    cursor: pointer;
+  }
+  .page-text > div { padding: 0.75rem; }
+  .page-transcript > div { white-space: pre-wrap; overflow-wrap: anywhere; }
+  @media (prefers-reduced-motion: reduce) {
+    .over-page { animation: none; opacity: 1; }
   }
   @media (forced-colors: active) {
     .passage-highlight {

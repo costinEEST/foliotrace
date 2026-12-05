@@ -17,6 +17,7 @@ from backend.answers import (
     answer_document_question,
     answer_from_passages,
     direct_passage_answer,
+    ollama_model,
     prepare_generation,
 )
 from backend.library import Library
@@ -35,6 +36,11 @@ class Question(BaseModel):
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)
     ]
     page: Annotated[int, Field(strict=True, ge=1)] | None = None
+
+
+@app.get("/api/settings")
+def settings() -> dict[str, str]:
+    return {"ollama_model": ollama_model()}
 
 
 @app.get("/api/books")

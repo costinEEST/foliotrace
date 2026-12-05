@@ -29,6 +29,11 @@
   let page = $state(1);
   let anchors = $state<string[]>([]);
   let numbering = $state(localStorage.getItem('foliotrace-numbering') === 'label' ? 'label' : 'pdf');
+  let preferredEngine = $state(localStorage.getItem('foliotrace-answer-engine') === 'ollama' ? 'ollama' : 'auto');
+  let ollamaModel = $state<string>();
+  let settingsDrawer: HTMLDialogElement;
+  let settingsOpen = $state(false);
+  let pressedOutside = false;
   let question = $state('');
   let scope = $state<'book' | 'page'>('book');
   let askedPage = $state<number>();
@@ -59,6 +64,26 @@
   let printedLabel = $derived(book?.labels[page - 1]);
   let pdfUrl = $derived(book ? `/api/books/${book.id}/pdf` : '');
 
+  function openSettings() {
+    pressedOutside = false;
+    settingsDrawer.showModal();
+    settingsOpen = true;
+  }
+
+  function outsideSettings(event: PointerEvent) {
+    const { left, right, top, bottom } = settingsDrawer.getBoundingClientRect();
+    return event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom;
+  }
+
+  function settingsPointerDown(event: PointerEvent) {
+    pressedOutside = !('closedBy' in HTMLDialogElement.prototype) && event.target === settingsDrawer && outsideSettings(event);
+  }
+
+  function settingsPointerUp(event: PointerEvent) {
+    if (pressedOutside && event.target === settingsDrawer && outsideSettings(event)) settingsDrawer.close();
+    pressedOutside = false;
+  }
+
   async function api<T>(url: string, init?: RequestInit): Promise<T> {
     const response = await fetch(url, init);
     if (!response.ok) {
@@ -73,6 +98,9 @@
   }
 
   onMount(() => {
+    void api<{ ollama_model: string }>('/api/settings').then(settings => {
+      ollamaModel = settings.ollama_model;
+    }).catch(() => undefined);
     void (async () => {
       try {
         books = await api('/api/books');
@@ -307,7 +335,7 @@
       body: JSON.stringify({ text: question, page: sourcePage }),
     };
     try {
-      const availability = await browserAvailability();
+      const availability = preferredEngine === 'ollama' ? 'unavailable' : await browserAvailability();
       if (current !== request) return;
       chromeState = availability;
       const result = await api<{ passages: Passage[]; claims?: Claim[]; browser_prompt?: BrowserPrompt }>(
@@ -352,40 +380,74 @@
 
 <svelte:window onpaste={pasteFile} />
 
+<a href="#main-content" class="skip-link">Skip to content</a>
 <header class="top">
-  <h1 class="brand"><img src="/logo.svg" alt="" width="40" height="40" />Foliotrace</h1>
-  <div class="library">
-    {#if books.length}
-      <label>Book
-        <select value={book?.id ?? ''} onchange={(event) => {
-          void openBook(event.currentTarget.value).catch(report);
-        }}>
-          <option value="" disabled>Choose a book</option>
-          {#each books as entry (entry.id)}
-            <option value={entry.id}>{entry.title}</option>
-          {/each}
-        </select>
-      </label>
-    {/if}
-    <section
-      class="pdf-import"
-      class:dragging={dragDepth > 0 && !importing}
-      aria-label="PDF import"
+  <div class="top-inner">
+    <h1 class="brand"><img src="/logo.svg" alt="" width="36" height="36" />Foliotrace</h1>
+    <div class="book-picker">
+      <label class="sr-only" for="active-book">Book</label>
+      <select id="active-book" name="book" value={book?.id ?? ''} title={book?.title ?? ''}
+        disabled={!books.length}
+        onchange={(event) => void openBook(event.currentTarget.value).catch(report)}>
+        <button type="button"><selectedcontent></selectedcontent></button>
+        <option value="" disabled>{books.length ? 'Choose a book' : 'No books imported'}</option>
+        {#each books as entry (entry.id)}
+          <option value={entry.id}>{entry.title}</option>
+        {/each}
+      </select>
+    </div>
+    <input bind:this={fileInput} type="file" accept=".pdf,application/pdf" onchange={chooseFile} hidden />
+    <button
+      class={['pdf-import choose-pdf', { dragging: dragDepth > 0 && !importing }]}
+      type="button" disabled={importing} aria-labelledby="pdf-import-label" aria-describedby="pdf-import-help"
+      onclick={() => fileInput.click()}
       ondragenter={dragEnter}
       ondragover={allowFileDrop}
       ondragleave={() => { dragDepth = Math.max(0, dragDepth - 1); }}
       ondrop={dropFile}
     >
-      <input bind:this={fileInput} type="file" accept=".pdf,application/pdf" onchange={chooseFile} hidden />
-      <button class="choose-pdf" type="button" disabled={importing} aria-describedby="pdf-import-help" onclick={() => fileInput.click()}>
-        Choose PDF
-      </button>
-      <span id="pdf-import-help">Or drop a PDF here or paste a copied PDF file.</span>
-    </section>
+      <span id="pdf-import-label">{dragDepth > 0 && !importing ? 'Drop PDF' : 'Import PDF'}</span>
+      <span id="pdf-import-help" class="import-help">{dragDepth > 0 && !importing ? 'Release to import' : 'Drop or paste a PDF'}</span>
+    </button>
+    <button class="settings-toggle" type="button" aria-haspopup="dialog" aria-controls="settings-drawer"
+      aria-expanded={settingsOpen} onclick={openSettings}>Settings</button>
   </div>
 </header>
 
-<main>
+<dialog id="settings-drawer" class="settings-drawer" bind:this={settingsDrawer}
+  aria-labelledby="settings-title" closedby="any" onclose={() => { settingsOpen = false; }}
+  onpointerdown={settingsPointerDown} onpointerup={settingsPointerUp}
+  onpointercancel={() => { pressedOutside = false; }}>
+  <div class="drawer-header">
+    <h2 id="settings-title">Settings</h2>
+    <form method="dialog">
+      <!-- svelte-ignore a11y_autofocus (Focus is moved only when the user opens the modal.) -->
+      <button type="submit" autofocus>Close</button>
+    </form>
+  </div>
+  <div class="drawer-content">
+    <div class="setting">
+      <label for="page-numbering">Page numbering</label>
+      <select id="page-numbering" name="numbering" bind:value={numbering} aria-describedby="numbering-help"
+        onchange={(event) => localStorage.setItem('foliotrace-numbering', event.currentTarget.value)}>
+        <option value="pdf">PDF pages</option>
+        <option value="label">Book pages (PDF labels)</option>
+      </select>
+      <p id="numbering-help">PDF page numbers count from the first page of the file. Book pages use labels embedded in the PDF when available.</p>
+    </div>
+    <div class="setting">
+      <label for="answer-engine">Answer engine</label>
+      <select id="answer-engine" name="engine" bind:value={preferredEngine} aria-describedby="answer-engine-help"
+        onchange={(event) => localStorage.setItem('foliotrace-answer-engine', event.currentTarget.value)}>
+        <option value="auto">Automatic (Chrome Prompt API)</option>
+        <option value="ollama">Ollama{ollamaModel ? ` (${ollamaModel})` : ''}</option>
+      </select>
+      <p id="answer-engine-help">Automatic uses the <a href="https://developer.chrome.com/docs/ai/prompt-api" target="_blank" rel="noopener">Chrome Prompt API<span class="sr-only"> (opens in a new tab)</span></a> (Gemini Nano) when available. Otherwise, it uses Ollama.</p>
+    </div>
+  </div>
+</dialog>
+
+<main id="main-content" tabindex="-1">
   <span class="sr-only" role="status">{importStatus}</span>
   {#if importing}
     <div class="loading-progress import-progress">
@@ -418,7 +480,7 @@
           </fieldset>
           <button type="submit" disabled={searching || !question.trim()}>{scope === 'book' ? 'Ask book' : 'Ask page'}</button>
         </form>
-        <p role="status" class:sr-only={!searching}>
+        <p role="status" class={{ 'sr-only': !searching }}>
           {searching ? progressText
             : (claims?.length ? 'Answer ready.' : (claims ? (askedPage ? `Insufficient evidence on PDF page ${askedPage}.` : 'Insufficient evidence in this book.') : ''))}
         </p>
@@ -474,6 +536,7 @@
         <div class="toolbar">
           <div class="navigation">
             <button type="button" disabled={page === 1} onclick={() => goTo(page - 1)}>Previous</button>
+            <button type="button" disabled={page === book.pages} onclick={() => goTo(page + 1)}>Next</button>
             <form onsubmit={(event) => {
               event.preventDefault();
               const value = Number(new FormData(event.currentTarget).get('page'));
@@ -482,17 +545,7 @@
               <label>Go to PDF page <input name="page" type="number" min="1" max={book.pages} value={page} required /></label>
               <button type="submit">Go</button>
             </form>
-            <button type="button" disabled={page === book.pages} onclick={() => goTo(page + 1)}>Next</button>
           </div>
-          <label>Page numbering
-            <select bind:value={numbering} aria-describedby="numbering-help" onchange={(event) => {
-              localStorage.setItem('foliotrace-numbering', event.currentTarget.value);
-            }}>
-              <option value="pdf">PDF pages</option>
-              <option value="label">Book pages (PDF labels)</option>
-            </select>
-          </label>
-          <p id="numbering-help">PDF pages count from the first page of the file. The book-page option uses labels embedded in the PDF when available.</p>
           <p aria-live="polite">PDF page {page} of {book.pages}{printedLabel ? ` · PDF label ${printedLabel}` : ''}</p>
           <a href={`${pdfUrl}#page=${page}`} target="_blank" rel="noopener">Open original PDF</a>
         </div>
@@ -500,6 +553,6 @@
       </section>
     </div>
   {:else}
-    <p>Import a PDF to search its text and open citations on the original pages.</p>
+    <p class="empty-library">Import a PDF to search its text and open citations on the original pages.</p>
   {/if}
 </main>

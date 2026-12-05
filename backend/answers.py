@@ -39,6 +39,10 @@ class AnswerUnavailable(Exception):
     """The local model did not produce a usable answer."""
 
 
+def ollama_model() -> str:
+    return os.environ.get("FOLIOTRACE_OLLAMA_MODEL", "qwen3.5:4b")
+
+
 def answer_author_question(
     library: Library, book_id: str, question: str
 ) -> list[dict] | None:
@@ -185,7 +189,7 @@ def answer_from_passages(
     if direct is not None:
         return direct
     instructions, payload, schema = prepare_generation(question, passages, page=page)
-    model = os.environ.get("FOLIOTRACE_OLLAMA_MODEL", "qwen3.5:4b")
+    model = ollama_model()
     request = Request(
         CHAT_URL,
         data=json.dumps(

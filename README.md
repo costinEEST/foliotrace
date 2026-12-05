@@ -12,6 +12,7 @@ and search run locally.
 - [Run locally](#run-locally)
   - [Start with tools already installed](#start-with-tools-already-installed)
   - [Manual setup](#manual-setup)
+  - [Check, stop, and restart the local server](#check-stop-and-restart-the-local-server)
 - [Import and read PDFs](#import-and-read-pdfs)
   - [PDF numbering](#pdf-numbering)
   - [Local storage](#local-storage)
@@ -116,6 +117,45 @@ uv run --locked uvicorn backend.main:app
 
 Open <http://127.0.0.1:8000>.
 
+### Check, stop, and restart the local server
+
+If the terminal that started Foliotrace is still open, press **Ctrl+C** there.
+Otherwise, find the process listening on port `8000`. Substitute your port if
+you started Foliotrace on a different one.
+
+**macOS and Linux**
+
+```sh
+lsof -nP -iTCP:8000 -sTCP:LISTEN
+# Replace 12345 with the listener's PID and check that it is Foliotrace.
+ps -p 12345 -o pid,ppid,command
+# Stop the verified Uvicorn process gracefully.
+kill -TERM 12345
+```
+
+On Linux, use `ss -ltnp 'sport = :8000'` if `lsof` is unavailable. If you
+started Uvicorn with `--reload`, stop its verified parent reloader if it still
+owns the listener.
+
+**Windows PowerShell**
+
+```powershell
+Get-NetTCPConnection -LocalPort 8000 -State Listen | Select-Object LocalAddress, OwningProcess
+# Replace 12345 with OwningProcess and check the command line.
+Get-CimInstance Win32_Process -Filter 'ProcessId = 12345' | Select-Object CommandLine
+Stop-Process -Id 12345
+```
+
+Run the listener check again to confirm the port is free. To restart, reopen
+the launcher you used originally or run the manual start command from the
+project root. Rebuild the frontend first if you changed its source files.
+
+```sh
+uv run --locked uvicorn backend.main:app
+```
+
+Open <http://127.0.0.1:8000> to verify the app is running.
+
 ## Import and read PDFs
 
 Choose, drop, or paste a PDF. Foliotrace uses the embedded text where
@@ -144,12 +184,15 @@ descriptions, and PDF import announces when it completes.
 
 ### PDF numbering
 
-Citations use the physical, 1-based PDF page as their destination. The reader can
-display embedded PDF page labels, which often correspond to printed pages.
+Citations use the physical, 1-based PDF page as their destination. Use
+**Settings → Page numbering** to display embedded PDF labels in citations.
+These often correspond to printed pages.
 When a label is unavailable, the citation displays the physical page.
 Embedded labels can be inspected in the reader alongside the physical page.
 Click a citation to open its page. When Foliotrace can uniquely locate the
 passage in the PDF text, it highlights the match and scrolls it into view.
+Use **Read page text** above the preview to read or copy the PDF text or saved
+OCR text for the current page.
 On scanned pages, a unique match in the OCR text uses the saved word positions
 to highlight the passage. Ambiguous or unmatched passages open at the cited page.
 
@@ -202,7 +245,8 @@ Open a book and select **Ask book**. On a compatible Google Chrome profile,
 Foliotrace prefers Chrome's on-device model. When the model needs a one-time
 download, Foliotrace shows the retrieved passages and asks before starting
 setup. You can answer with Ollama while setup is pending or retry with Ollama
-if Chrome AI fails.
+if Chrome AI fails. To prefer Ollama for future questions, choose it under
+**Settings → Answer engine**.
 
 Other browsers and Chrome profiles where the model is unavailable use Ollama
 with `qwen3.5:4b` by default. If Ollama is offline, start it and use
