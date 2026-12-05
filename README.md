@@ -61,8 +61,9 @@ tesseract --list-langs
 English (`eng`) is the default. Set `FOLIOTRACE_OCR_LANGUAGE` when starting
 FastAPI to use other installed languages, such as `ron+eng` for Romanian and
 English. Upload the same file again to add OCR to a previously imported book
-or to apply a new language setting. Foliotrace refreshes the existing book's
-search index and retains the original PDF and citation links.
+or to apply a new language setting. Re-upload books imported with an older OCR
+version to add word positions for citation highlights. Foliotrace refreshes the
+existing book's search index and retains the original PDF and citation links.
 
 Import progress counts processed pages and reaches 100% once the book and its
 search index are saved. The reader tracks two stages, getting the page data
@@ -77,7 +78,8 @@ When a label is unavailable, the citation displays the physical page.
 Embedded labels can be inspected in the reader alongside the physical page.
 Click a citation to open its page. When Foliotrace can uniquely locate the
 passage in the PDF text, it highlights the match and scrolls it into view.
-Image-only pages and unmatched passages open at the cited page.
+On scanned pages, a unique match in the OCR text uses the saved word positions
+to highlight the passage. Ambiguous or unmatched passages open at the cited page.
 
 ### Local storage
 
@@ -112,11 +114,12 @@ Verified printed-page mappings are future work.
 | --- | --- | --- |
 | `books` | `id TEXT PRIMARY KEY`, `title TEXT NOT NULL`, `pages INTEGER NOT NULL` | One row per imported PDF. The ID is the file's SHA-256 hash and `pages` is the physical page count. |
 | `pages` | `book_id TEXT NOT NULL`, `page INTEGER NOT NULL`, `label TEXT` | One row per physical page, with a composite primary key of `(book_id, page)` and an optional embedded PDF label. |
-| `book_ocr` | `book_id TEXT PRIMARY KEY`, `language TEXT NOT NULL` | Records the OCR language used on the last completed import with Tesseract available. |
+| `book_ocr` | `book_id TEXT PRIMARY KEY`, `language TEXT NOT NULL`, `layout_version INTEGER NOT NULL` | Records the OCR language and word-position format used by the last completed OCR import. |
+| `ocr_pages` | `book_id TEXT NOT NULL`, `page INTEGER NOT NULL`, `words TEXT NOT NULL` | Stores recognized words and normalized bounding boxes as JSON, keyed by book and physical page. |
 | `passages` (FTS5) | `book_id`, `page`, `section`, `body` | Stores embedded or OCR text by physical page for indexing. FTS5 indexes `section` and `body`. |
 | `book_passages_v1_<hash>` (FTS5, one per book) | `page`, `ordinal`, `section`, `body` | Derived paragraph and code passages. Search ranks `section` and `body` within this book. |
 
-`pages.book_id`, `book_ocr.book_id`, and `passages.book_id` reference the book ID in application
+`pages.book_id`, `book_ocr.book_id`, `ocr_pages.book_id`, and `passages.book_id` reference the book ID in application
 code. The schema uses 1-based physical page numbers throughout. The per-book
 index name uses a SHA-256 hash of the book ID, and the index is built from
 `passages` on first search.

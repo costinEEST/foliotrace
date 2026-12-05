@@ -1,4 +1,5 @@
 import hashlib
+import json
 import os
 import re
 import sqlite3
@@ -13,7 +14,9 @@ from typing import BinaryIO
 from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 
-from backend.ocr import PdfOcr, has_searchable_text
+from backend.ocr import OcrWord, PdfOcr, has_searchable_text
+
+OCR_LAYOUT_VERSION = 1
 
 STOP_WORDS = set(
     [
@@ -153,17 +156,39 @@ class Library:
                     PRIMARY KEY (book_id, page)
                 );
                 CREATE TABLE IF NOT EXISTS book_ocr (
-                    book_id TEXT PRIMARY KEY, language TEXT NOT NULL
+                    book_id TEXT PRIMARY KEY, language TEXT NOT NULL,
+                    layout_version INTEGER NOT NULL DEFAULT 0
+                );
+                CREATE TABLE IF NOT EXISTS ocr_pages (
+                    book_id TEXT NOT NULL, page INTEGER NOT NULL, words TEXT NOT NULL,
+                    PRIMARY KEY (book_id, page)
                 );
                 CREATE VIRTUAL TABLE IF NOT EXISTS passages USING fts5(
                     book_id UNINDEXED, page UNINDEXED, section, body,
                     tokenize='porter unicode61'
                 );
             """)
+            columns = "SELECT 1 FROM pragma_table_info('book_ocr') WHERE name = 'layout_version'"
+            if not db.execute(columns).fetchone():
+                with db:
+                    db.execute("BEGIN IMMEDIATE")
+                    if not db.execute(columns).fetchone():
+                        db.execute(
+                            "ALTER TABLE book_ocr ADD COLUMN layout_version "
+                            "INTEGER NOT NULL DEFAULT 0"
+                        )
             yield db
 
     def pdf_path(self, book_id: str) -> Path:
         return self.directory / f"{book_id}.pdf"
+
+    def ocr_words(self, book_id: str, page: int) -> list[OcrWord]:
+        with self.connect() as db:
+            row = db.execute(
+                "SELECT words FROM ocr_pages WHERE book_id = ? AND page = ?",
+                (book_id, page),
+            ).fetchone()
+            return json.loads(row["words"]) if row else []
 
     def author_evidence(self, book_id: str) -> tuple[str, int | None] | None:
         try:
@@ -235,9 +260,11 @@ class Library:
             existing = self.book(book_id)
             with self.connect() as db:
                 indexed = db.execute(
-                    "SELECT language FROM book_ocr WHERE book_id = ?", (book_id,)
+                    "SELECT 1 FROM book_ocr WHERE book_id = ? AND language = ? "
+                    "AND layout_version = ?",
+                    (book_id, language, OCR_LAYOUT_VERSION),
                 ).fetchone()
-            if existing and (not executable or (indexed and indexed[0] == language)):
+            if existing and (not executable or indexed):
                 yield {"type": "complete", "book": existing}
                 return
 
@@ -257,6 +284,7 @@ class Library:
             )
             sections, reference_pages = read_outline(reader)
             passages = []
+            ocr_pages = []
             section = ""
             ocr = None
             yield {"type": "pages", "processed": 0, "total": page_count}
@@ -269,7 +297,12 @@ class Library:
                             if ocr is None:
                                 ocr = PdfOcr(upload.name, executable, language)
                                 cleanup.callback(ocr.close)
-                            body = ocr.read_page(number)
+                            result = ocr.read_page(number)
+                            body = result.text
+                            if result.words:
+                                ocr_pages.append(
+                                    (book_id, number, json.dumps(result.words))
+                                )
                         else:
                             body = ""
                     if body:
@@ -317,8 +350,14 @@ class Library:
                         populate_passage_table(db, table, book_id)
                     if executable:
                         db.execute(
-                            "INSERT OR REPLACE INTO book_ocr VALUES (?, ?)",
-                            (book_id, language),
+                            "DELETE FROM ocr_pages WHERE book_id = ?", (book_id,)
+                        )
+                        db.executemany(
+                            "INSERT INTO ocr_pages VALUES (?, ?, ?)", ocr_pages
+                        )
+                        db.execute(
+                            "INSERT OR REPLACE INTO book_ocr VALUES (?, ?, ?)",
+                            (book_id, language, OCR_LAYOUT_VERSION),
                         )
             yield {
                 "type": "complete",

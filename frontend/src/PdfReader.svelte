@@ -2,7 +2,7 @@
   import { onMount, tick } from 'svelte';
   import { getDocument, GlobalWorkerOptions, type RenderTask } from 'pdfjs-dist';
   import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
-  import { passageHighlights, type PassageHighlight } from './pdf-highlights';
+  import { ocrHighlights, passageHighlights, type OcrWord, type PassageHighlight } from './pdf-highlights';
 
   let { url, page, anchors }: { url: string; page: number; anchors: string[] } = $props();
   let canvas: HTMLCanvasElement;
@@ -31,6 +31,7 @@
     if (!task || !availableWidth) return;
 
     let cancelled = false;
+    const abort = new AbortController();
     let render: RenderTask | undefined;
     busy = true;
     loadedPage = false;
@@ -50,9 +51,19 @@
         buffer.height = Math.ceil(viewport.height * ratio);
         render = sheet.render({ canvas: buffer, viewport, transform: [ratio, 0, 0, ratio, 0, 0] });
         const [matches] = await Promise.all([
-          terms.length
-            ? sheet.getTextContent().then(content => passageHighlights(content, viewport, terms)).catch(() => [])
-            : [],
+          terms.length ? (async () => {
+            const native = await sheet.getTextContent()
+              .then(content => passageHighlights(content, viewport, terms)).catch(() => []);
+            if (native.length || abort.signal.aborted) return native;
+            try {
+              const response = await fetch(`${url}/ocr/${number}`, { signal: abort.signal });
+              if (!response.ok) return [];
+              const words: OcrWord[] = await response.json();
+              return ocrHighlights(words, terms);
+            } catch {
+              return [];
+            }
+          })() : [],
           render.promise,
         ]);
         if (cancelled) return;
@@ -76,6 +87,7 @@
     })();
     return () => {
       cancelled = true;
+      abort.abort();
       render?.cancel();
     };
   });

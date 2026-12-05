@@ -60,6 +60,7 @@ def answer_author_question(
         {
             "text": f"The PDF lists {author} in its author metadata.",
             "pages": [page] if page is not None else [],
+            **({"highlight_terms": [author]} if page is not None else {}),
         }
     ]
 

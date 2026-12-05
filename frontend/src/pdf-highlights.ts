@@ -10,6 +10,32 @@ export type PassageHighlight = {
   angle: number;
 };
 
+export type OcrWord = [text: string, left: number, top: number, width: number, height: number];
+
+export function ocrHighlights(words: OcrWord[], anchors: string[]): PassageHighlight[] {
+  const tokens = (text: string) => text.normalize('NFKC').toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
+  const positions = words.flatMap((word) => tokens(word[0]).map(token => ({ token, word })));
+  const selected = new Set<OcrWord>();
+  for (const anchor of anchors) {
+    const query = tokens(anchor);
+    if (!query.length) continue;
+    let start = -1;
+    for (let index = 0; index <= positions.length - query.length; index++) {
+      if (!query.every((token, offset) => token === positions[index + offset].token)) continue;
+      if (start !== -1) {
+        start = -1;
+        break;
+      }
+      start = index;
+    }
+    if (start === -1) continue;
+    for (const { word } of positions.slice(start, start + query.length)) selected.add(word);
+  }
+  return [...selected].map(([, left, top, width, height]) => ({
+    left: left * 100, top: top * 100, width: width * 100, height: height * 100, angle: 0,
+  }));
+}
+
 function normalize(text: string): string {
   return text.normalize('NFKC').toLowerCase()
     .replace(/[‘’]/g, "'")

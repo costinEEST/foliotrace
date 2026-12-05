@@ -1,5 +1,6 @@
 import re
 import subprocess
+from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Lock
@@ -12,6 +13,27 @@ ARCHIVE_FOOTER = re.compile(
 )
 # PDFium requires callers to serialize access even across different documents.
 PDFIUM_LOCK = Lock()
+OcrWord = tuple[str, float, float, float, float]
+
+
+@dataclass(frozen=True)
+class OcrPage:
+    text: str
+    words: list[OcrWord]
+
+
+def word_positions(tsv: str, width: int, height: int) -> list[OcrWord]:
+    words = []
+    for row in tsv.splitlines():
+        fields = row.split("\t", 11)
+        if len(fields) != 12 or fields[0] != "5" or not fields[11].strip():
+            continue
+        x, y, w, h = map(int, fields[6:10])
+        if 0 <= x < x + w <= width and 0 <= y < y + h <= height:
+            words.append(
+                (fields[11].strip(), x / width, y / height, w / width, h / height)
+            )
+    return words
 
 
 def has_searchable_text(body: str) -> bool:
@@ -29,7 +51,7 @@ class PdfOcr:
         with PDFIUM_LOCK:
             self.pdf.close()
 
-    def render_page(self, number: int, image: Path) -> int:
+    def render_page(self, number: int, image: Path) -> tuple[int, int, int]:
         with PDFIUM_LOCK:
             page = self.pdf[number - 1]
             try:
@@ -38,28 +60,31 @@ class PdfOcr:
                 bitmap = page.render(scale=scale, rev_byteorder=True)
                 try:
                     bitmap.to_pil().save(image)
+                    return max(1, round(scale * 72)), bitmap.width, bitmap.height
                 finally:
                     bitmap.close()
             finally:
                 page.close()
-        return max(1, round(scale * 72))
 
-    def read_page(self, number: int) -> str:
+    def read_page(self, number: int) -> OcrPage:
         with TemporaryDirectory(prefix="foliotrace-ocr-") as directory:
             image = Path(directory) / "page.png"
-            dpi = self.render_page(number, image)
+            output = Path(directory) / "ocr"
+            dpi, width, height = self.render_page(number, image)
             try:
-                result = subprocess.run(
+                subprocess.run(
                     [
                         self.executable,
                         str(image),
-                        "stdout",
+                        str(output),
                         "--dpi",
                         str(dpi),
                         "-l",
                         self.language,
                         "--psm",
                         "11" if number == 1 else "3",
+                        "txt",
+                        "tsv",
                     ],
                     capture_output=True,
                     text=True,
@@ -75,4 +100,11 @@ class PdfOcr:
                 raise ValueError(
                     f"OCR failed on PDF page {number}. {detail}".strip()
                 ) from error
-        return result.stdout.strip()
+            return OcrPage(
+                output.with_suffix(".txt").read_text(encoding="utf-8").strip(),
+                word_positions(
+                    output.with_suffix(".tsv").read_text(encoding="utf-8"),
+                    width,
+                    height,
+                ),
+            )

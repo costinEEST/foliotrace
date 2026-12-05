@@ -13,6 +13,7 @@ from pypdf.errors import PdfReadError
 
 from backend.answers import AnswerUnavailable, answer_book, answer_document_question
 from backend.library import Library
+from backend.ocr import OcrWord
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -69,6 +70,13 @@ def get_book(book_id: BookId) -> dict:
 def get_pdf(book_id: BookId) -> FileResponse:
     get_book(book_id)
     return FileResponse(library.pdf_path(book_id), media_type="application/pdf")
+
+
+@app.get("/api/books/{book_id}/pdf/ocr/{page}")
+def get_ocr_words(book_id: BookId, page: int) -> list[OcrWord]:
+    if not 1 <= page <= get_book(book_id)["pages"]:
+        raise HTTPException(404, "PDF page not found.")
+    return library.ocr_words(book_id, page)
 
 
 @app.post("/api/books/{book_id}/ask")
