@@ -45,6 +45,21 @@ Ruff is installed as a development dependency through uv. Its configuration
 in `pyproject.toml` targets Python 3.14 and includes import sorting,
 Python upgrade checks, and bugbear rules.
 
+## Evaluate retrieval
+
+Run the top-five evaluation with the same 670-page copy of *Effective Python,
+3rd Edition* used to verify the citations. Pass the path to your copy.
+
+```sh
+uv run --locked python -m backend.evaluate_retrieval "/path/to/Effective Python.pdf"
+```
+
+The evaluation creates a temporary library and reports the expected and returned
+physical PDF pages. It exits with status 1 if any positive case misses required
+evidence. The unsupported question is reported separately so unrelated keyword
+matches are visible. Pass `--data-dir /path/to/eval-index` to reuse the evaluation
+index across runs.
+
 ## PDF numbering
 
 Citations use the physical, 1-based PDF page as their destination. The reader can

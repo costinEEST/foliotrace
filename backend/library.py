@@ -3,6 +3,7 @@ import re
 import shutil
 import sqlite3
 from contextlib import closing, contextmanager
+from itertools import pairwise
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import BinaryIO
@@ -174,10 +175,22 @@ class Library:
 
     def search(self, book_id: str, question: str) -> list[dict]:
         words = re.findall(r"[^\W_]+", question.lower())
-        terms = list(dict.fromkeys(word for word in words if word not in STOP_WORDS))
+        terms = list(dict.fromkeys(word for word in words if word not in STOP_WORDS))[
+            :32
+        ]
         if not terms:
             return []
-        query = " OR ".join(f'"{word}"' for word in terms[:32])
+        term_set = set(terms)
+        # Give BM25 evidence that adjacent terms belong together while keeping
+        # individual terms available for sections that phrase an idea differently.
+        phrases = list(
+            dict.fromkeys(
+                f"{left} {right}"
+                for left, right in pairwise(words)
+                if left in term_set and right in term_set and left != right
+            )
+        )[:32]
+        query = " OR ".join(f'"{term}"' for term in [*terms, *phrases])
         with self.connect() as db:
             rows = db.execute(
                 """
@@ -185,7 +198,7 @@ class Library:
                     snippet(passages, 3, '', '', ' … ', 42) AS excerpt
                 FROM passages
                 WHERE passages MATCH ? AND book_id = ?
-                ORDER BY bm25(passages, 0, 0, 2, 1)
+                ORDER BY bm25(passages, 0, 0, 2, 1), page
                 LIMIT 5
             """,
                 (query, book_id),
