@@ -2,7 +2,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from backend.library import Library, page_passages
+from backend.library import Library, page_passages, passage_table_name
 
 
 class PassageSearchTests(TestCase):
@@ -69,7 +69,9 @@ class PassageSearchTests(TestCase):
             expected = library.search("first", query)
             self.assertEqual(expected[0]["page"], 7)
             self.assertEqual(expected[0]["section"], "Bisect")
-            self.assertNotIn("Other text", expected[0]["excerpt"])
+            # Short prose blocks merge into one passage so search results
+            # carry enough context for an answer.
+            self.assertIn("bisect_left", expected[0]["excerpt"])
 
             with library.connect() as db, db:
                 db.executemany(
@@ -81,3 +83,46 @@ class PassageSearchTests(TestCase):
                 )
             self.assertEqual(library.search("second", query)[0]["page"], 1)
             self.assertEqual(library.search("first", query), expected)
+
+    def test_running_heads_and_page_numbers_are_not_passages(self):
+        for page in (
+            "218 Chapter 7   Classes and Interfaces\n\nDataclasses reduce boilerplate.",
+            "Item 56: Prefer dataclasses     259\n\nDataclasses reduce boilerplate.\n\n42",
+        ):
+            self.assertEqual(page_passages(page), ["Dataclasses reduce boilerplate."])
+
+    def test_decorated_code_joins_its_import(self):
+        page = (
+            "from dataclasses import dataclass\n\n@dataclass\nclass Point:\n    x: int"
+        )
+        self.assertEqual(len(page_passages(page)), 1)
+
+    def test_short_hit_includes_neighbouring_context_but_anchors_the_hit(self):
+        with TemporaryDirectory() as directory:
+            library = Library(Path(directory))
+            lead = "To use the dataclass decorator, annotate each field. " * 6
+            code = "from dataclasses import dataclass"
+            follow = "The generated class compares fields in order. " * 6
+            with library.connect() as db, db:
+                db.execute(
+                    "INSERT INTO passages VALUES ('first', 5, 'Item 51', ?)",
+                    (f"{lead}\n\n{code}\n\nx = 1\n\n{follow}",),
+                )
+            [hit] = library.search("first", "from dataclasses import dataclass")
+            self.assertIn(lead.strip(), hit["excerpt"])
+            self.assertIn(code, hit["excerpt"])
+            self.assertEqual(hit["anchors"], [f"{code}\n\nx = 1"])
+
+    def test_old_passage_tables_are_replaced(self):
+        with TemporaryDirectory() as directory:
+            library = Library(Path(directory))
+            old = passage_table_name("first", 1)
+            with library.connect() as db, db:
+                db.execute(f"CREATE VIRTUAL TABLE {old} USING fts5(body)")
+                db.execute(
+                    "INSERT INTO passages VALUES ('first', 1, '', 'Bisect helps.')"
+                )
+            self.assertEqual(library.search("first", "bisect")[0]["page"], 1)
+            with library.connect() as db:
+                exists = "SELECT 1 FROM sqlite_schema WHERE name = ?"
+                self.assertIsNone(db.execute(exists, (old,)).fetchone())

@@ -67,15 +67,40 @@ EXCEPTION_QUESTION = re.compile(
     r"\b(?:catch|error|exception|raise[sd]?|traceback)\b", re.I
 )
 CODE_START = re.compile(
-    r"(?:(?:from|import|def|class|async def|for|if|return|const|let|function)\b|"
+    r"(?:@[\w.]+|(?:from|import|def|class|async def|for|if|return|const|let|function)\b|"
     r"[\w.]+(?:\[[^\]\n]*\])?\s*(?:\(|=(?!=)))"
 )
+# Running heads such as "218 Chapter 7   Classes and Interfaces" or
+# "Item 56: Prefer dataclasses ...   259" and bare page-number footers.
+RUNNING_HEAD = re.compile(
+    r"^[ \t]*(?:(?:\d{1,4}|[ivxlc]{1,7})[ \t]+\S[^\n]{0,90}"
+    r"|\S[^\n]{0,90}[ \t]{2,}(?:\d{1,4}|[ivxlc]{1,7}))[ \t]*$",
+    re.I,
+)
+PAGE_NUMBER = re.compile(r"^[ \t]*(?:\d{1,4}|[ivxlc]{1,7})[ \t]*$", re.I)
+PASSAGE_TARGET = 400
+PASSAGE_LIMIT = 900
+CONTEXT_TARGET = 700
+CONTEXT_LIMIT = 1500
+
+
+def strip_running_heads(body: str) -> str:
+    lines = body.strip("\n").split("\n")
+    if (
+        lines
+        and not CODE_START.match(lines[0].lstrip())
+        and (RUNNING_HEAD.match(lines[0]) or PAGE_NUMBER.match(lines[0]))
+    ):
+        lines = lines[1:]
+    if lines and PAGE_NUMBER.match(lines[-1]):
+        lines = lines[:-1]
+    return "\n".join(lines)
 
 
 def page_passages(body: str) -> list[str]:
     passages: list[str] = []
     previous_code = False
-    for block in re.split(r"\n(?:[ \t]*\n)+", body):
+    for block in re.split(r"\n(?:[ \t]*\n)+", strip_running_heads(body)):
         if not block.strip():
             continue
         block = block.strip("\n")
@@ -84,14 +109,28 @@ def page_passages(body: str) -> list[str]:
         if (
             passages
             and previous_code
-            and (output or (code and len(passages[-1]) + len(block) <= 900))
+            and (output or (code and len(passages[-1]) + len(block) <= PASSAGE_LIMIT))
         ):
             passages[-1] += "\n\n" + block
-        elif len(block) > 900 and not code and not output:
-            while len(block) > 900:
-                end = max(block.rfind("\n", 450, 900), block.rfind(" ", 450, 900))
+        elif (
+            passages
+            and not previous_code
+            and not code
+            and not output
+            and len(passages[-1]) < PASSAGE_TARGET
+            and len(passages[-1]) + len(block) <= PASSAGE_LIMIT
+        ):
+            # Short prose blocks (headings, lead-in sentences) read better
+            # together and give BM25 and the model enough context.
+            passages[-1] += "\n\n" + block
+        elif len(block) > PASSAGE_LIMIT and not code and not output:
+            while len(block) > PASSAGE_LIMIT:
+                end = max(
+                    block.rfind("\n", PASSAGE_LIMIT // 2, PASSAGE_LIMIT),
+                    block.rfind(" ", PASSAGE_LIMIT // 2, PASSAGE_LIMIT),
+                )
                 if end == -1:
-                    end = 900
+                    end = PASSAGE_LIMIT
                 passages.append(block[:end])
                 block = block[end:].lstrip("\n ")
             if block:
@@ -120,8 +159,41 @@ def passage_query(question: str) -> str:
     return " OR ".join(f'"{term}"' for term in [*terms, *phrases])
 
 
-def passage_table_name(book_id: str) -> str:
-    return "book_passages_v1_" + hashlib.sha256(book_id.encode()).hexdigest()
+PASSAGE_TABLE_VERSION = 2
+
+
+def passage_table_name(book_id: str, version: int = PASSAGE_TABLE_VERSION) -> str:
+    digest = hashlib.sha256(book_id.encode()).hexdigest()
+    return f"book_passages_v{version}_{digest}"
+
+
+def with_context(db: sqlite3.Connection, table: str, hit: dict, ordinal: int) -> dict:
+    """Grow a short hit with its neighbours on the same page.
+
+    The hit itself stays the highlight anchor so citations remain precise.
+    """
+    neighbours = {
+        row["ordinal"]: row["body"]
+        for row in db.execute(
+            f"SELECT ordinal, body FROM {table} WHERE page = ? "
+            "AND ordinal BETWEEN ? AND ?",
+            (hit["page"], ordinal - 3, ordinal + 3),
+        )
+    }
+    parts = {ordinal: hit["excerpt"]}
+    for distance in (1, 2, 3):
+        for neighbour in (ordinal - distance, ordinal + distance):
+            if sum(map(len, parts.values())) >= CONTEXT_TARGET:
+                break
+            body = neighbours.get(neighbour)
+            if body and sum(map(len, parts.values())) + len(body) <= CONTEXT_LIMIT:
+                parts[neighbour] = body
+    if len(parts) == 1:
+        return hit
+    return hit | {
+        "excerpt": "\n\n".join(parts[key] for key in sorted(parts)),
+        "anchors": [hit["excerpt"]],
+    }
 
 
 def book_passage_table(db: sqlite3.Connection, book_id: str) -> str:
@@ -138,6 +210,10 @@ def book_passage_table(db: sqlite3.Connection, book_id: str) -> str:
                     "page UNINDEXED, ordinal UNINDEXED, section, body, tokenize='porter unicode61')"
                 )
                 populate_passage_table(db, table, book_id)
+                for version in range(1, PASSAGE_TABLE_VERSION):
+                    db.execute(
+                        f"DROP TABLE IF EXISTS {passage_table_name(book_id, version)}"
+                    )
     return table
 
 
@@ -457,15 +533,25 @@ class Library:
             table = book_passage_table(db, book_id)
             ranking = f"ORDER BY bm25({table}, 0, 0, 0.25, 1), page, ordinal"
             rows = db.execute(
-                f"SELECT page, section, body AS excerpt FROM {table} "
+                f"SELECT ordinal, page, section, body AS excerpt FROM {table} "
                 f"WHERE {table} MATCH ? {ranking}",
                 (query,),
             )
             hits = {}
             for row in rows:
-                hits.setdefault(row["page"], dict(row))
+                if row["page"] not in hits:
+                    hit = {
+                        "page": row["page"],
+                        "section": row["section"],
+                        "excerpt": row["excerpt"],
+                    }
+                    hits[row["page"]] = (hit, row["ordinal"])
                 if len(hits) == 5:
                     break
+            hits = {
+                page: with_context(db, table, hit, ordinal)
+                for page, (hit, ordinal) in hits.items()
+            }
 
             if full_text and hits and EXCEPTION_QUESTION.search(question):
                 placeholders = ", ".join("?" for _ in hits)
@@ -479,8 +565,11 @@ class Library:
                         continue
                     seen.add(page)
                     passage = hits[page]
-                    if example != passage["excerpt"]:
-                        passage["anchors"] = [passage["excerpt"], example]
+                    if example not in passage["excerpt"]:
+                        passage["anchors"] = [
+                            *passage.get("anchors", [passage["excerpt"]]),
+                            example,
+                        ]
                         passage["excerpt"] += "\n\n" + example
             return list(hits.values())
 
