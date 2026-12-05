@@ -154,9 +154,14 @@
   .passage-highlights { position: absolute; inset: 0; pointer-events: none; overflow: clip; }
   .passage-highlight {
     position: absolute;
-    box-sizing: border-box;
-    background: rgb(255 204 62 / 35%);
-    border-block-end: 2px solid #996000;
+    box-shadow: 0 0 0 2px white;
+    outline: 2px solid black;
+    outline-offset: 2px;
     transform-origin: top left;
+  }
+  @media (forced-colors: active) {
+    .passage-highlight {
+      outline-color: Highlight;
+    }
   }
 </style>
