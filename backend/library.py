@@ -262,6 +262,9 @@ class Library:
                     question TEXT NOT NULL, page INTEGER, engine TEXT NOT NULL,
                     claims TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS reading_positions (
+                    book_id TEXT PRIMARY KEY, page INTEGER NOT NULL
+                );
                 CREATE INDEX IF NOT EXISTS question_history_book
                     ON question_history(book_id, id DESC);
                 CREATE VIRTUAL TABLE IF NOT EXISTS passages USING fts5(
@@ -351,15 +354,32 @@ class Library:
         except OSError, PdfReadError:
             return None
 
+    # The last page read, or null for a book that hasn't been opened yet.
+    BOOK_COLUMNS = (
+        "SELECT books.id, books.title, books.pages, reading_positions.page AS last_page "
+        "FROM books LEFT JOIN reading_positions ON reading_positions.book_id = books.id"
+    )
+
     def books(self) -> list[dict]:
         with self.connect() as db:
             return [
-                dict(row) for row in db.execute("SELECT * FROM books ORDER BY title")
+                dict(row)
+                for row in db.execute(f"{self.BOOK_COLUMNS} ORDER BY books.title")
             ]
+
+    def save_position(self, book_id: str, page: int) -> None:
+        with self.connect() as db, db:
+            db.execute(
+                "INSERT INTO reading_positions (book_id, page) VALUES (?, ?) "
+                "ON CONFLICT (book_id) DO UPDATE SET page = excluded.page",
+                (book_id, page),
+            )
 
     def book(self, book_id: str) -> dict | None:
         with self.connect() as db:
-            row = db.execute("SELECT * FROM books WHERE id = ?", (book_id,)).fetchone()
+            row = db.execute(
+                f"{self.BOOK_COLUMNS} WHERE books.id = ?", (book_id,)
+            ).fetchone()
             if row is None:
                 return None
             return dict(row) | {

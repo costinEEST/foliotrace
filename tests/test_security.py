@@ -234,6 +234,6 @@ class SettingsTests(TestCase):
     def test_every_write_route_has_a_body_limit(self):
         for route in main.app.routes:
             methods = getattr(route, "methods", None) or set()
-            if "POST" in methods:
+            if methods & {"POST", "PUT", "PATCH"}:
                 with self.subTest(path=getattr(route, "path", "")):
                     self.assertIsNotNone(getattr(route, "max_body_size", None))

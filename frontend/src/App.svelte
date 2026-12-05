@@ -6,7 +6,7 @@
   import PdfReader, { type OutlineItem } from './PdfReader.svelte';
   import QuestionDictation from './QuestionDictation.svelte';
 
-  type Book = { id: string; title: string; pages: number };
+  type Book = { id: string; title: string; pages: number; last_page: number | null };
   type OpenBook = Book & { labels: (string | null)[] };
   type Passage = { page: number; section: string; excerpt: string; anchors?: string[] };
   type Claim = {
@@ -45,6 +45,11 @@
   let book = $state<OpenBook>();
   let page = $state(1);
   let returnPage = $state<number>();
+  // Reading positions the server already has, and the one waiting to be sent.
+  const savedPositions = new Map<string, number>();
+  const positionWrites = new Map<string, Promise<void>>();
+  let pendingPosition: { id: string; page: number } | undefined;
+  let positionTimer: ReturnType<typeof setTimeout> | undefined;
   let anchors = $state<string[]>([]);
   let outline = $state<OutlineItem[]>([]);
   let numbering = $state(localStorage.getItem('foliotrace-numbering') === 'pdf' ? 'pdf' : 'label');
@@ -177,7 +182,8 @@
   }
 
   function pageFromUrl() {
-    return Number(new URLSearchParams(location.search).get('page'));
+    const number = Number(new URLSearchParams(location.search).get('page'));
+    return Number.isSafeInteger(number) && number > 0 ? number : undefined;
   }
 
   onMount(() => {
@@ -199,18 +205,70 @@
       if (id && id !== book?.id) {
         void openBook(id, number, 'restore').catch(report);
       } else if (book) {
-        page = Number.isSafeInteger(number) && number > 0 ? Math.min(book.pages, number) : 1;
+        page = Math.min(book.pages, number ?? savedPositions.get(book.id) ?? book.last_page ?? 1);
         anchors = [];
       }
     };
     addEventListener('popstate', popState);
+    // Phones may discard a hidden tab without firing pagehide.
+    const leave = () => { if (document.visibilityState === 'hidden') flushPosition(); };
+    const hide = () => flushPosition();
+    document.addEventListener('visibilitychange', leave);
+    addEventListener('pagehide', hide);
     return () => {
       answerAbort?.abort();
+      flushPosition();
       removeEventListener('popstate', popState);
+      document.removeEventListener('visibilitychange', leave);
+      removeEventListener('pagehide', hide);
     };
   });
 
-  async function openBook(id: string, initialPage = 1, navigation: 'replace' | 'push' | 'restore' = 'replace') {
+  // Remember the page a few moments after the reader stops on it.
+  $effect(() => {
+    if (!book) return;
+    const position = { id: book.id, page };
+    if (savedPositions.get(position.id) === position.page) {
+      if (pendingPosition?.id === position.id) {
+        clearTimeout(positionTimer);
+        pendingPosition = undefined;
+      }
+      return;
+    }
+    clearTimeout(positionTimer);
+    pendingPosition = position;
+    positionTimer = setTimeout(() => flushPosition(), 800);
+  });
+
+  function flushPosition() {
+    clearTimeout(positionTimer);
+    const position = pendingPosition;
+    pendingPosition = undefined;
+    if (!position) return;
+    savedPositions.set(position.id, position.page);
+    books = books.map(entry => entry.id === position.id ? { ...entry, last_page: position.page } : entry);
+    const previous = positionWrites.get(position.id) ?? Promise.resolve();
+    const write = previous.then(async () => {
+      try {
+        await api(`/api/books/${position.id}/position`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ page: position.page }),
+          keepalive: true,
+        });
+      } catch {
+        if (positionWrites.get(position.id) === write) savedPositions.delete(position.id);
+      } finally {
+        if (positionWrites.get(position.id) === write) positionWrites.delete(position.id);
+      }
+    });
+    positionWrites.set(position.id, write);
+  }
+
+  // A page from the URL (a link, a reload, Back or Forward) wins over the
+  // saved reading position, which is used only when no page is given.
+  async function openBook(id: string, initialPage?: number, navigation: 'replace' | 'push' | 'restore' = 'replace') {
+    flushPosition();
     const current = ++request;
     error = '';
     searching = false;
@@ -222,12 +280,15 @@
     answerProblem = '';
     downloadPercent = undefined;
     stopped = false;
+    const pendingWrite = positionWrites.get(id);
+    if (initialPage === undefined) await pendingWrite;
     const [result, entries] = await Promise.all([
       api<OpenBook>(`/api/books/${id}`),
       api<HistoryEntry[]>(`/api/books/${id}/history`).catch(() => undefined),
     ]);
     if (current !== request) return;
     if (navigation === 'restore' && new URLSearchParams(location.search).get('book') !== id) return;
+    flushPosition();
     if (book?.id !== result.id) outline = [];
     book = result;
     savedAnswers = entries ?? [];
@@ -239,7 +300,11 @@
     question = '';
     askedPage = undefined;
     returnPage = undefined;
-    page = Number.isSafeInteger(initialPage) && initialPage > 0 ? Math.min(initialPage, result.pages) : 1;
+    if ((initialPage === undefined || !pendingWrite) && !positionWrites.has(id)) {
+      savedPositions.set(id, result.last_page ?? 1);
+    }
+    const requested = initialPage ?? savedPositions.get(id) ?? result.last_page ?? 1;
+    page = Math.min(requested, result.pages);
     anchors = [];
     if (navigation === 'push') history.pushState(null, '', pageLink(page));
     else if (navigation === 'replace') history.replaceState(null, '', pageLink(page));
@@ -248,7 +313,7 @@
   async function chooseBook(id: string) {
     libraryOpen = false;
     if (id === book?.id) return;
-    try { await openBook(id, 1, 'push'); } catch (problem) { report(problem); }
+    try { await openBook(id, undefined, 'push'); } catch (problem) { report(problem); }
   }
 
   async function saveAnswer(source: string, entry: Omit<HistoryEntry, 'id'>, current: number) {
@@ -638,7 +703,9 @@
             <button type="button" class="book-entry" aria-current={entry.id === book?.id ? 'true' : undefined}
               onclick={() => chooseBook(entry.id)}>
               <span class="book-title">{entry.title}</span>
-              <span class="hint">{entry.pages} pages</span>
+              <span class="hint">{entry.last_page && entry.last_page > 1
+                ? `PDF page ${entry.last_page} of ${entry.pages}`
+                : `${entry.pages} pages`}</span>
             </button>
           </li>
         {/each}

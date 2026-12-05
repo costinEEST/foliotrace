@@ -187,6 +187,10 @@ search index are saved. The reader tracks two stages, getting the page data
 and rendering the page. Both progress bars have accessible labels and stage
 descriptions, and PDF import announces when it completes.
 
+Each book reopens at the page you last read, and the library lists that page.
+A link with a `page` parameter, a reload, Back and Forward, and citations
+always open the page they name instead.
+
 ### PDF numbering
 
 Citations use the physical, 1-based PDF page as their destination. Use
@@ -237,10 +241,11 @@ Verified printed-page mappings are future work.
 | `book_ocr` | `book_id TEXT PRIMARY KEY`, `language TEXT NOT NULL`, `layout_version INTEGER NOT NULL` | Records the OCR language and word-position format used by the last completed OCR import. |
 | `ocr_pages` | `book_id TEXT NOT NULL`, `page INTEGER NOT NULL`, `words TEXT NOT NULL` | Stores recognized words and normalized bounding boxes as JSON, keyed by book and physical page. |
 | `question_history` | `id INTEGER PRIMARY KEY`, `book_id TEXT NOT NULL`, `question TEXT NOT NULL`, `page INTEGER`, `engine TEXT NOT NULL`, `claims TEXT NOT NULL` | Stores completed questions and their answers with citations as JSON. A null page means whole-book scope. An index on `(book_id, id DESC)` supports newest-first history. |
+| `reading_positions` | `book_id TEXT PRIMARY KEY`, `page INTEGER NOT NULL` | The last physical page read in each book. It is kept when the same PDF is imported again. |
 | `passages` (FTS5) | `book_id`, `page`, `section`, `body` | Stores embedded or OCR text by physical page for indexing. FTS5 indexes `section` and `body`. |
 | `book_passages_v2_<hash>` (FTS5, one per book) | `page`, `ordinal`, `section`, `body` | Derived paragraph and code passages. Search ranks `section` and `body` within this book. |
 
-`pages.book_id`, `book_ocr.book_id`, `ocr_pages.book_id`, `question_history.book_id`, and `passages.book_id` reference the book ID in application
+`pages.book_id`, `book_ocr.book_id`, `ocr_pages.book_id`, `question_history.book_id`, `reading_positions.book_id`, and `passages.book_id` reference the book ID in application
 code. The schema uses 1-based physical page numbers throughout. The per-book
 index name uses a SHA-256 hash of the book ID, and the index is built from
 `passages` on first search.

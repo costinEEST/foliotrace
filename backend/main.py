@@ -123,6 +123,18 @@ def get_book(book_id: BookId) -> dict:
     raise HTTPException(404, "Book not found.")
 
 
+class ReadingPosition(BaseModel):
+    page: Annotated[int, Field(strict=True, ge=1, le=2**31 - 1)]
+
+
+@app.put("/api/books/{book_id}/position", max_body_size=MAX_JSON_BYTES)
+def save_position(book_id: BookId, position: ReadingPosition) -> dict:
+    if position.page > get_book(book_id)["pages"]:
+        raise HTTPException(422, "PDF page not found.")
+    library.save_position(book_id, position.page)
+    return {"page": position.page}
+
+
 @app.get("/api/books/{book_id}/pdf")
 def get_pdf(book_id: BookId) -> FileResponse:
     get_book(book_id)
