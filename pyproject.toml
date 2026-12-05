@@ -4,16 +4,16 @@ version = "0.1.0"
 description = "Local PDF questions with page citations"
 requires-python = ">=3.14"
 dependencies = [
-    "fastapi>=0.115",
+    "fastapi>=0.165.2",
     "pillow>=13.0.0",
-    "pypdf>=6",
+    "pypdf>=7.2.0",
     "pypdfium2>=5.15.2",
-    "python-multipart>=0.0.22",
-    "uvicorn>=0.34",
+    "python-multipart>=0.0.34",
+    "uvicorn>=0.55.0",
 ]
 
 [dependency-groups]
-dev = ["ruff>=0.14", "ty>=0.0.93"]
+dev = ["ruff>=0.17.6", "ty>=1.2.0"]
 
 [tool.uv]
 package = false
