@@ -39,7 +39,35 @@ class AnswerUnavailable(Exception):
     """The local model did not produce a usable answer."""
 
 
+def answer_author_question(
+    library: Library, book_id: str, question: str
+) -> list[dict] | None:
+    words = " ".join(
+        re.findall(r"\w+", question.casefold().replace("author(s)", "authors"))
+    )
+    if not re.fullmatch(
+        r"(?:(?:who (?:is|are) (?:the )?|(?:name|identify) the )?authors?"
+        r"(?: of (?:(?:this|the) )?(?:book|pdf))?|"
+        r"who wrote (?:it|(?:this|the) (?:book|pdf)))",
+        words,
+    ):
+        return None
+    evidence = library.author_evidence(book_id)
+    if evidence is None:
+        return []
+    author, page = evidence
+    return [
+        {
+            "text": f"The PDF lists {author} in its author metadata.",
+            "pages": [page] if page is not None else [],
+        }
+    ]
+
+
 def answer_book(library: Library, book_id: str, question: str) -> list[dict]:
+    direct = answer_author_question(library, book_id, question)
+    if direct is not None:
+        return direct
     passages = library.search(book_id, question, full_text=True)
     return answer_from_passages(question, passages)
 

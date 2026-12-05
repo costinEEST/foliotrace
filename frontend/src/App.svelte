@@ -201,9 +201,13 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text: question }),
       };
-      const result = await api<{ passages: Passage[] }>(`${source}/ask`, query);
+      const result = await api<{ passages: Passage[]; claims?: Claim[] }>(`${source}/ask`, query);
       if (current !== request) return;
       passages = result.passages;
+      if (result.claims) {
+        claims = result.claims;
+        return;
+      }
       if (!passages.length) {
         claims = [];
         return;
@@ -285,7 +289,7 @@
         <p role="status" class:sr-only={!searching}>
           {searching
             ? (passages ? 'Generating an answer with Ollama…' : 'Searching the book…')
-            : (claims?.length ? 'Cited answer ready.' : (claims ? 'Insufficient evidence in this book.' : ''))}
+            : (claims?.length ? 'Answer ready.' : (claims ? 'Insufficient evidence in this book.' : ''))}
         </p>
         {#if claims}
           <h3>Answer</h3>

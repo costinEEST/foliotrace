@@ -1,16 +1,19 @@
 import json
 from io import BytesIO
+from pathlib import Path
 from unittest import TestCase
 from unittest.mock import patch
 from urllib.error import URLError
 
 from backend.answers import (
     AnswerUnavailable,
+    answer_author_question,
     answer_from_passages,
     focus_exception_evidence,
     traceback_examples,
 )
 from backend.evaluate_answers import score
+from backend.library import Library
 
 PASSAGES = [
     {"page": 130, "section": "Iterators", "excerpt": "Example on another page."},
@@ -125,3 +128,31 @@ class AnswerEvaluationTests(TestCase):
     def test_unsupported_question_requires_abstention(self):
         self.assertEqual(score([], None, ()), "")
         self.assertNotEqual(score([{"text": "Yes.", "pages": [108]}], None, ()), "")
+
+
+class AuthorAnswerTests(TestCase):
+    def test_metadata_answer_does_not_invent_a_page(self):
+        with patch.object(
+            Library, "author_evidence", return_value=("Baldurs L.", None)
+        ):
+            self.assertEqual(
+                answer_author_question(
+                    Library(Path(".")), "book", "Who is the author(s) ?"
+                ),
+                [
+                    {
+                        "text": "The PDF lists Baldurs L. in its author metadata.",
+                        "pages": [],
+                    }
+                ],
+            )
+
+    def test_authors_of_other_works_still_use_passage_search(self):
+        with patch.object(Library, "author_evidence") as evidence:
+            answer = answer_author_question(
+                Library(Path(".")),
+                "book",
+                "Who is the author of the Python standard library?",
+            )
+        self.assertIsNone(answer)
+        evidence.assert_not_called()

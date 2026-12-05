@@ -10,6 +10,7 @@ from tempfile import NamedTemporaryFile
 from typing import BinaryIO
 
 from pypdf import PdfReader
+from pypdf.errors import PdfReadError
 
 STOP_WORDS = set(
     [
@@ -84,6 +85,22 @@ class Library:
 
     def pdf_path(self, book_id: str) -> Path:
         return self.directory / f"{book_id}.pdf"
+
+    def author_evidence(self, book_id: str) -> tuple[str, int | None] | None:
+        try:
+            with self.pdf_path(book_id).open("rb") as source:
+                reader = PdfReader(source)
+                metadata = reader.metadata
+                author = " ".join((metadata.author or "").split()) if metadata else ""
+                if not author or author.casefold() in {"unknown", "anonymous", "n/a"}:
+                    return None
+                name = re.compile(rf"(?<!\w){re.escape(author)}(?!\w)", re.I)
+                for number, page in enumerate(reader.pages[:6], start=1):
+                    if name.search(" ".join(page.extract_text().split())):
+                        return author, number
+                return author, None
+        except OSError, PdfReadError:
+            return None
 
     def books(self) -> list[dict]:
         with self.connect() as db:
