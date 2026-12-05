@@ -231,10 +231,11 @@ Verified printed-page mappings are future work.
 | `pages` | `book_id TEXT NOT NULL`, `page INTEGER NOT NULL`, `label TEXT` | One row per physical page, with a composite primary key of `(book_id, page)` and an optional embedded PDF label. |
 | `book_ocr` | `book_id TEXT PRIMARY KEY`, `language TEXT NOT NULL`, `layout_version INTEGER NOT NULL` | Records the OCR language and word-position format used by the last completed OCR import. |
 | `ocr_pages` | `book_id TEXT NOT NULL`, `page INTEGER NOT NULL`, `words TEXT NOT NULL` | Stores recognized words and normalized bounding boxes as JSON, keyed by book and physical page. |
+| `question_history` | `id INTEGER PRIMARY KEY`, `book_id TEXT NOT NULL`, `question TEXT NOT NULL`, `page INTEGER`, `engine TEXT NOT NULL`, `claims TEXT NOT NULL` | Stores completed questions and their answers with citations as JSON. A null page means whole-book scope. An index on `(book_id, id DESC)` supports newest-first history. |
 | `passages` (FTS5) | `book_id`, `page`, `section`, `body` | Stores embedded or OCR text by physical page for indexing. FTS5 indexes `section` and `body`. |
 | `book_passages_v1_<hash>` (FTS5, one per book) | `page`, `ordinal`, `section`, `body` | Derived paragraph and code passages. Search ranks `section` and `body` within this book. |
 
-`pages.book_id`, `book_ocr.book_id`, `ocr_pages.book_id`, and `passages.book_id` reference the book ID in application
+`pages.book_id`, `book_ocr.book_id`, `ocr_pages.book_id`, `question_history.book_id`, and `passages.book_id` reference the book ID in application
 code. The schema uses 1-based physical page numbers throughout. The per-book
 index name uses a SHA-256 hash of the book ID, and the index is built from
 `passages` on first search.
@@ -258,6 +259,10 @@ Choose **Current page** to ask about the physical PDF page shown next to the
 option. The question uses the indexed text from that page, including OCR text
 when available. The submitted page stays fixed if you navigate while the answer
 loads. **Whole book** is the default.
+
+Foliotrace saves completed questions and answers in the local library database.
+Expand **Past questions** to reopen an answer with its original citations and
+engine, or delete an entry. Each book has its own history.
 
 The [local model guide](docs/local-models.md) covers setup, laptop compatibility,
 the model comparison, and answer evaluation. It also documents

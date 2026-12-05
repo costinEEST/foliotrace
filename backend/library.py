@@ -181,6 +181,13 @@ class Library:
                     book_id TEXT NOT NULL, page INTEGER NOT NULL, words TEXT NOT NULL,
                     PRIMARY KEY (book_id, page)
                 );
+                CREATE TABLE IF NOT EXISTS question_history (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT, book_id TEXT NOT NULL,
+                    question TEXT NOT NULL, page INTEGER, engine TEXT NOT NULL,
+                    claims TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS question_history_book
+                    ON question_history(book_id, id DESC);
                 CREATE VIRTUAL TABLE IF NOT EXISTS passages USING fts5(
                     book_id UNINDEXED, page UNINDEXED, section, body,
                     tokenize='porter unicode61'
@@ -199,6 +206,39 @@ class Library:
 
     def pdf_path(self, book_id: str) -> Path:
         return self.directory / f"{book_id}.pdf"
+
+    def question_history(self, book_id: str) -> list[dict]:
+        with self.connect() as db:
+            rows = db.execute(
+                "SELECT id, question, page, engine, claims FROM question_history "
+                "WHERE book_id = ? ORDER BY id DESC",
+                (book_id,),
+            )
+            return [dict(row) | {"claims": json.loads(row["claims"])} for row in rows]
+
+    def save_question(self, book_id: str, entry: dict) -> int | None:
+        with self.connect() as db, db:
+            return db.execute(
+                "INSERT INTO question_history (book_id, question, page, engine, claims) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (
+                    book_id,
+                    entry["question"],
+                    entry["page"],
+                    entry["engine"],
+                    json.dumps(entry["claims"], ensure_ascii=False),
+                ),
+            ).lastrowid
+
+    def delete_question(self, book_id: str, entry_id: int) -> bool:
+        with self.connect() as db, db:
+            return (
+                db.execute(
+                    "DELETE FROM question_history WHERE book_id = ? AND id = ?",
+                    (book_id, entry_id),
+                ).rowcount
+                > 0
+            )
 
     def ocr_words(self, book_id: str, page: int) -> list[OcrWord]:
         with self.connect() as db:

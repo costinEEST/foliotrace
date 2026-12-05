@@ -3,7 +3,7 @@ import logging
 import os
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse, StreamingResponse
@@ -31,11 +31,28 @@ BookId = Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{64}$")]
 logger = logging.getLogger(__name__)
 
 
+QuestionText = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)
+]
+
+
 class Question(BaseModel):
-    text: Annotated[
-        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)
-    ]
+    text: QuestionText
     page: Annotated[int, Field(strict=True, ge=1)] | None = None
+
+
+class HistoryClaim(BaseModel):
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+    pages: list[Annotated[int, Field(strict=True, ge=1)]]
+    highlight_terms: list[str] | None = None
+    page_highlights: dict[int, list[str]] | None = None
+
+
+class HistoryEntry(BaseModel):
+    question: QuestionText
+    page: Annotated[int, Field(strict=True, ge=1)] | None = None
+    engine: Literal["Chrome AI", "Ollama", "PDF"]
+    claims: list[HistoryClaim]
 
 
 @app.get("/api/settings")
@@ -84,6 +101,41 @@ def get_book(book_id: BookId) -> dict:
 def get_pdf(book_id: BookId) -> FileResponse:
     get_book(book_id)
     return FileResponse(library.pdf_path(book_id), media_type="application/pdf")
+
+
+@app.get("/api/books/{book_id}/history")
+def get_history(book_id: BookId) -> list[dict]:
+    get_book(book_id)
+    return library.question_history(book_id)
+
+
+@app.post("/api/books/{book_id}/history", status_code=201)
+def save_history(book_id: BookId, entry: HistoryEntry) -> dict:
+    page_count = get_book(book_id)["pages"]
+    if (entry.page is not None and entry.page > page_count) or any(
+        page > page_count or (entry.page is not None and page != entry.page)
+        for claim in entry.claims
+        for page in claim.pages
+    ):
+        raise HTTPException(
+            422, "Citation or question page is outside its search scope."
+        )
+    saved = {
+        "question": entry.question,
+        "page": entry.page,
+        "engine": entry.engine,
+        "claims": [claim.model_dump(exclude_none=True) for claim in entry.claims],
+    }
+    return {"id": library.save_question(book_id, saved), **saved}
+
+
+@app.delete("/api/books/{book_id}/history/{entry_id}")
+def delete_history(
+    book_id: BookId, entry_id: Annotated[int, Field(ge=1, le=2**63 - 1)]
+) -> dict:
+    if not library.delete_question(book_id, entry_id):
+        raise HTTPException(404, "Saved answer not found.")
+    return {"deleted": entry_id}
 
 
 @app.get("/api/books/{book_id}/pdf/ocr/{page}")

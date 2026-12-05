@@ -8,7 +8,15 @@ from unittest.mock import patch
 from fastapi import HTTPException
 
 from backend.library import Library
-from backend.main import Question, answer, ask
+from backend.main import (
+    HistoryEntry,
+    Question,
+    answer,
+    ask,
+    delete_history,
+    get_history,
+    save_history,
+)
 
 
 class PageScopeTests(TestCase):
@@ -87,3 +95,43 @@ class PageScopeTests(TestCase):
             with self.assertRaises(HTTPException) as error:
                 endpoint(self.book_id, Question(text="Explain this example", page=4))
             self.assertEqual(error.exception.status_code, 422)
+
+    def test_history_preserves_original_evidence_and_scopes_deletion_to_the_book(self):
+        question = HistoryEntry.model_validate(
+            {
+                "question": "Explain this example",
+                "page": 2,
+                "engine": "Chrome AI",
+                "claims": [
+                    {
+                        "text": "The sundial has Roman numerals.",
+                        "pages": [2],
+                        "page_highlights": {2: ["Roman numerals"]},
+                    }
+                ],
+            }
+        )
+        cited = save_history(self.book_id, question)
+        metadata = save_history(
+            self.book_id,
+            HistoryEntry.model_validate(
+                {
+                    "question": "How many pages does this PDF have?",
+                    "engine": "PDF",
+                    "claims": [{"text": "The PDF has 3 pages.", "pages": []}],
+                }
+            ),
+        )
+        self.assertEqual(
+            [entry["id"] for entry in get_history(self.book_id)],
+            [metadata["id"], cited["id"]],
+        )
+        self.assertEqual(
+            get_history(self.book_id)[1]["claims"][0]["page_highlights"],
+            {"2": ["Roman numerals"]},
+        )
+        with self.assertRaises(HTTPException) as error:
+            delete_history("b" * 64, cited["id"])
+        self.assertEqual(error.exception.status_code, 404)
+        delete_history(self.book_id, cited["id"])
+        self.assertEqual(get_history(self.book_id), [metadata])

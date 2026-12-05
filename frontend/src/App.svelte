@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { answerInChrome, browserAvailability, isGoogleChrome, type BrowserPrompt, type ModelAvailability } from './browser-ai';
   import PdfReader from './PdfReader.svelte';
 
@@ -12,8 +12,18 @@
     highlight_terms?: string[];
     page_highlights?: Record<number, string[]>;
   };
+  type ModelEngine = 'Chrome AI' | 'Ollama';
+  type HistoryEntry = {
+    id: number;
+    question: string;
+    page: number | null;
+    engine: ModelEngine | 'PDF';
+    claims: Claim[];
+  };
   type PendingAnswer = {
     source: string;
+    question: string;
+    page: number | null;
     query: RequestInit;
     evidence: Passage[];
     prompt?: BrowserPrompt;
@@ -50,7 +60,13 @@
   let chromeState = $state<ModelAvailability>('unavailable');
   let downloadPercent = $state<number>();
   let pending = $state.raw<PendingAnswer>();
-  let answerEngine = $state<'Chrome AI' | 'Ollama'>();
+  let answerEngine = $state<HistoryEntry['engine']>();
+  let savedAnswers = $state.raw<HistoryEntry[]>([]);
+  let historyProblem = $state('');
+  let historyStatus = $state('');
+  let deletingAnswer = $state<number>();
+  let historySummary = $state<HTMLElement>();
+  let answerHeading = $state<HTMLHeadingElement>();
   let runningEngine = $state<'Chrome AI' | 'Ollama'>();
   let failedEngine = $state<'Chrome AI' | 'Ollama'>();
   let answerProblem = $state('');
@@ -122,14 +138,68 @@
     failedEngine = undefined;
     answerProblem = '';
     downloadPercent = undefined;
-    const result = await api<OpenBook>(`/api/books/${id}`);
+    const [result, entries] = await Promise.all([
+      api<OpenBook>(`/api/books/${id}`),
+      api<HistoryEntry[]>(`/api/books/${id}/history`).catch(() => undefined),
+    ]);
     if (current !== request) return;
     book = result;
+    savedAnswers = entries ?? [];
+    historyProblem = entries ? '' : 'Past questions could not be loaded.';
+    historyStatus = '';
+    deletingAnswer = undefined;
     passages = undefined;
     claims = undefined;
     question = '';
     askedPage = undefined;
     goTo(Number.isSafeInteger(initialPage) && initialPage > 0 ? Math.min(initialPage, result.pages) : 1);
+  }
+
+  async function saveAnswer(source: string, entry: Omit<HistoryEntry, 'id'>, current: number) {
+    try {
+      const saved = await api<HistoryEntry>(`${source}/history`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(entry),
+      });
+      if (current === request) savedAnswers = [saved, ...savedAnswers];
+    } catch {
+      if (current === request) historyProblem = 'This answer could not be saved to past questions.';
+    }
+  }
+
+  async function reopenAnswer(entry: HistoryEntry) {
+    pending = undefined;
+    failedEngine = undefined;
+    answerProblem = '';
+    question = entry.question;
+    askedPage = entry.page ?? undefined;
+    claims = entry.claims;
+    passages = undefined;
+    answerEngine = entry.engine;
+    scope = entry.page === null ? 'book' : 'page';
+    if (entry.page !== null) goTo(entry.page);
+    await tick();
+    answerHeading?.focus();
+  }
+
+  async function deleteAnswer(entry: HistoryEntry) {
+    if (!book || deletingAnswer !== undefined) return;
+    const sourceBook = book;
+    deletingAnswer = entry.id;
+    historyProblem = '';
+    historyStatus = '';
+    try {
+      await api(`/api/books/${sourceBook.id}/history/${entry.id}`, { method: 'DELETE' });
+      if (book !== sourceBook) return;
+      savedAnswers = savedAnswers.filter(saved => saved.id !== entry.id);
+      historyStatus = 'Saved answer deleted.';
+      historySummary?.focus();
+    } catch {
+      if (book === sourceBook) historyProblem = 'The saved answer could not be deleted.';
+    } finally {
+      if (book === sourceBook) deletingAnswer = undefined;
+    }
   }
 
   function goTo(number: number, highlightTerms: string[] = []) {
@@ -271,7 +341,7 @@
     });
   }
 
-  async function generate(engine: 'Chrome AI' | 'Ollama') {
+  async function generate(engine: ModelEngine) {
     const selected = pending;
     if (!selected || (engine === 'Chrome AI' && !selected.prompt)) return;
     const current = request;
@@ -298,6 +368,9 @@
       if (engine === 'Ollama') ollamaSetupFailed = false;
       pending = undefined;
       if (engine === 'Chrome AI') chromeState = 'available';
+      await saveAnswer(selected.source, {
+        question: selected.question, page: selected.page, engine, claims: result,
+      }, current);
     } catch (problem) {
       if (current !== request || controller.signal.aborted) return;
       failedEngine = engine;
@@ -317,8 +390,9 @@
     event.preventDefault();
     if (!book || !question.trim() || searching) return;
     const current = ++request;
-    const sourcePage = scope === 'page' ? page : undefined;
-    askedPage = sourcePage;
+    const sourcePage = scope === 'page' ? page : null;
+    const askedQuestion = question.trim();
+    askedPage = sourcePage ?? undefined;
     searching = true;
     pending = undefined;
     passages = undefined;
@@ -332,7 +406,7 @@
     const query = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: question, page: sourcePage }),
+      body: JSON.stringify({ text: askedQuestion, page: sourcePage }),
     };
     try {
       const availability = preferredEngine === 'ollama' ? 'unavailable' : await browserAvailability();
@@ -345,9 +419,13 @@
       passages = result.passages;
       if (result.claims || !passages.length) {
         claims = result.claims ?? [];
+        answerEngine = 'PDF';
+        await saveAnswer(source, {
+          question: askedQuestion, page: sourcePage, engine: 'PDF', claims,
+        }, current);
         return;
       }
-      pending = { source, query, evidence: result.passages, prompt: result.browser_prompt };
+      pending = { source, question: askedQuestion, page: sourcePage, query, evidence: result.passages, prompt: result.browser_prompt };
       if (!result.browser_prompt) await generate('Ollama');
       else if (availability === 'available') await generate('Chrome AI');
     } catch (problem) {
@@ -504,8 +582,10 @@
           <button type="button" onclick={() => generate('Ollama')}>{failedEngine === 'Ollama' ? 'Retry with Ollama' : 'Answer with Ollama'}</button>
         {/if}
         {#if claims}
-          <h3>{askedPage ? `Answer about PDF page ${askedPage}` : 'Answer'}</h3>
-          {#if answerEngine && claims.length}<p>Answered with {answerEngine}</p>{/if}
+          <h3 tabindex="-1" bind:this={answerHeading}>{askedPage ? `Answer about PDF page ${askedPage}` : 'Answer'}</h3>
+          {#if answerEngine && claims.length}
+            <p>{answerEngine === 'PDF' ? 'Answered from the PDF' : `Answered with ${answerEngine}`}</p>
+          {/if}
           {#each claims as claim (claim)}
             <p class="answer-claim">
               {claim.text}
@@ -529,6 +609,27 @@
               {/each}
             </ol>
         {/if}
+        <details class="question-history">
+          <summary bind:this={historySummary}>Past questions ({savedAnswers.length})</summary>
+          {#if savedAnswers.length}
+            <ul>
+              {#each savedAnswers as entry (entry.id)}
+                <li>
+                  <strong>{entry.question}</strong>
+                  <small>{entry.page ? `PDF page ${entry.page}` : 'Whole book'} · {entry.engine}</small>
+                  <div class="history-actions">
+                    <button type="button" disabled={searching} aria-label={`Open answer to: ${entry.question}`} onclick={() => reopenAnswer(entry)}>Open answer</button>
+                    <button type="button" disabled={deletingAnswer !== undefined} aria-label={`Delete saved answer to: ${entry.question}`} onclick={() => deleteAnswer(entry)}>Delete</button>
+                  </div>
+                </li>
+              {/each}
+            </ul>
+          {:else}
+            <p>No saved questions for this book yet.</p>
+          {/if}
+        </details>
+        {#if historyProblem}<p role="alert">{historyProblem}</p>{/if}
+        <p class="sr-only" role="status">{historyStatus}</p>
       </section>
 
       <section class="reader" aria-labelledby="reader-title">

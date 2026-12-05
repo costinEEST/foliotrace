@@ -270,6 +270,11 @@ input[type="number"] { inline-size: 6ch; min-inline-size: 4.5rem; }
 .questions li { padding-block: 0.65rem; border-bottom: 1px solid var(--border); }
 .questions li strong { display: block; }
 .questions li p { max-inline-size: 66ch; white-space: pre-line; overflow-wrap: anywhere; }
+.question-history { margin-block-start: var(--space); border-block-start: 1px solid var(--border); }
+.question-history summary { cursor: pointer; font-weight: 600; padding-block: 0.75rem; }
+.question-history ul { margin-block: 0; padding-inline-start: 1.4rem; overflow-wrap: anywhere; }
+.question-history small { color: var(--muted); }
+.history-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-block-start: 0.5rem; }
 .toolbar { padding-bottom: var(--space); }
 .toolbar p { margin-block: 0.4rem; color: var(--muted); }
 
