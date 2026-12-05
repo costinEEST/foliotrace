@@ -5,6 +5,7 @@ description = "Local PDF questions with page citations"
 requires-python = ">=3.14"
 dependencies = [
     "fastapi>=0.165.2",
+    "httpx>=0.29.0",
     "pillow>=13.0.0",
     "pypdf>=7.2.0",
     "pypdfium2>=5.15.2",

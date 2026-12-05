@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 import os
@@ -5,11 +6,12 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Annotated, Literal
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, StringConstraints
 from pypdf.errors import PdfReadError
+from starlette.concurrency import run_in_threadpool
 
 from backend.answers import (
     AnswerUnavailable,
@@ -176,20 +178,44 @@ def ask(book_id: BookId, question: Question, browser: bool = False) -> dict:
     }
 
 
-@app.post("/api/books/{book_id}/answer")
-def answer(book_id: BookId, question: Question) -> dict:
-    book = get_book(book_id)
+async def generate_answer(book_id: BookId, question: Question) -> dict:
+    book = await run_in_threadpool(get_book, book_id)
     if question.page is not None and question.page > book["pages"]:
         raise HTTPException(422, "PDF page is outside this book.")
     try:
         if question.page is None:
-            return {"claims": answer_book(library, book_id, question.text)}
-        passages = library.search_page(book_id, question.page, question.text)
+            return {"claims": await answer_book(library, book_id, question.text)}
+        passages = await run_in_threadpool(
+            library.search_page, book_id, question.page, question.text
+        )
         return {
-            "claims": answer_from_passages(question.text, passages, page=question.page)
+            "claims": await answer_from_passages(
+                question.text, passages, page=question.page
+            )
         }
     except AnswerUnavailable as error:
         raise HTTPException(503, str(error)) from error
+
+
+@app.post("/api/books/{book_id}/answer")
+async def answer(book_id: BookId, question: Question, request: Request) -> dict:
+    async def wait_for_disconnect() -> None:
+        while (await request.receive())["type"] != "http.disconnect":
+            pass
+
+    generation = asyncio.create_task(generate_answer(book_id, question))
+    disconnect = asyncio.create_task(wait_for_disconnect())
+    try:
+        await asyncio.wait(
+            (generation, disconnect), return_when=asyncio.FIRST_COMPLETED
+        )
+        if generation.done():
+            return generation.result()
+        raise HTTPException(499, "The client disconnected.")
+    finally:
+        generation.cancel()
+        disconnect.cancel()
+        await asyncio.gather(generation, disconnect, return_exceptions=True)
 
 
 dist = ROOT / "frontend" / "dist"

@@ -1,11 +1,12 @@
+import asyncio
 import json
-from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
-from fastapi import HTTPException
+import httpx
+from fastapi import HTTPException, Request
 
 from backend.library import Library
 from backend.main import (
@@ -14,6 +15,7 @@ from backend.main import (
     answer,
     ask,
     delete_history,
+    generate_answer,
     get_history,
     save_history,
 )
@@ -44,14 +46,16 @@ class PageScopeTests(TestCase):
         self.assertEqual({p["page"] for p in whole_book["passages"]}, {1, 2})
 
         model_claim = {"text": "The sundial has Roman numerals.", "passage_ids": [1]}
-        reply = BytesIO(
-            json.dumps(
-                {"message": {"content": json.dumps({"claims": [model_claim]})}}
-            ).encode()
+        reply = httpx.Response(
+            200,
+            request=httpx.Request("POST", "http://localhost/api/chat"),
+            json={"message": {"content": json.dumps({"claims": [model_claim]})}},
         )
-        with patch("backend.answers.urlopen", return_value=reply) as chat:
-            result = answer(self.book_id, query)
-        request = json.loads(chat.call_args.args[0].data)
+        with patch(
+            "backend.answers.httpx.AsyncClient.post", return_value=reply
+        ) as chat:
+            result = asyncio.run(generate_answer(self.book_id, query))
+        request = chat.call_args.kwargs["json"]
         evidence = json.loads(request["messages"][1]["content"])["passages"]
         self.assertEqual(
             [p["text"] for p in evidence], ["This sundial has Roman numerals."]
@@ -67,7 +71,7 @@ class PageScopeTests(TestCase):
 
     def test_browser_prompt_uses_scoped_evidence_without_calling_ollama(self):
         query = Question(text="Explain this sundial", page=2)
-        with patch("backend.answers.urlopen") as chat:
+        with patch("backend.answers.httpx.AsyncClient.post") as chat:
             result = ask(self.book_id, query, browser=True)
         chat.assert_not_called()
         self.assertEqual([p["page"] for p in result["passages"]], [2])
@@ -86,15 +90,54 @@ class PageScopeTests(TestCase):
     def test_blank_page_does_not_use_document_metadata_or_call_ollama(self):
         query = Question(text="How many pages does the PDF have?", page=3)
         self.assertEqual(ask(self.book_id, query), {"passages": []})
-        with patch("backend.answers.urlopen") as chat:
-            self.assertEqual(answer(self.book_id, query), {"claims": []})
+        with patch("backend.answers.httpx.AsyncClient.post") as chat:
+            self.assertEqual(
+                asyncio.run(generate_answer(self.book_id, query)), {"claims": []}
+            )
         chat.assert_not_called()
 
     def test_page_outside_book_is_rejected_by_both_routes(self):
-        for endpoint in (ask, answer):
-            with self.assertRaises(HTTPException) as error:
-                endpoint(self.book_id, Question(text="Explain this example", page=4))
-            self.assertEqual(error.exception.status_code, 422)
+        query = Question(text="Explain this example", page=4)
+        with self.assertRaises(HTTPException) as error:
+            ask(self.book_id, query)
+        self.assertEqual(error.exception.status_code, 422)
+        with self.assertRaises(HTTPException) as error:
+            asyncio.run(generate_answer(self.book_id, query))
+        self.assertEqual(error.exception.status_code, 422)
+
+    def test_disconnect_cancels_the_in_flight_ollama_request(self):
+        async def run():
+            started = asyncio.Event()
+            cancelled = asyncio.Event()
+
+            async def post(*args, **kwargs):
+                started.set()
+                try:
+                    await asyncio.Future()
+                finally:
+                    cancelled.set()
+
+            async def receive():
+                await started.wait()
+                return {"type": "http.disconnect"}
+
+            request = Request({"type": "http"}, receive)
+            with (
+                patch("backend.answers.httpx.AsyncClient.post", side_effect=post),
+                self.assertRaises(HTTPException) as error,
+            ):
+                await asyncio.wait_for(
+                    answer(
+                        self.book_id,
+                        Question(text="Explain this sundial", page=2),
+                        request,
+                    ),
+                    timeout=2,
+                )
+            self.assertEqual(error.exception.status_code, 499)
+            self.assertTrue(cancelled.is_set())
+
+        asyncio.run(run())
 
     def test_history_preserves_original_evidence_and_scopes_deletion_to_the_book(self):
         question = HistoryEntry.model_validate(

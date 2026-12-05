@@ -111,7 +111,7 @@ def probe():
                 "model": MODEL,
                 "stream": False,
                 "think": False,
-                "options": {"num_ctx": 4096, "num_predict": 180, "temperature": 0},
+                "options": {"num_ctx": 8192, "num_predict": 512, "temperature": 0},
                 "format": {
                     "type": "object",
                     "properties": {"page": {"type": "integer"}},
@@ -136,7 +136,7 @@ def probe():
         ) from error
     elapsed = time.monotonic() - started
     print(
-        f"Structured answer passed in {elapsed:.1f} seconds at a 4,096-token context."
+        f"Structured answer passed in {elapsed:.1f} seconds at an 8,192-token context."
     )
     for model in ollama_request("/api/ps")["models"]:
         if model["name"] == MODEL:

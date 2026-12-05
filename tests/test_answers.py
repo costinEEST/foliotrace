@@ -1,9 +1,10 @@
+import asyncio
 import json
-from io import BytesIO
 from pathlib import Path
 from unittest import TestCase
 from unittest.mock import patch
-from urllib.error import URLError
+
+import httpx
 
 from backend.answers import (
     AnswerUnavailable,
@@ -23,9 +24,11 @@ PASSAGES = [
 ]
 
 
-def model_response(claims: list[dict]) -> BytesIO:
-    return BytesIO(
-        json.dumps({"message": {"content": json.dumps({"claims": claims})}}).encode()
+def model_response(claims: list[dict]) -> httpx.Response:
+    return httpx.Response(
+        200,
+        request=httpx.Request("POST", "http://localhost/api/chat"),
+        json={"message": {"content": json.dumps({"claims": claims})}},
     )
 
 
@@ -34,9 +37,9 @@ class GroundedAnswerTests(TestCase):
         reply = model_response(
             [{"text": "It raises ValueError.", "passage_ids": [2, 2]}]
         )
-        with patch("backend.answers.urlopen", return_value=reply):
+        with patch("backend.answers.httpx.AsyncClient.post", return_value=reply):
             self.assertEqual(
-                answer_from_passages("What happens?", PASSAGES),
+                asyncio.run(answer_from_passages("What happens?", PASSAGES)),
                 [
                     {
                         "text": "It raises ValueError.",
@@ -49,28 +52,35 @@ class GroundedAnswerTests(TestCase):
     def test_out_of_range_citation_is_rejected(self):
         reply = model_response([{"text": "It raises ValueError.", "passage_ids": [3]}])
         with (
-            patch("backend.answers.urlopen", return_value=reply),
+            patch("backend.answers.httpx.AsyncClient.post", return_value=reply),
             self.assertRaises(AnswerUnavailable),
         ):
-            answer_from_passages("What happens?", PASSAGES)
+            asyncio.run(answer_from_passages("What happens?", PASSAGES))
 
     def test_model_can_abstain(self):
-        with patch("backend.answers.urlopen", return_value=model_response([])):
-            self.assertEqual(answer_from_passages("Which web framework?", PASSAGES), [])
+        with patch(
+            "backend.answers.httpx.AsyncClient.post", return_value=model_response([])
+        ):
+            self.assertEqual(
+                asyncio.run(answer_from_passages("Which web framework?", PASSAGES)), []
+            )
 
     def test_empty_evidence_skips_ollama(self):
-        with patch("backend.answers.urlopen") as chat:
-            self.assertEqual(answer_from_passages("Which web framework?", []), [])
+        with patch("backend.answers.httpx.AsyncClient.post") as chat:
+            self.assertEqual(
+                asyncio.run(answer_from_passages("Which web framework?", [])), []
+            )
             chat.assert_not_called()
 
     def test_unavailable_model_returns_actionable_error(self):
         with (
             patch(
-                "backend.answers.urlopen", side_effect=URLError("Connection refused")
+                "backend.answers.httpx.AsyncClient.post",
+                side_effect=httpx.ConnectError("Connection refused"),
             ),
             self.assertRaisesRegex(AnswerUnavailable, "Check that Ollama is running"),
         ):
-            answer_from_passages("What happens?", PASSAGES)
+            asyncio.run(answer_from_passages("What happens?", PASSAGES))
 
 
 class AnswerEvaluationTests(TestCase):
@@ -121,8 +131,8 @@ class AnswerEvaluationTests(TestCase):
                 "ValueError: length mismatch"
             ),
         }
-        with patch("backend.answers.urlopen") as chat:
-            answer = answer_from_passages(question, [passage])
+        with patch("backend.answers.httpx.AsyncClient.post") as chat:
+            answer = asyncio.run(answer_from_passages(question, [passage]))
             self.assertEqual(score(answer, 108, (r"strict=True", r"ValueError")), "")
             chat.assert_not_called()
 
@@ -144,7 +154,7 @@ class DocumentAnswerTests(TestCase):
         with (
             patch.object(library, "book", return_value={"pages": 332}),
             patch.object(library, "search") as search,
-            patch("backend.answers.urlopen") as chat,
+            patch("backend.answers.httpx.AsyncClient.post") as chat,
         ):
             expected = [{"text": "This PDF has 332 physical pages.", "pages": []}]
             for question in (
@@ -153,7 +163,9 @@ class DocumentAnswerTests(TestCase):
                 "What is the page count of the PDF?",
             ):
                 with self.subTest(question=question):
-                    self.assertEqual(answer_book(library, "book", question), expected)
+                    self.assertEqual(
+                        asyncio.run(answer_book(library, "book", question)), expected
+                    )
             search.assert_not_called()
             chat.assert_not_called()
 
@@ -192,3 +204,16 @@ class DocumentAnswerTests(TestCase):
             )
         self.assertIsNone(answer)
         evidence.assert_not_called()
+
+
+class EvidenceBudgetTests(TestCase):
+    def test_evidence_fits_the_model_context(self):
+        from backend.answers import EVIDENCE_CHARS, prepare_generation
+
+        passages = [
+            {"page": page, "section": "", "excerpt": "word " * 2000}
+            for page in range(1, 6)
+        ]
+        _, payload, _ = prepare_generation("What?", passages)
+        total = sum(len(source["text"]) for source in payload["passages"])
+        self.assertLessEqual(total, EVIDENCE_CHARS)

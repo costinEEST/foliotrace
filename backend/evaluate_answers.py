@@ -1,5 +1,6 @@
 """Evaluate Ollama answers and citations against the inspected Effective Python PDF."""
 
+import asyncio
 import re
 from time import perf_counter
 
@@ -42,7 +43,7 @@ def evaluate(library: Library, book_id: str) -> bool:
     for question, page, patterns in CASES:
         started = perf_counter()
         try:
-            claims = answer_book(library, book_id, question)
+            claims = asyncio.run(answer_book(library, book_id, question))
         except AnswerUnavailable as error:
             seconds = perf_counter() - started
             print(f"ERROR {question} ({seconds:.1f} s)\n      {error}", flush=True)

@@ -72,7 +72,7 @@ space for the runtime, app dependencies, and PDFs. If Ollama runs under
 a service account or points at a different model directory, check free space
 on that volume. The script can see `OLLAMA_MODELS` from its own environment.
 
-`check --probe` tests structured generation with a 4,096-token context and
+`check --probe` tests structured generation with an 8,192-token context and
 the app's 120-second timeout. It prints elapsed time and Ollama's reported
 CPU/GPU placement. A passing probe shows the model can load and return
 structured output on that machine. Use the book evaluation below to judge
@@ -115,7 +115,7 @@ ollama ps
 Then run the book-answer evaluation with the same 670-page *Effective Python*
 PDF used by the [retrieval evaluation](../README.md#evaluate-retrieval).
 Each command uses the same isolated index and the same answer path as the
-app, with a 4,096-token context for model-generated answers.
+app, with an 8,192-token context for model-generated answers.
 
 ```sh
 FOLIOTRACE_OLLAMA_MODEL=qwen3.5:4b \
@@ -190,7 +190,7 @@ Run the short benchmark and the same book-answer checks used for
 `qwen3.5:4b`. Compare both models on the candidate machine with the same PDF
 index and app settings. Record cold and warm latency, memory and processor
 use, citation accuracy, and whether each model abstains on unsupported
-questions. The app evaluation uses retrieved text and a 4,096-token
+questions. The app evaluation uses retrieved text and an 8,192-token
 context. It measures the current PDF question workflow.
 
 ```sh
