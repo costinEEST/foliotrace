@@ -27,6 +27,8 @@
   let recognition: Recognition | undefined;
   let phase = $state<'idle' | 'starting' | 'listening' | 'stopping'>('idle');
   let status = $state('');
+  // The privacy note matters before the first use; afterwards it is noise.
+  let noted = $state(localStorage.getItem('foliotrace-dictation-noted') === 'yes');
 
   function cancel() {
     const active = recognition;
@@ -51,6 +53,7 @@
       return;
     }
     if (!SpeechRecognizer) return;
+    if (!noted) localStorage.setItem('foliotrace-dictation-noted', 'yes');
 
     const active = new SpeechRecognizer();
     let hasOutcome = false;
@@ -133,23 +136,27 @@
 
 {#if SpeechRecognizer}
   <div class="dictation">
-    <button type="button" aria-describedby="dictation-privacy"
+    <button type="button" class={['icon-button', { listening: phase === 'listening' }]}
+      aria-describedby={noted ? undefined : 'dictation-privacy'}
+      aria-pressed={phase !== 'idle'}
+      aria-label={phase === 'idle' ? 'Dictate question' : phase === 'stopping' ? 'Finishing dictation' : 'Stop dictation'}
       disabled={disabled || phase === 'stopping'} onclick={dictate}>
-      {phase === 'idle' ? 'Dictate question' : phase === 'stopping' ? 'Finishing dictation…' : 'Stop dictation'}
+      <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+        <rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+      </svg>
     </button>
-    <small id="dictation-privacy">Your browser may send audio to its speech recognition service.</small>
-    <p class="dictation-status" role="status">{status}</p>
+    {#if !noted}
+      <small id="dictation-privacy">Your browser may send audio to its speech service.</small>
+    {/if}
+    <p class={['dictation-status', { 'sr-only': !status }]} role="status">{status}</p>
   </div>
 {/if}
 
 <style>
   .dictation {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.25rem 0.75rem;
+    display: contents;
   }
-  small { color: var(--muted); }
-  .dictation-status { flex-basis: 100%; margin: 0; }
-  .dictation-status:empty { position: absolute; }
+  small { color: var(--muted); font-size: 0.8rem; flex-basis: 100%; order: 10; }
+  .dictation-status { flex-basis: 100%; order: 11; margin: 0; font-size: 0.875rem; color: var(--muted); }
+  .listening { border-color: var(--danger); color: var(--danger); }
 </style>
