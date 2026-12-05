@@ -227,10 +227,14 @@ class Library:
                     fragment = (
                         passage["excerpt"].removeprefix(" … ").removesuffix(" … ")
                     )
-                    start = max(body.find(fragment), 0)
-                    passage["excerpt"] = body[
-                        max(start - 120, 0) : start + len(fragment) + 850
-                    ]
+                    start = body.find(fragment)
+                    if start != -1:
+                        # Keep the matched text and its nearby explanations or examples.
+                        first_line = body.rfind("\n", 0, max(start - 40, 0)) + 1
+                        last_line = body.find("\n", start + len(fragment) + 810)
+                        passage["excerpt"] = body[
+                            first_line : last_line if last_line != -1 else len(body)
+                        ]
                 results.append(passage)
             return results
 

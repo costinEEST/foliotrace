@@ -2,6 +2,7 @@
 
 import argparse
 import hashlib
+from collections.abc import Callable
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -47,8 +48,10 @@ def evaluate(library: Library, book_id: str) -> bool:
     return passed == len(CASES)
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+def run_evaluation(
+    description: str | None, check: Callable[[Library, str], bool]
+) -> int:
+    parser = argparse.ArgumentParser(description=description)
     parser.add_argument("pdf", type=Path, help="Path to the inspected PDF copy")
     parser.add_argument(
         "--data-dir",
@@ -65,11 +68,15 @@ def main() -> int:
         if args.data_dir is not None:
             library = Library(args.data_dir)
             book = library.import_pdf(source, args.pdf.name)
-            return int(not evaluate(library, book["id"]))
+            return int(not check(library, book["id"]))
         with TemporaryDirectory(prefix="foliotrace-eval-") as directory:
             library = Library(Path(directory))
             book = library.import_pdf(source, args.pdf.name)
-            return int(not evaluate(library, book["id"]))
+            return int(not check(library, book["id"]))
+
+
+def main() -> int:
+    return run_evaluation(__doc__, evaluate)
 
 
 if __name__ == "__main__":

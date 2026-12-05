@@ -18,6 +18,7 @@ With Ollama running, **Ask book** also generates an answer with clickable citati
   - [Check laptop compatibility](#check-laptop-compatibility)
 - [Develop and check](#develop-and-check)
   - [Evaluate retrieval](#evaluate-retrieval)
+  - [Evaluate generated answers](#evaluate-generated-answers)
 - [Inspiration](#inspiration)
 
 ## Run locally
@@ -73,6 +74,9 @@ The backend sends retrieved passages to Ollama on `127.0.0.1:11434`. It validate
 the model's citation IDs against those passages before linking to the physical
 PDF pages. Set `FOLIOTRACE_OLLAMA_MODEL` before starting FastAPI to use another
 installed structured-output chat model.
+
+For an exception question with one clearly matching traceback, Foliotrace
+can show the example and its exact exception type directly from the cited page.
 
 ### Ollama commands
 
@@ -161,6 +165,27 @@ physical PDF pages. It exits with status 1 if any positive case misses required
 evidence. The unsupported question is reported separately so unrelated keyword
 matches are visible. Pass `--data-dir /path/to/eval-index` to reuse the evaluation
 index across runs.
+
+### Evaluate generated answers
+
+Start Ollama with the model used by the app. Run the evaluation against the same
+*Effective Python* PDF used for the retrieval checks.
+
+```sh
+uv run --locked python -m backend.evaluate_answers "/path/to/Effective Python.pdf"
+```
+
+The evaluation uses the **Ask book** backend and prints each answer, its physical
+PDF citations, and elapsed time. It checks that the iterator and insertion
+questions contain the expected terms in claims citing pages 108 and 529,
+respectively, and that the Flask-to-FastAPI question receives no claims.
+The command exits with status 1 if any case fails or Ollama is unavailable.
+These checks cover specific wording and sources on this sample. On a
+CPU-only laptop, allow a few minutes for all three answers.
+
+Use `--data-dir /path/to/eval-index` to share a cached index with the retrieval
+evaluation. The default temporary library isolates the benchmark from the
+other books in your library.
 
 ## Inspiration
 

@@ -4,7 +4,13 @@ from unittest import TestCase
 from unittest.mock import patch
 from urllib.error import URLError
 
-from backend.answers import AnswerUnavailable, answer_from_passages
+from backend.answers import (
+    AnswerUnavailable,
+    answer_from_passages,
+    focus_exception_evidence,
+    traceback_examples,
+)
+from backend.evaluate_answers import score
 
 PASSAGES = [
     {"page": 130, "section": "Iterators", "excerpt": "Example on another page."},
@@ -54,3 +60,68 @@ class GroundedAnswerTests(TestCase):
             self.assertRaisesRegex(AnswerUnavailable, "Check that Ollama is running"),
         ):
             answer_from_passages("What happens?", PASSAGES)
+
+
+class AnswerEvaluationTests(TestCase):
+    def test_exception_question_prefers_a_matching_traceback_over_a_summary(self):
+        question = "How do I catch it when iterators have different lengths?"
+        passages = [
+            {"page": 109, "excerpt": "Iterators of different lengths raise an error."},
+            {
+                "page": 108,
+                "excerpt": "Iterators of different lengths.\nTraceback ...\nValueError: length mismatch",
+            },
+            {"page": 101, "excerpt": "Traceback ...\nSyntaxError: invalid syntax"},
+        ]
+        self.assertEqual(focus_exception_evidence(question, passages), [passages[1]])
+        self.assertEqual(
+            focus_exception_evidence("How do I use zip?", passages), passages
+        )
+
+    def test_traceback_example_keeps_exact_code_and_exception(self):
+        source = (
+            "Example\n\n"
+            "for value in zip(left, right, strict=True):\n"
+            "    print(value)\n\n"
+            ">>>\n"
+            "Traceback ...\n"
+            "ValueError: zip() argument 2 is shorter than argument 1\n"
+        )
+        self.assertEqual(
+            traceback_examples(source),
+            [
+                {
+                    "example": "for value in zip(left, right, strict=True):\n    print(value)",
+                    "exception": "ValueError",
+                }
+            ],
+        )
+
+    def test_exact_traceback_answer_preserves_the_physical_citation(self):
+        question = "How do I catch it when iterators have different lengths?"
+        passage = {
+            "page": 108,
+            "section": "zip",
+            "excerpt": (
+                "Iterators have different lengths.\n\n"
+                "zip(left, right, strict=True)\n\n"
+                ">>>\n"
+                "Traceback ...\n"
+                "ValueError: length mismatch"
+            ),
+        }
+        with patch("backend.answers.urlopen") as chat:
+            answer = answer_from_passages(question, [passage])
+            self.assertEqual(score(answer, 108, (r"strict=True", r"ValueError")), "")
+            chat.assert_not_called()
+
+    def test_correct_words_on_another_page_do_not_pass(self):
+        claims = [
+            {"text": "Use zip with strict=True.", "pages": [108]},
+            {"text": "It raises ValueError.", "pages": [130]},
+        ]
+        self.assertIn("ValueError", score(claims, 108, (r"\bValueError\b",)))
+
+    def test_unsupported_question_requires_abstention(self):
+        self.assertEqual(score([], None, ()), "")
+        self.assertNotEqual(score([{"text": "Yes.", "pages": [108]}], None, ()), "")
