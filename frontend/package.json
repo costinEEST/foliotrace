@@ -1,0 +1,23 @@
+{
+  "name": "foliotrace-web",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.26.0",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "lint": "oxlint --deny-warnings",
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "pdfjs-dist": "^6.5.438",
+    "svelte": "^5.60.2"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "oxlint": "^1.96.0",
+    "svelte-check": "^4.7.9",
+    "typescript": "^6.0.0",
+    "vite": "^8.4.1"
+  }
+}

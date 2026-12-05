@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title">
+  <title id="title">Foliotrace</title>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="#172f54"/>
+  <path d="M32 22c-4-4-10-6-19-4v24c9-2 15 0 19 4 4-4 10-6 19-4V18c-9-2-15 0-19 4Zm0 0v24" fill="none" stroke="#f5f8fc" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M19 26c2-.15 4 .15 6 1m-6 5c2-.15 4 .15 6 1" fill="none" stroke="#aec4e4" stroke-width="2" stroke-linecap="round"/>
+  <path d="m38 32 3 3 5.5-6" fill="none" stroke="#ffcf83" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

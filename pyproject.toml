@@ -1,0 +1,26 @@
+[project]
+name = "foliotrace"
+version = "0.1.0"
+description = "Local PDF questions with page citations"
+requires-python = ">=3.14"
+dependencies = [
+    "fastapi>=0.115",
+    "pypdf>=6",
+    "python-multipart>=0.0.22",
+    "uvicorn>=0.34",
+]
+
+[dependency-groups]
+dev = ["ruff>=0.14", "ty>=0.0.93"]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "B", "UP", "SIM", "RUF"]
+
+[tool.ty.src]
+include = ["backend"]

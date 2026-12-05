@@ -1,0 +1,260 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import PdfReader from './PdfReader.svelte';
+
+  type Book = { id: string; title: string; pages: number };
+  type OpenBook = Book & { labels: (string | null)[] };
+  type Passage = { page: number; section: string; excerpt: string };
+
+  let books = $state<Book[]>([]);
+  let book = $state<OpenBook>();
+  let page = $state(1);
+  let numbering = $state(localStorage.getItem('foliotrace-numbering') === 'label' ? 'label' : 'pdf');
+  let question = $state('');
+  let passages = $state<Passage[]>();
+  let importing = $state(false);
+  let dragDepth = $state(0);
+  let fileInput: HTMLInputElement;
+  let searching = $state(false);
+  let error = $state('');
+  let request = 0;
+  let printedLabel = $derived(book?.labels[page - 1]);
+  let pdfUrl = $derived(book ? `/api/books/${book.id}/pdf` : '');
+
+  async function api<T>(url: string, init?: RequestInit): Promise<T> {
+    const response = await fetch(url, init);
+    if (!response.ok) {
+      const problem = await response.json().catch(() => null);
+      throw new Error(typeof problem?.detail === 'string' ? problem.detail : 'The request could not be completed.');
+    }
+    return response.json();
+  }
+
+  function report(problem: unknown) {
+    error = problem instanceof Error ? problem.message : 'Something went wrong.';
+  }
+
+  onMount(() => {
+    void (async () => {
+      try {
+        books = await api('/api/books');
+        const id = new URLSearchParams(location.search).get('book') ?? books[0]?.id;
+        if (id) await openBook(id, Number(new URLSearchParams(location.search).get('page')));
+      } catch (problem) { report(problem); }
+    })();
+  });
+
+  async function openBook(id: string, initialPage = 1) {
+    const current = ++request;
+    error = '';
+    searching = false;
+    const result = await api<OpenBook>(`/api/books/${id}`);
+    if (current !== request) return;
+    book = result;
+    passages = undefined;
+    question = '';
+    goTo(Number.isSafeInteger(initialPage) && initialPage > 0 ? Math.min(initialPage, result.pages) : 1);
+  }
+
+  function goTo(number: number) {
+    if (!book) return;
+    page = Math.min(book.pages, Math.max(1, number));
+    history.replaceState(null, '', pageLink(page));
+  }
+
+  function pageLink(number: number) {
+    return `?book=${book?.id}&page=${number}`;
+  }
+
+  function citation(number: number, mode: string) {
+    const label = book?.labels[number - 1];
+    return mode === 'label' && label ? `PDF label ${label}` : `PDF page ${number}`;
+  }
+
+  function isPdf(file: File) {
+    return file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+  }
+
+  function chooseFile(event: Event) {
+    const input = event.currentTarget as HTMLInputElement;
+    const files = Array.from(input.files ?? []);
+    input.value = '';
+    if (files.length) importFiles(files);
+  }
+
+  function importFiles(files: File[]) {
+    if (importing) return;
+    if (files.length !== 1 || !isPdf(files[0])) {
+      error = 'Choose one PDF file at a time.';
+      return;
+    }
+    void importBook(files[0]);
+  }
+
+  function dragEnter(event: DragEvent) {
+    if (event.dataTransfer?.types.includes('Files')) dragDepth += 1;
+  }
+
+  function allowFileDrop(event: DragEvent) {
+    if (!event.dataTransfer?.types.includes('Files')) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = importing ? 'none' : 'copy';
+  }
+
+  function dropFile(event: DragEvent) {
+    if (!event.dataTransfer?.types.includes('Files')) return;
+    event.preventDefault();
+    dragDepth = 0;
+    importFiles(Array.from(event.dataTransfer.files));
+  }
+
+  function pasteFile(event: ClipboardEvent) {
+    const target = event.target;
+    if (target instanceof HTMLElement &&
+      (target.isContentEditable || target.closest('input, textarea'))) return;
+    const files = Array.from(event.clipboardData?.files ?? []);
+    if (!files.some(isPdf)) return;
+    event.preventDefault();
+    importFiles(files);
+  }
+
+  async function importBook(file: File) {
+    const data = new FormData();
+    data.append('file', file);
+    importing = true;
+    error = '';
+    try {
+      const result = await api<OpenBook>('/api/books', { method: 'POST', body: data });
+      books = await api('/api/books');
+      await openBook(result.id);
+    } catch (problem) { report(problem); }
+    finally { importing = false; }
+  }
+
+  async function ask(event: SubmitEvent) {
+    event.preventDefault();
+    if (!book || !question.trim() || searching) return;
+    const current = ++request;
+    searching = true;
+    passages = undefined;
+    error = '';
+    try {
+      const result = await api<{ passages: Passage[] }>(`/api/books/${book.id}/ask`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: question }),
+      });
+      if (current === request) passages = result.passages;
+    } catch (problem) {
+      if (current === request) report(problem);
+    } finally {
+      if (current === request) searching = false;
+    }
+  }
+</script>
+
+<svelte:window onpaste={pasteFile} />
+
+<header class="top">
+  <h1 class="brand"><img src="/logo.svg" alt="" width="40" height="40" />Foliotrace</h1>
+  <div class="library">
+    {#if books.length}
+      <label>Book
+        <select value={book?.id ?? ''} onchange={(event) => {
+          void openBook(event.currentTarget.value).catch(report);
+        }}>
+          <option value="" disabled>Choose a book</option>
+          {#each books as entry (entry.id)}
+            <option value={entry.id}>{entry.title}</option>
+          {/each}
+        </select>
+      </label>
+    {/if}
+    <section
+      class="pdf-import"
+      class:dragging={dragDepth > 0 && !importing}
+      aria-label="PDF import"
+      ondragenter={dragEnter}
+      ondragover={allowFileDrop}
+      ondragleave={() => { dragDepth = Math.max(0, dragDepth - 1); }}
+      ondrop={dropFile}
+    >
+      <input bind:this={fileInput} type="file" accept=".pdf,application/pdf" onchange={chooseFile} hidden />
+      <button class="choose-pdf" type="button" disabled={importing} aria-describedby="pdf-import-help" onclick={() => fileInput.click()}>
+        Choose PDF
+      </button>
+      <span id="pdf-import-help">Or drop a PDF here or paste a copied PDF file.</span>
+    </section>
+  </div>
+</header>
+
+<main>
+  {#if importing}<p role="status">Importing and indexing the PDF…</p>{/if}
+  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if book}
+    <div class="workspace">
+      <section class="questions" aria-labelledby="questions-title">
+        <h2 id="questions-title">Ask this book</h2>
+        <form onsubmit={ask}>
+          <label for="question">Question about {book.title}</label>
+          <textarea id="question" bind:value={question} required maxlength="2000" rows="3"></textarea>
+          <button type="submit" disabled={searching || !question.trim()}>Find passages</button>
+        </form>
+        {#if searching}<p role="status">Searching the book…</p>{/if}
+        {#if passages}
+          <h3>Passages from the book</h3>
+          {#if passages.length}
+            <ol>
+              {#each passages as passage (passage.page)}
+                <li>
+                  {#if passage.section}<strong>{passage.section}</strong>{/if}
+                  <a href={pageLink(passage.page)} onclick={(event) => {
+                    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+                    event.preventDefault();
+                    goTo(passage.page);
+                    document.getElementById('reader-title')?.focus();
+                  }}>{citation(passage.page, numbering)}</a>
+                  <p>{passage.excerpt}</p>
+                </li>
+              {/each}
+            </ol>
+          {:else}
+            <p>No supporting passages found. Try a specific term from the book.</p>
+          {/if}
+        {/if}
+      </section>
+
+      <section class="reader" aria-labelledby="reader-title">
+        <h2 id="reader-title" tabindex="-1">PDF reader</h2>
+        <div class="toolbar">
+          <div class="navigation">
+            <button type="button" disabled={page === 1} onclick={() => goTo(page - 1)}>Previous</button>
+            <form onsubmit={(event) => {
+              event.preventDefault();
+              const value = Number(new FormData(event.currentTarget).get('page'));
+              if (Number.isSafeInteger(value)) goTo(value);
+            }}>
+              <label>Go to PDF page <input name="page" type="number" min="1" max={book.pages} value={page} required /></label>
+              <button type="submit">Go</button>
+            </form>
+            <button type="button" disabled={page === book.pages} onclick={() => goTo(page + 1)}>Next</button>
+          </div>
+          <label>Page numbering
+            <select bind:value={numbering} aria-describedby="numbering-help" onchange={(event) => {
+              localStorage.setItem('foliotrace-numbering', event.currentTarget.value);
+            }}>
+              <option value="pdf">PDF pages</option>
+              <option value="label">Book pages (PDF labels)</option>
+            </select>
+          </label>
+          <p id="numbering-help">PDF pages count from the first page of the file. The book-page option uses labels embedded in the PDF when available.</p>
+          <p aria-live="polite">PDF page {page} of {book.pages}{printedLabel ? ` · PDF label ${printedLabel}` : ''}</p>
+          <a href={`${pdfUrl}#page=${page}`} target="_blank" rel="noopener">Open original PDF</a>
+        </div>
+        {#key pdfUrl}<PdfReader url={pdfUrl} {page} />{/key}
+      </section>
+    </div>
+  {:else}
+    <p>Import a PDF to search its text and open citations on the original pages.</p>
+  {/if}
+</main>
