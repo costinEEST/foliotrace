@@ -13,6 +13,7 @@ With Ollama running, **Ask book** also generates an answer with clickable citati
 - [Import and read PDFs](#import-and-read-pdfs)
   - [PDF numbering](#pdf-numbering)
   - [Local storage](#local-storage)
+    - [Database schema](#database-schema)
 - [Ask questions with Ollama](#ask-questions-with-ollama)
 - [Develop and check](#develop-and-check)
   - [Evaluate retrieval](#evaluate-retrieval)
@@ -21,15 +22,23 @@ With Ollama running, **Ask book** also generates an answer with clickable citati
 ## Run locally
 
 Install uv and Node.js 26. uv uses the Python 3.14 series specified in
-`.python-version` and downloads it if needed. The frontend uses pnpm 12.26.0.
-If pnpm is unavailable, replace `pnpm` below with `npx -y pnpm@12.26.0`.
+`.python-version` and downloads it if needed. The commands below use `npx` to
+run the project's pinned pnpm version. If you already have pnpm 12.26.0,
+you can use `pnpm` in place of `npx -y pnpm@12.26.0`.
 
 Run these commands from the repository root.
 
 ```sh
+# Install the Python dependencies pinned in uv.lock.
 uv sync --locked
-pnpm --dir frontend install --frozen-lockfile
-pnpm --dir frontend build
+
+# Install the exact frontend dependencies from pnpm-lock.yaml.
+npx -y pnpm@12.26.0 --dir frontend install --frozen-lockfile
+
+# Build the files that FastAPI serves from frontend/dist.
+npx -y pnpm@12.26.0 --dir frontend build
+
+# Start the local app and leave this terminal running.
 uv run --locked uvicorn backend.main:app
 ```
 
@@ -56,11 +65,44 @@ Image-only pages and unmatched passages open at the cited page.
 
 ### Local storage
 
-Uploaded PDFs and the SQLite index live in `.foliotrace/` by default. Set
-`FOLIOTRACE_DATA` to use another directory.
+Foliotrace uses **SQLite** through Python's built-in `sqlite3` module, with
+**FTS5** for keyword search. The database is a file on the same machine
+and filesystem as the FastAPI backend. FastAPI opens the file in-process
+and creates its tables automatically. The browser accesses the library
+through FastAPI. The app uses SQLite's default connection and journaling
+settings.
 
-Retrieval uses keyword search. Verified printed-page mappings and OCR are future
-work.
+- `.foliotrace/library.sqlite3`, relative to the repository root, stores the
+  book catalog, page labels, extracted page text, and search indexes.
+- `.foliotrace/<sha256>.pdf` stores each original PDF alongside the database.
+
+Each book gets its own paragraph and code search index on the first search.
+Foliotrace builds it from the stored page text, so existing PDFs can be searched
+without re-importing them.
+
+To keep the database and PDFs in another directory, set `FOLIOTRACE_DATA`
+when starting the app.
+
+```sh
+# Use the specified directory for this instance's library.
+FOLIOTRACE_DATA="/path/to/folio-library" uv run --locked uvicorn backend.main:app
+```
+
+Verified printed-page mappings and OCR are future work.
+
+#### Database schema
+
+| Table | Columns | Role |
+| --- | --- | --- |
+| `books` | `id TEXT PRIMARY KEY`, `title TEXT NOT NULL`, `pages INTEGER NOT NULL` | One row per imported PDF. The ID is the file's SHA-256 hash and `pages` is the physical page count. |
+| `pages` | `book_id TEXT NOT NULL`, `page INTEGER NOT NULL`, `label TEXT` | One row per physical page, with a composite primary key of `(book_id, page)` and an optional embedded PDF label. |
+| `passages` (FTS5) | `book_id`, `page`, `section`, `body` | Stores extracted text by physical page for indexing. FTS5 indexes `section` and `body`. |
+| `book_passages_v1_<hash>` (FTS5, one per book) | `page`, `ordinal`, `section`, `body` | Derived paragraph and code passages. Search ranks `section` and `body` within this book. |
+
+`pages.book_id` and `passages.book_id` reference the book ID in application
+code. The schema uses 1-based physical page numbers throughout. The per-book
+index name uses a SHA-256 hash of the book ID, and the index is built from
+`passages` on first search.
 
 ## Ask questions with Ollama
 
@@ -73,17 +115,23 @@ the model comparison, answer evaluation, and the proposed Qwen4 CUDA setup.
 
 ## Develop and check
 
-After installing the dependencies above, start FastAPI and Vite in separate
-terminals for live frontend development. Open the address Vite prints.
-Vite serves the frontend directly during development.
+After installing the dependencies above, run these commands from the repository
+root in separate terminals. Stop any previous FastAPI server on port 8000 first.
+
+```sh
+# Terminal 1. Run the API and reload when Python files change.
+uv run --locked uvicorn backend.main:app --reload
+
+# Terminal 2. Run the frontend and forward API requests to port 8000.
+npx -y pnpm@12.26.0 --dir frontend dev
+```
+
+Open the address Vite prints for live frontend updates.
 
 | Command | Purpose |
 | --- | --- |
-| `uv run --locked uvicorn backend.main:app --reload` | Run FastAPI and reload when Python files change. |
-| `pnpm --dir frontend dev` | Run Vite with live updates and proxy API requests to FastAPI on port 8000. |
-| `pnpm --dir frontend lint` | Lint the frontend with Oxlint. Warnings fail the command. |
-| `pnpm --dir frontend check` | Check Svelte components and TypeScript with `svelte-check`. |
-| `pnpm --dir frontend build` | Build the frontend into `frontend/dist` for FastAPI to serve. |
+| `npx -y pnpm@12.26.0 --dir frontend lint` | Lint the frontend with Oxlint. Warnings fail the command. |
+| `npx -y pnpm@12.26.0 --dir frontend check` | Check Svelte components and TypeScript with `svelte-check`. |
 | `uv run --locked ruff check backend` | Lint the Python backend. |
 | `uv run --locked ruff format --check backend` | Verify backend formatting without writing changes. |
 | `uv run --locked ruff format backend` | Apply Ruff formatting to the backend. |
@@ -100,14 +148,15 @@ Run the top-five evaluation with the same 670-page copy of *Effective Python,
 3rd Edition* used to verify the citations. Pass the path to your copy.
 
 ```sh
+# Replace the placeholder with the path to your copy. Keep the quotes for spaces.
 uv run --locked python -m backend.evaluate_retrieval "/path/to/Effective Python.pdf"
 ```
 
 The evaluation creates a temporary library and reports the expected and returned
-physical PDF pages. It exits with status 1 if any positive case misses required
-evidence. The unsupported question is reported separately so unrelated keyword
-matches are visible. Pass `--data-dir /path/to/eval-index` to reuse the evaluation
-index across runs.
+physical PDF pages for the ranked passages. It exits with status 1 if any positive
+case misses required evidence. The unsupported question is reported separately
+so unrelated keyword matches are visible. Pass `--data-dir /path/to/eval-index`
+to reuse the evaluation index across runs.
 
 ## Inspiration
 
