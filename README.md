@@ -260,6 +260,16 @@ option. The question uses the indexed text from that page, including OCR text
 when available. The submitted page stays fixed if you navigate while the answer
 loads. **Whole book** is the default.
 
+If your browser supports speech recognition, select **Dictate question** and
+allow microphone access. Speak in your browser's preferred language, then
+review the text in the question field before submitting. Dictation appends
+to your draft. Your browser may send audio to its speech recognition service.
+
+In Firefox, enable **Speech recognition** under **Settings → AI Controls**
+and approve the first-use model download and microphone permission. Wait until
+Foliotrace says **Listening** before speaking. Firefox processes speech on
+your device. See [Mozilla's speech recognition troubleshooting guide](https://support.mozilla.org/en-US/kb/speech-recognition-firefox).
+
 Foliotrace saves completed questions and answers in the local library database.
 Expand **Past questions** to reopen an answer with its original citations and
 engine, or delete an entry. Each book has its own history.

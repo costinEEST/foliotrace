@@ -2,6 +2,7 @@
   import { onMount, tick } from 'svelte';
   import { answerInChrome, browserAvailability, isGoogleChrome, type BrowserPrompt, type ModelAvailability } from './browser-ai';
   import PdfReader from './PdfReader.svelte';
+  import QuestionDictation from './QuestionDictation.svelte';
 
   type Book = { id: string; title: string; pages: number };
   type OpenBook = Book & { labels: (string | null)[] };
@@ -549,6 +550,13 @@
         <form aria-labelledby="questions-title" onsubmit={ask}>
           <label for="question">Question about {book.title}</label>
           <textarea id="question" bind:value={question} required maxlength="2000" rows="3"></textarea>
+          {#key book.id}
+            <QuestionDictation disabled={searching} ontranscript={(transcript) => {
+              const combined = [question.trimEnd(), transcript].filter(Boolean).join(' ');
+              question = combined.slice(0, 2000);
+              return combined.length <= 2000;
+            }} />
+          {/key}
           <fieldset class="question-scope">
             <legend>Search scope</legend>
             <div class="scope-options">
