@@ -53,6 +53,9 @@ Citations use the physical, 1-based PDF page as their destination. The reader ca
 display embedded PDF page labels, which often correspond to printed pages.
 When a label is unavailable, the citation displays the physical page.
 Embedded labels can be inspected in the reader alongside the physical page.
+Click a citation to open its page. When Foliotrace can uniquely locate the
+passage in the PDF text, it highlights the match and scrolls it into view.
+Image-only pages and unmatched passages open at the cited page.
 
 ### Local storage
 

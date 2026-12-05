@@ -1,14 +1,18 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { getDocument, GlobalWorkerOptions, type RenderTask } from 'pdfjs-dist';
   import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+  import { passageHighlights, type PassageHighlight } from './pdf-highlights';
 
-  let { url, page }: { url: string; page: number } = $props();
+  let { url, page, anchors }: { url: string; page: number; anchors: string[] } = $props();
   let canvas: HTMLCanvasElement;
+  let paper: HTMLDivElement;
   let error = $state('');
   let busy = $state(true);
   let loadedPage = $state(false);
   let renderedPage = $state<number>();
+  let highlights = $state<PassageHighlight[]>([]);
+  let scrolledTerms: string[] | undefined;
   let width = $state(0);
   GlobalWorkerOptions.workerSrc = worker;
 
@@ -22,6 +26,7 @@
   $effect(() => {
     const task = documentTask;
     const number = page;
+    const terms = anchors;
     const availableWidth = width;
     if (!task || !availableWidth) return;
 
@@ -44,12 +49,25 @@
         buffer.width = Math.ceil(viewport.width * ratio);
         buffer.height = Math.ceil(viewport.height * ratio);
         render = sheet.render({ canvas: buffer, viewport, transform: [ratio, 0, 0, ratio, 0, 0] });
-        await render.promise;
+        const [matches] = await Promise.all([
+          terms.length
+            ? sheet.getTextContent().then(content => passageHighlights(content, viewport, terms)).catch(() => [])
+            : [],
+          render.promise,
+        ]);
         if (cancelled) return;
         canvas.width = buffer.width;
         canvas.height = buffer.height;
         canvas.getContext('2d')?.drawImage(buffer, 0, 0);
         renderedPage = number;
+        highlights = matches;
+        if (matches.length && terms !== scrolledTerms) {
+          await tick();
+          if (!cancelled) {
+            scrolledTerms = terms;
+            paper.querySelector('.passage-highlight')?.scrollIntoView({ block: 'center', inline: 'nearest' });
+          }
+        }
       } catch {
         if (!cancelled) error = 'This PDF page could not be displayed.';
       } finally {
@@ -63,7 +81,7 @@
   });
 </script>
 
-<div class="paper" bind:clientWidth={width}>
+<div class="paper" bind:this={paper} bind:clientWidth={width}>
   {#if busy}
     <div class="loading-progress page-progress" class:over-page={renderedPage !== undefined}>
       <label for="page-load-progress">Loading PDF page {page}</label>
@@ -86,6 +104,19 @@
     class:unavailable={!!error}
     aria-hidden={busy || !!error}
   >PDF page {renderedPage ?? page}</canvas>
+  {#if !error}
+    <div class="passage-highlights" aria-hidden="true">
+      {#each highlights as highlight}
+        <span class="passage-highlight"
+          style:left={`${highlight.left}%`}
+          style:top={`${highlight.top}%`}
+          style:width={`${highlight.width}%`}
+          style:height={`${highlight.height}%`}
+          style:transform={`rotate(${highlight.angle}rad)`}></span>
+      {/each}
+    </div>
+  {/if}
+  <span class="sr-only" role="status">{!busy && !error && highlights.length ? `Source passage highlighted on PDF page ${renderedPage}.` : ''}</span>
 </div>
 
 <style>
@@ -97,6 +128,7 @@
     max-inline-size: none;
     margin: 0;
     background: white;
+    z-index: 1;
   }
   .over-page {
     opacity: 0;
@@ -107,4 +139,12 @@
   p { padding: 1rem; }
   canvas { display: block; inline-size: 100%; block-size: auto; }
   canvas.unavailable { visibility: hidden; }
+  .passage-highlights { position: absolute; inset: 0; pointer-events: none; overflow: clip; }
+  .passage-highlight {
+    position: absolute;
+    box-sizing: border-box;
+    background: rgb(255 204 62 / 35%);
+    border-block-end: 2px solid #996000;
+    transform-origin: top left;
+  }
 </style>

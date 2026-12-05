@@ -5,7 +5,7 @@
   type Book = { id: string; title: string; pages: number };
   type OpenBook = Book & { labels: (string | null)[] };
   type Passage = { page: number; section: string; excerpt: string };
-  type Claim = { text: string; pages: number[] };
+  type Claim = { text: string; pages: number[]; highlight_terms?: string[] };
   type ImportEvent =
     | { type: 'pages'; processed: number; total: number }
     | { type: 'saving' }
@@ -15,6 +15,7 @@
   let books = $state<Book[]>([]);
   let book = $state<OpenBook>();
   let page = $state(1);
+  let anchors = $state<string[]>([]);
   let numbering = $state(localStorage.getItem('foliotrace-numbering') === 'label' ? 'label' : 'pdf');
   let question = $state('');
   let passages = $state<Passage[]>();
@@ -67,9 +68,10 @@
     goTo(Number.isSafeInteger(initialPage) && initialPage > 0 ? Math.min(initialPage, result.pages) : 1);
   }
 
-  function goTo(number: number) {
+  function goTo(number: number, highlightTerms: string[] = []) {
     if (!book) return;
     page = Math.min(book.pages, Math.max(1, number));
+    anchors = [...highlightTerms];
     history.replaceState(null, '', pageLink(page));
   }
 
@@ -222,11 +224,11 @@
   }
 </script>
 
-{#snippet citationLink(number: number)}
+{#snippet citationLink(number: number, highlightTerms?: string[])}
   <a href={pageLink(number)} onclick={(event) => {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    goTo(number);
+    goTo(number, highlightTerms ?? []);
     document.getElementById('reader-title')?.focus();
   }}>{citation(number, numbering)}</a>
 {/snippet}
@@ -297,7 +299,7 @@
             <p class="answer-claim">
               {claim.text}
               {#each claim.pages as number (number)}
-                {@render citationLink(number)}
+                {@render citationLink(number, claim.highlight_terms ?? passages?.filter(passage => passage.page === number).map(passage => passage.excerpt))}
               {/each}
             </p>
           {:else}
@@ -310,7 +312,7 @@
               {#each passages as passage (passage.page)}
                 <li>
                   {#if passage.section}<strong>{passage.section}</strong>{/if}
-                  {@render citationLink(passage.page)}
+                  {@render citationLink(passage.page, [passage.excerpt])}
                   <p>{passage.excerpt}</p>
                 </li>
               {/each}
@@ -345,7 +347,7 @@
           <p aria-live="polite">PDF page {page} of {book.pages}{printedLabel ? ` · PDF label ${printedLabel}` : ''}</p>
           <a href={`${pdfUrl}#page=${page}`} target="_blank" rel="noopener">Open original PDF</a>
         </div>
-        {#key pdfUrl}<PdfReader url={pdfUrl} {page} />{/key}
+        {#key pdfUrl}<PdfReader url={pdfUrl} {page} {anchors} />{/key}
       </section>
     </div>
   {:else}

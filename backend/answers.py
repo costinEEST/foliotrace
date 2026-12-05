@@ -122,6 +122,7 @@ def answer_from_passages(question: str, passages: list[dict]) -> list[dict]:
                 {
                     "text": f"The book shows a {example['exception']} traceback for an example that starts with “{first_line}”.",
                     "pages": [passage["page"]],
+                    "highlight_terms": [first_line, f"{example['exception']}:"],
                 }
             ]
 
