@@ -50,6 +50,7 @@
   let numbering = $state(localStorage.getItem('foliotrace-numbering') === 'pdf' ? 'pdf' : 'label');
   let preferredEngine = $state(localStorage.getItem('foliotrace-answer-engine') === 'ollama' ? 'ollama' : 'auto');
   let ollamaModel = $state<string>();
+  let maxUploadMb = $state<number>();
   let settingsDrawer: HTMLDialogElement;
   let settingsOpen = $state(false);
   let libraryOpen = $state(false);
@@ -154,12 +155,20 @@
     pressedOutside = false;
   }
 
+  function tooLargeMessage() {
+    return maxUploadMb
+      ? `The PDF is larger than the ${maxUploadMb} MB import limit.`
+      : 'The PDF is larger than the import limit.';
+  }
+
+  async function failure(response: Response, fallback: string) {
+    const problem = await response.json().catch(() => null);
+    return new Error(typeof problem?.detail === 'string' ? problem.detail : fallback);
+  }
+
   async function api<T>(url: string, init?: RequestInit): Promise<T> {
     const response = await fetch(url, init);
-    if (!response.ok) {
-      const problem = await response.json().catch(() => null);
-      throw new Error(typeof problem?.detail === 'string' ? problem.detail : 'The request couldn’t be completed.');
-    }
+    if (!response.ok) throw await failure(response, 'The request couldn’t be completed.');
     return response.json();
   }
 
@@ -172,8 +181,9 @@
   }
 
   onMount(() => {
-    void api<{ ollama_model: string }>('/api/settings').then(settings => {
+    void api<{ ollama_model: string; max_upload_mb: number }>('/api/settings').then(settings => {
       ollamaModel = settings.ollama_model;
+      maxUploadMb = settings.max_upload_mb;
     }).catch(() => undefined);
     void (async () => {
       try {
@@ -392,6 +402,10 @@
   }
 
   async function importBook(file: File) {
+    if (maxUploadMb && file.size > maxUploadMb * 1024 * 1024) {
+      error = tooLargeMessage();
+      return;
+    }
     const data = new FormData();
     data.append('file', file);
     importing = true;
@@ -413,7 +427,9 @@
 
   async function streamImport(data: FormData): Promise<OpenBook> {
     const response = await fetch('/api/books/import', { method: 'POST', body: data });
-    if (!response.ok || !response.body) throw new Error('The PDF import couldn’t start.');
+    if (response.status === 413) throw new Error(tooLargeMessage());
+    if (!response.ok) throw await failure(response, 'The PDF import couldn’t start.');
+    if (!response.body) throw new Error('The PDF import couldn’t start.');
 
     const stream = response.body.pipeThrough(new TextDecoderStream()).getReader();
     let buffered = '';

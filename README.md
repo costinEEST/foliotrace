@@ -17,6 +17,7 @@ and search run locally.
   - [PDF numbering](#pdf-numbering)
   - [Local storage](#local-storage)
     - [Database schema](#database-schema)
+  - [Local-only access](#local-only-access)
 - [Ask questions](#ask-questions)
 - [Develop and check](#develop-and-check)
   - [Evaluate retrieval](#evaluate-retrieval)
@@ -177,6 +178,10 @@ or to apply a new language setting. Re-upload books imported with an older OCR
 version to add word positions for citation highlights. Foliotrace refreshes the
 existing book's search index and retains the original PDF and citation links.
 
+PDFs up to 512 MB can be imported. Set `FOLIOTRACE_MAX_UPLOAD_MB` when
+starting FastAPI to change the limit. The app checks the file size before
+uploading, and the server refuses larger requests with status 413.
+
 Import progress counts processed pages and reaches 100% once the book and its
 search index are saved. The reader tracks two stages, getting the page data
 and rendering the page. Both progress bars have accessible labels and stage
@@ -239,6 +244,28 @@ Verified printed-page mappings are future work.
 code. The schema uses 1-based physical page numbers throughout. The per-book
 index name uses a SHA-256 hash of the book ID, and the index is built from
 `passages` on first search.
+
+### Local-only access
+
+Foliotrace has no accounts. By default FastAPI listens on loopback, and the app
+also checks the destination host and the browser origin.
+
+- The `Host` header must name a loopback address, such as `127.0.0.1`,
+  `localhost` or `[::1]`. Other names receive status 400, which blocks DNS
+  rebinding attacks.
+- Requests that change data (`POST` and `DELETE`) are refused with status 403
+  when the browser reports another origin. Command-line tools such as `curl`
+  send no `Origin` header and are allowed.
+- Questions, answer requests and history writes have a 1 MB body limit.
+  PDF imports use `FOLIOTRACE_MAX_UPLOAD_MB`.
+
+To reach the app through another host name, such as a name in `/etc/hosts`,
+list it in `FOLIOTRACE_ALLOWED_HOSTS`, separated by commas.
+
+```sh
+# Accept requests addressed to foliotrace.lan as well as loopback addresses.
+FOLIOTRACE_ALLOWED_HOSTS="foliotrace.lan" uv run --locked uvicorn backend.main:app
+```
 
 ## Ask questions
 
@@ -305,7 +332,7 @@ Open the address Vite prints for live frontend updates.
 | `uv run --locked ruff format --check backend` | Verify backend formatting without writing changes. |
 | `uv run --locked ruff format backend` | Apply Ruff formatting to the backend. |
 | `uv run --locked ty check` | Type-check the backend. |
-| `uv run --locked python -m unittest discover -s tests` | Test answer handling and citation validation without running Ollama. |
+| `uv run --locked python -m unittest discover -s tests` | Test answer handling, citation validation and local-only access without running Ollama. |
 
 Ruff is installed as a development dependency through uv. Its configuration
 in `pyproject.toml` targets Python 3.14 and includes import sorting,

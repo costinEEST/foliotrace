@@ -24,10 +24,24 @@ from backend.answers import (
 )
 from backend.library import Library
 from backend.ocr import OcrWord
+from backend.security import (
+    MAX_JSON_BYTES,
+    MEGABYTE,
+    MULTIPART_OVERHEAD,
+    LocalOnlyMiddleware,
+    extra_hosts,
+    max_upload_mb,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 
+MAX_UPLOAD_MB = max_upload_mb()
+UPLOAD_BODY_BYTES = MAX_UPLOAD_MB * MEGABYTE + MULTIPART_OVERHEAD
+
+# Limits sit on each route, inside LocalOnlyMiddleware, so a request from
+# another site is refused as such before its size is checked.
 app = FastAPI(title="Foliotrace")
+app.add_middleware(LocalOnlyMiddleware, allowed_hosts=extra_hosts())
 library = Library(Path(os.environ.get("FOLIOTRACE_DATA", ROOT / ".foliotrace")))
 BookId = Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{64}$")]
 logger = logging.getLogger(__name__)
@@ -58,8 +72,8 @@ class HistoryEntry(BaseModel):
 
 
 @app.get("/api/settings")
-def settings() -> dict[str, str]:
-    return {"ollama_model": ollama_model()}
+def settings() -> dict[str, str | int]:
+    return {"ollama_model": ollama_model(), "max_upload_mb": MAX_UPLOAD_MB}
 
 
 @app.get("/api/books")
@@ -67,16 +81,26 @@ def list_books() -> list[dict]:
     return library.books()
 
 
-@app.post("/api/books")
+def check_pdf_size(file: UploadFile) -> None:
+    if file.size is not None and file.size > MAX_UPLOAD_MB * MEGABYTE:
+        raise HTTPException(
+            413, f"The PDF is larger than the {MAX_UPLOAD_MB} MB import limit."
+        )
+
+
+@app.post("/api/books", max_body_size=UPLOAD_BODY_BYTES)
 def import_book(file: Annotated[UploadFile, File()]) -> dict:
+    check_pdf_size(file)
     try:
         return library.import_pdf(file.file, file.filename or "Book.pdf")
     except (PdfReadError, ValueError) as error:
         raise HTTPException(422, str(error)) from error
 
 
-@app.post("/api/books/import")
+@app.post("/api/books/import", max_body_size=UPLOAD_BODY_BYTES)
 def import_book_with_progress(file: Annotated[UploadFile, File()]) -> StreamingResponse:
+    check_pdf_size(file)
+
     def events() -> Iterator[str]:
         try:
             for event in library.import_pdf_events(
@@ -111,7 +135,7 @@ def get_history(book_id: BookId) -> list[dict]:
     return library.question_history(book_id)
 
 
-@app.post("/api/books/{book_id}/history", status_code=201)
+@app.post("/api/books/{book_id}/history", status_code=201, max_body_size=MAX_JSON_BYTES)
 def save_history(book_id: BookId, entry: HistoryEntry) -> dict:
     page_count = get_book(book_id)["pages"]
     if (entry.page is not None and entry.page > page_count) or any(
@@ -147,7 +171,7 @@ def get_ocr_words(book_id: BookId, page: int) -> list[OcrWord]:
     return library.ocr_words(book_id, page)
 
 
-@app.post("/api/books/{book_id}/ask")
+@app.post("/api/books/{book_id}/ask", max_body_size=MAX_JSON_BYTES)
 def ask(book_id: BookId, question: Question, browser: bool = False) -> dict:
     book = get_book(book_id)
     if question.page is not None:
@@ -197,7 +221,7 @@ async def generate_answer(book_id: BookId, question: Question) -> dict:
         raise HTTPException(503, str(error)) from error
 
 
-@app.post("/api/books/{book_id}/answer")
+@app.post("/api/books/{book_id}/answer", max_body_size=MAX_JSON_BYTES)
 async def answer(book_id: BookId, question: Question, request: Request) -> dict:
     async def wait_for_disconnect() -> None:
         while (await request.receive())["type"] != "http.disconnect":
