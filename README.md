@@ -233,7 +233,7 @@ Verified printed-page mappings are future work.
 | `ocr_pages` | `book_id TEXT NOT NULL`, `page INTEGER NOT NULL`, `words TEXT NOT NULL` | Stores recognized words and normalized bounding boxes as JSON, keyed by book and physical page. |
 | `question_history` | `id INTEGER PRIMARY KEY`, `book_id TEXT NOT NULL`, `question TEXT NOT NULL`, `page INTEGER`, `engine TEXT NOT NULL`, `claims TEXT NOT NULL` | Stores completed questions and their answers with citations as JSON. A null page means whole-book scope. An index on `(book_id, id DESC)` supports newest-first history. |
 | `passages` (FTS5) | `book_id`, `page`, `section`, `body` | Stores embedded or OCR text by physical page for indexing. FTS5 indexes `section` and `body`. |
-| `book_passages_v1_<hash>` (FTS5, one per book) | `page`, `ordinal`, `section`, `body` | Derived paragraph and code passages. Search ranks `section` and `body` within this book. |
+| `book_passages_v2_<hash>` (FTS5, one per book) | `page`, `ordinal`, `section`, `body` | Derived paragraph and code passages. Search ranks `section` and `body` within this book. |
 
 `pages.book_id`, `book_ocr.book_id`, `ocr_pages.book_id`, `question_history.book_id`, and `passages.book_id` reference the book ID in application
 code. The schema uses 1-based physical page numbers throughout. The per-book
@@ -244,9 +244,9 @@ index name uses a SHA-256 hash of the book ID, and the index is built from
 
 Open a book and select **Ask book**. On a compatible Google Chrome profile,
 Foliotrace prefers Chrome's on-device model. When the model needs a one-time
-download, Foliotrace shows the retrieved passages and asks before starting
-setup. You can answer with Ollama while setup is pending or retry with Ollama
-if Chrome AI fails. To prefer Ollama for future questions, choose it under
+download, Foliotrace tries Ollama first. If Ollama fails, the answer panel offers
+Chrome AI setup when available. Choose **Stop answering** to cancel an active
+request and keep the question and its retry options. To prefer Ollama for future questions, choose it under
 **Settings → Answer engine**.
 
 Other browsers and Chrome profiles where the model is unavailable use Ollama
@@ -255,7 +255,7 @@ with `qwen3.5:4b` by default. If Ollama is offline, start it and use
 visible. If the launcher’s model check fails, the PDF library still opens
 and can guide you to Chrome setup. Citations link to the original PDF pages.
 
-Choose **Current page** to ask about the physical PDF page shown next to the
+Choose **This page** to ask about the physical PDF page shown next to the
 option. The question uses the indexed text from that page, including OCR text
 when available. The submitted page stays fixed if you navigate while the answer
 loads. **Whole book** is the default.
@@ -270,8 +270,8 @@ and approve the first-use model download and microphone permission. Wait until
 Foliotrace says **Listening** before speaking. Firefox processes speech on
 your device. See [Mozilla's speech recognition troubleshooting guide](https://support.mozilla.org/en-US/kb/speech-recognition-firefox).
 
-Foliotrace saves completed questions and answers in the local library database.
-Expand **Past questions** to reopen an answer with its original citations and
+Foliotrace saves answers with claims in the local library database.
+Use **Past questions** to reopen an answer with its original citations and
 engine, or delete an entry. Each book has its own history.
 
 The [local model guide](docs/local-models.md) covers setup, laptop compatibility,

@@ -1,7 +1,9 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
+  import { MediaQuery } from 'svelte/reactivity';
   import { answerInChrome, browserAvailability, isGoogleChrome, type BrowserPrompt, type ModelAvailability } from './browser-ai';
-  import PdfReader from './PdfReader.svelte';
+  import LibraryDrawer from './LibraryDrawer.svelte';
+  import PdfReader, { type OutlineItem } from './PdfReader.svelte';
   import QuestionDictation from './QuestionDictation.svelte';
 
   type Book = { id: string; title: string; pages: number };
@@ -35,15 +37,22 @@
     | { type: 'complete'; book: OpenBook }
     | { type: 'error'; message: string };
 
+  // Three columns from 75rem, reader + answers from 48rem, tabs below that.
+  const wide = new MediaQuery('min-width: 75rem', true);
+  const narrow = new MediaQuery('max-width: 47.99rem', false);
+
   let books = $state<Book[]>([]);
   let book = $state<OpenBook>();
   let page = $state(1);
+  let returnPage = $state<number>();
   let anchors = $state<string[]>([]);
-  let numbering = $state(localStorage.getItem('foliotrace-numbering') === 'label' ? 'label' : 'pdf');
+  let outline = $state<OutlineItem[]>([]);
+  let numbering = $state(localStorage.getItem('foliotrace-numbering') === 'pdf' ? 'pdf' : 'label');
   let preferredEngine = $state(localStorage.getItem('foliotrace-answer-engine') === 'ollama' ? 'ollama' : 'auto');
   let ollamaModel = $state<string>();
   let settingsDrawer: HTMLDialogElement;
   let settingsOpen = $state(false);
+  let libraryOpen = $state(false);
   let pressedOutside = false;
   let question = $state('');
   let scope = $state<'book' | 'page'>('book');
@@ -61,16 +70,20 @@
   let chromeState = $state<ModelAvailability>('unavailable');
   let downloadPercent = $state<number>();
   let pending = $state.raw<PendingAnswer>();
+  let stopped = $state(false);
   let answerEngine = $state<HistoryEntry['engine']>();
   let savedAnswers = $state.raw<HistoryEntry[]>([]);
   let historyProblem = $state('');
   let historyStatus = $state('');
   let deletingAnswer = $state<number>();
-  let historySummary = $state<HTMLElement>();
   let answerHeading = $state<HTMLHeadingElement>();
-  let runningEngine = $state<'Chrome AI' | 'Ollama'>();
-  let failedEngine = $state<'Chrome AI' | 'Ollama'>();
+  let historyHeading = $state<HTMLHeadingElement>();
+  let runningEngine = $state<ModelEngine>();
+  let failedEngine = $state<ModelEngine>();
   let answerProblem = $state('');
+  let tab = $state<'ask' | 'read'>('ask');
+  let askTab = $state<HTMLButtonElement>();
+  let readTab = $state<HTMLButtonElement>();
   const setup = new URLSearchParams(location.search);
   const inChrome = isGoogleChrome();
   const chromeDetected = setup.get('chrome') === 'installed';
@@ -78,8 +91,48 @@
   let answerAbort: AbortController | undefined;
   let error = $state('');
   let request = 0;
-  let printedLabel = $derived(book?.labels[page - 1]);
   let pdfUrl = $derived(book ? `/api/books/${book.id}/pdf` : '');
+  let currentSection = $derived(sectionOf(page));
+  let sources = $derived.by(() => {
+    const list: { page: number; terms: string[] }[] = [];
+    for (const claim of claims ?? []) {
+      for (const number of claim.pages) {
+        if (!list.some(source => source.page === number)) {
+          list.push({ page: number, terms: claim.highlight_terms ?? claim.page_highlights?.[number] ?? [] });
+        }
+      }
+    }
+    return list;
+  });
+
+  $effect(() => {
+    // Keep the current section visible in the contents list as pages turn.
+    void currentSection;
+    void tick().then(() => {
+      document.querySelector('.contents [aria-current="location"]')
+        ?.scrollIntoView({ block: 'nearest', container: 'nearest' } as ScrollIntoViewOptions);
+    });
+  });
+
+  function sectionOf(number: number) {
+    return outline.findLast(item => item.page <= number);
+  }
+
+  function label(number: number) {
+    return book?.labels[number - 1] ?? undefined;
+  }
+
+  /** Short visible page name, following the numbering setting. */
+  function pageName(number: number, mode = numbering) {
+    const printed = label(number);
+    return mode === 'label' && printed ? `p. ${printed}` : `PDF p. ${number}`;
+  }
+
+  /** Unambiguous page name for screen readers and titles. */
+  function pageTitle(number: number, mode = numbering) {
+    const printed = label(number);
+    return mode === 'label' && printed ? `page ${printed} (PDF page ${number})` : `PDF page ${number}`;
+  }
 
   function openSettings() {
     pressedOutside = false;
@@ -105,13 +158,17 @@
     const response = await fetch(url, init);
     if (!response.ok) {
       const problem = await response.json().catch(() => null);
-      throw new Error(typeof problem?.detail === 'string' ? problem.detail : 'The request could not be completed.');
+      throw new Error(typeof problem?.detail === 'string' ? problem.detail : 'The request couldn’t be completed.');
     }
     return response.json();
   }
 
   function report(problem: unknown) {
     error = problem instanceof Error ? problem.message : 'Something went wrong.';
+  }
+
+  function pageFromUrl() {
+    return Number(new URLSearchParams(location.search).get('page'));
   }
 
   onMount(() => {
@@ -122,13 +179,28 @@
       try {
         books = await api('/api/books');
         const id = new URLSearchParams(location.search).get('book') ?? books[0]?.id;
-        if (id) await openBook(id, Number(new URLSearchParams(location.search).get('page')));
+        if (id) await openBook(id, pageFromUrl());
       } catch (problem) { report(problem); }
     })();
-    return () => answerAbort?.abort();
+    const popState = () => {
+      const id = new URLSearchParams(location.search).get('book');
+      const number = pageFromUrl();
+      returnPage = undefined;
+      if (id && id !== book?.id) {
+        void openBook(id, number, 'restore').catch(report);
+      } else if (book) {
+        page = Number.isSafeInteger(number) && number > 0 ? Math.min(book.pages, number) : 1;
+        anchors = [];
+      }
+    };
+    addEventListener('popstate', popState);
+    return () => {
+      answerAbort?.abort();
+      removeEventListener('popstate', popState);
+    };
   });
 
-  async function openBook(id: string, initialPage = 1) {
+  async function openBook(id: string, initialPage = 1, navigation: 'replace' | 'push' | 'restore' = 'replace') {
     const current = ++request;
     error = '';
     searching = false;
@@ -139,24 +211,40 @@
     failedEngine = undefined;
     answerProblem = '';
     downloadPercent = undefined;
+    stopped = false;
     const [result, entries] = await Promise.all([
       api<OpenBook>(`/api/books/${id}`),
       api<HistoryEntry[]>(`/api/books/${id}/history`).catch(() => undefined),
     ]);
     if (current !== request) return;
+    if (navigation === 'restore' && new URLSearchParams(location.search).get('book') !== id) return;
+    if (book?.id !== result.id) outline = [];
     book = result;
     savedAnswers = entries ?? [];
-    historyProblem = entries ? '' : 'Past questions could not be loaded.';
+    historyProblem = entries ? '' : 'Past questions couldn’t be loaded.';
     historyStatus = '';
     deletingAnswer = undefined;
     passages = undefined;
     claims = undefined;
     question = '';
     askedPage = undefined;
-    goTo(Number.isSafeInteger(initialPage) && initialPage > 0 ? Math.min(initialPage, result.pages) : 1);
+    returnPage = undefined;
+    page = Number.isSafeInteger(initialPage) && initialPage > 0 ? Math.min(initialPage, result.pages) : 1;
+    anchors = [];
+    if (navigation === 'push') history.pushState(null, '', pageLink(page));
+    else if (navigation === 'replace') history.replaceState(null, '', pageLink(page));
+  }
+
+  async function chooseBook(id: string) {
+    libraryOpen = false;
+    if (id === book?.id) return;
+    try { await openBook(id, 1, 'push'); } catch (problem) { report(problem); }
   }
 
   async function saveAnswer(source: string, entry: Omit<HistoryEntry, 'id'>, current: number) {
+    // Abstentions are not worth keeping: they would fill the history with
+    // entries that have nothing to reopen.
+    if (!entry.claims.length) return;
     try {
       const saved = await api<HistoryEntry>(`${source}/history`, {
         method: 'POST',
@@ -165,7 +253,7 @@
       });
       if (current === request) savedAnswers = [saved, ...savedAnswers];
     } catch {
-      if (current === request) historyProblem = 'This answer could not be saved to past questions.';
+      if (current === request) historyProblem = 'This answer couldn’t be saved to past questions.';
     }
   }
 
@@ -173,6 +261,7 @@
     pending = undefined;
     failedEngine = undefined;
     answerProblem = '';
+    stopped = false;
     question = entry.question;
     askedPage = entry.page ?? undefined;
     claims = entry.claims;
@@ -195,28 +284,44 @@
       if (book !== sourceBook) return;
       savedAnswers = savedAnswers.filter(saved => saved.id !== entry.id);
       historyStatus = 'Saved answer deleted.';
-      historySummary?.focus();
+      historyHeading?.focus();
     } catch {
-      if (book === sourceBook) historyProblem = 'The saved answer could not be deleted.';
+      if (book === sourceBook) historyProblem = 'The saved answer couldn’t be deleted.';
     } finally {
       if (book === sourceBook) deletingAnswer = undefined;
     }
   }
 
-  function goTo(number: number, highlightTerms: string[] = []) {
+  function goTo(number: number, highlightTerms: string[] = [], { remember = false } = {}) {
     if (!book) return;
-    page = Math.min(book.pages, Math.max(1, number));
+    const target = Math.min(book.pages, Math.max(1, number));
+    if (remember && target !== page) {
+      // Citation jumps get a history entry so Back returns to the reading position.
+      returnPage = page;
+      history.pushState(null, '', pageLink(target));
+    } else {
+      history.replaceState(null, '', pageLink(target));
+    }
+    page = target;
     anchors = [...highlightTerms];
-    history.replaceState(null, '', pageLink(page));
   }
 
   function pageLink(number: number) {
     return `?book=${book?.id}&page=${number}`;
   }
 
-  function citation(number: number, mode: string) {
-    const label = book?.labels[number - 1];
-    return mode === 'label' && label ? `PDF label ${label}` : `PDF page ${number}`;
+  async function showReader(focus = true) {
+    if (narrow.current) tab = 'read';
+    libraryOpen = false;
+    await tick();
+    if (focus) document.getElementById('reader-title')?.focus();
+  }
+
+  function followCitation(event: MouseEvent, number: number, terms: string[]) {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    event.preventDefault();
+    goTo(number, terms, { remember: true });
+    void showReader();
   }
 
   function isPdf(file: File) {
@@ -236,24 +341,33 @@
       error = 'Choose one PDF file at a time.';
       return;
     }
+    libraryOpen = false;
     void importBook(files[0]);
   }
 
+  function hasFiles(event: DragEvent) {
+    return event.dataTransfer?.types.includes('Files') ?? false;
+  }
+
   function dragEnter(event: DragEvent) {
-    if (event.dataTransfer?.types.includes('Files')) dragDepth += 1;
+    if (hasFiles(event)) dragDepth += 1;
+  }
+
+  function dragLeave(event: DragEvent) {
+    if (hasFiles(event)) dragDepth = Math.max(0, dragDepth - 1);
   }
 
   function allowFileDrop(event: DragEvent) {
-    if (!event.dataTransfer?.types.includes('Files')) return;
+    if (!hasFiles(event)) return;
     event.preventDefault();
-    event.dataTransfer.dropEffect = importing ? 'none' : 'copy';
+    event.dataTransfer!.dropEffect = importing ? 'none' : 'copy';
   }
 
   function dropFile(event: DragEvent) {
-    if (!event.dataTransfer?.types.includes('Files')) return;
+    if (!hasFiles(event)) return;
     event.preventDefault();
     dragDepth = 0;
-    importFiles(Array.from(event.dataTransfer.files));
+    importFiles(Array.from(event.dataTransfer!.files));
   }
 
   function pasteFile(event: ClipboardEvent) {
@@ -264,6 +378,17 @@
     if (!files.some(isPdf)) return;
     event.preventDefault();
     importFiles(files);
+  }
+
+  function pageKeys(event: KeyboardEvent) {
+    if (!book || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const target = event.target;
+    if (target instanceof HTMLElement && (target.isContentEditable ||
+      target.closest('input, textarea, select, [role="tablist"], dialog, details[open] .page-text-body'))) return;
+    if (event.key === 'ArrowRight' && page < book.pages) goTo(page + 1);
+    else if (event.key === 'ArrowLeft' && page > 1) goTo(page - 1);
+    else return;
+    event.preventDefault();
   }
 
   async function importBook(file: File) {
@@ -288,16 +413,16 @@
 
   async function streamImport(data: FormData): Promise<OpenBook> {
     const response = await fetch('/api/books/import', { method: 'POST', body: data });
-    if (!response.ok || !response.body) throw new Error('The PDF import could not start.');
+    if (!response.ok || !response.body) throw new Error('The PDF import couldn’t start.');
 
     const stream = response.body.pipeThrough(new TextDecoderStream()).getReader();
-    let pending = '';
+    let buffered = '';
     try {
       while (true) {
         const { value, done } = await stream.read();
         if (done) break;
-        const lines = (pending + value).split('\n');
-        pending = lines.pop() ?? '';
+        const lines = (buffered + value).split('\n');
+        buffered = lines.pop() ?? '';
         for (const line of lines) {
           if (!line) continue;
           const event: ImportEvent = JSON.parse(line);
@@ -310,7 +435,7 @@
           if (event.type === 'pages') {
             importStatus = 'Processing PDF pages';
             importPercent = Math.min(99, Math.floor(100 * event.processed / event.total));
-            pagesProcessed = `${event.processed} of ${event.total} pages processed`;
+            pagesProcessed = `${event.processed} of ${event.total} pages`;
           } else {
             importStatus = 'Saving the book and its search index';
           }
@@ -342,6 +467,11 @@
     });
   }
 
+  function stopAnswer() {
+    stopped = true;
+    answerAbort?.abort();
+  }
+
   async function generate(engine: ModelEngine) {
     const selected = pending;
     if (!selected || (engine === 'Chrome AI' && !selected.prompt)) return;
@@ -349,18 +479,19 @@
     const controller = new AbortController();
     answerAbort = controller;
     searching = true;
+    stopped = false;
     runningEngine = engine;
     failedEngine = undefined;
     answerProblem = '';
     downloadPercent = undefined;
     progressText = engine === 'Chrome AI' && chromeState !== 'available'
-      ? 'Preparing Chrome AI…' : `Generating an answer with ${engine}…`;
+      ? 'Preparing Chrome AI…' : `Writing an answer with ${engine}…`;
     try {
       const result = engine === 'Chrome AI' && selected.prompt
         ? chromeClaims(await answerInChrome(selected.prompt, controller.signal, fraction => {
             if (current !== request || controller.signal.aborted) return;
             downloadPercent = Math.floor(fraction * 100);
-            progressText = fraction < 1 ? 'Downloading the Chrome AI model…' : 'Generating an answer with Chrome AI…';
+            progressText = fraction < 1 ? 'Downloading the Chrome AI model…' : 'Writing an answer with Chrome AI…';
           }), selected.evidence)
         : (await api<{ claims: Claim[] }>(`${selected.source}/answer`, { ...selected.query, signal: controller.signal })).claims;
       if (current !== request || controller.signal.aborted) return;
@@ -376,8 +507,8 @@
       if (current !== request || controller.signal.aborted) return;
       failedEngine = engine;
       answerProblem = engine === 'Chrome AI'
-        ? 'Chrome AI could not answer. You can try Ollama with the same question.'
-        : (problem instanceof Error ? problem.message : 'Ollama could not answer. Start Ollama and retry.');
+        ? 'Chrome AI couldn’t answer. Try Ollama with the same question.'
+        : (problem instanceof Error ? problem.message : 'Ollama couldn’t answer. Start Ollama and retry.');
     } finally {
       if (current === request) {
         searching = false;
@@ -395,6 +526,7 @@
     const askedQuestion = question.trim();
     askedPage = sourcePage ?? undefined;
     searching = true;
+    stopped = false;
     pending = undefined;
     passages = undefined;
     claims = undefined;
@@ -402,7 +534,7 @@
     failedEngine = undefined;
     answerProblem = '';
     error = '';
-    progressText = sourcePage ? `Searching PDF page ${sourcePage}…` : 'Searching the book…';
+    progressText = sourcePage ? `Searching ${pageTitle(sourcePage)}…` : 'Searching the book…';
     const source = `/api/books/${book.id}`;
     const query = {
       method: 'POST',
@@ -427,8 +559,9 @@
         return;
       }
       pending = { source, question: askedQuestion, page: sourcePage, query, evidence: result.passages, prompt: result.browser_prompt };
-      if (!result.browser_prompt) await generate('Ollama');
-      else if (availability === 'available') await generate('Chrome AI');
+      // Use Chrome AI when its model is ready; otherwise answer with Ollama
+      // right away instead of asking the reader to pick an engine.
+      await generate(availability === 'available' && result.browser_prompt ? 'Chrome AI' : 'Ollama');
     } catch (problem) {
       if (current === request) report(problem);
     } finally {
@@ -436,6 +569,12 @@
     }
   }
 
+  function tabKeys(event: KeyboardEvent) {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    tab = event.key === 'Home' ? 'ask' : event.key === 'End' ? 'read' : tab === 'ask' ? 'read' : 'ask';
+    (tab === 'ask' ? askTab : readTab)?.focus();
+  }
 </script>
 
 {#snippet chromeRecovery()}
@@ -443,55 +582,345 @@
     {#if chromeDetected}
       <p>Open Foliotrace in Google Chrome to try Chrome AI.</p>
     {:else}
-      <p><a href="https://www.google.com/chrome/" target="_blank" rel="noopener">Download Google Chrome</a> if needed, then open Foliotrace in Chrome to check whether on-device AI is available.</p>
+      <p><a href="https://www.google.com/chrome/" target="_blank" rel="noopener">Get Google Chrome<span class="sr-only"> (opens in a new tab)</span></a>, then open Foliotrace in Chrome to check whether on-device AI is available.</p>
     {/if}
   {/if}
 {/snippet}
 
-{#snippet citationLink(number: number, highlightTerms?: string[])}
-  <a href={pageLink(number)} onclick={(event) => {
-    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    goTo(number, highlightTerms ?? []);
-    document.getElementById('reader-title')?.focus();
-  }}>{citation(number, numbering)}</a>
+{#snippet icon(name: 'library' | 'settings' | 'back' | 'prev' | 'next' | 'external' | 'trash' | 'upload' | 'stop' | 'close')}
+  <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+    {#if name === 'library'}<path d="M4 5h4v14H4zM10 5h4v14h-4zM16.5 5.5l3.5 1-3.5 13-3.4-1z" />
+    {:else if name === 'settings'}<circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1" />
+    {:else if name === 'back'}<path d="M9 14 4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 0 12h-3" />
+    {:else if name === 'prev'}<path d="m15 18-6-6 6-6" />
+    {:else if name === 'next'}<path d="m9 18 6-6-6-6" />
+    {:else if name === 'external'}<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+    {:else if name === 'trash'}<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+    {:else if name === 'upload'}<path d="M12 16V4M7 9l5-5 5 5M5 20h14" />
+    {:else if name === 'stop'}<rect x="7" y="7" width="10" height="10" rx="1" />
+    {:else}<path d="M6 6l12 12M18 6 6 18" />{/if}
+  </svg>
 {/snippet}
 
-<svelte:window onpaste={pasteFile} />
+{#snippet citation(number: number, terms: string[], text: string, className = '', name?: string)}
+  <a class={className} href={pageLink(number)} title={pageTitle(number)} aria-label={name}
+    onclick={(event) => followCitation(event, number, terms)}>{text}</a>
+{/snippet}
 
-<a href="#main-content" class="skip-link">Skip to content</a>
-<header class="top">
-  <div class="top-inner">
-    <h1 class="brand"><img src="/logo.svg" alt="" width="36" height="36" />Foliotrace</h1>
-    <div class="book-picker">
-      <label class="sr-only" for="active-book">Book</label>
-      <select id="active-book" name="book" value={book?.id ?? ''} title={book?.title ?? ''}
-        disabled={!books.length}
-        onchange={(event) => void openBook(event.currentTarget.value).catch(report)}>
-        <button type="button"><selectedcontent></selectedcontent></button>
-        <option value="" disabled>{books.length ? 'Choose a book' : 'No books imported'}</option>
-        {#each books as entry (entry.id)}
-          <option value={entry.id}>{entry.title}</option>
-        {/each}
-      </select>
-    </div>
-    <input bind:this={fileInput} type="file" accept=".pdf,application/pdf" onchange={chooseFile} hidden />
-    <button
-      class={['pdf-import choose-pdf', { dragging: dragDepth > 0 && !importing }]}
-      type="button" disabled={importing} aria-labelledby="pdf-import-label" aria-describedby="pdf-import-help"
-      onclick={() => fileInput.click()}
-      ondragenter={dragEnter}
-      ondragover={allowFileDrop}
-      ondragleave={() => { dragDepth = Math.max(0, dragDepth - 1); }}
-      ondrop={dropFile}
-    >
-      <span id="pdf-import-label">{dragDepth > 0 && !importing ? 'Drop PDF' : 'Import PDF'}</span>
-      <span id="pdf-import-help" class="import-help">{dragDepth > 0 && !importing ? 'Release to import' : 'Drop or paste a PDF'}</span>
+{#snippet library()}
+  <div class="library-content">
+    <h2 id="library-title">Library</h2>
+    <button type="button" class="primary import-button" disabled={importing} onclick={() => fileInput.click()}
+      aria-describedby="import-help">
+      {@render icon('upload')}<span>{importing ? 'Importing…' : 'Import PDF'}</span>
     </button>
-    <button class="settings-toggle" type="button" aria-haspopup="dialog" aria-controls="settings-drawer"
-      aria-expanded={settingsOpen} onclick={openSettings}>Settings</button>
+    <p id="import-help" class="hint">You can also drop or paste a PDF anywhere.</p>
+    {#if books.length}
+      <ul class="book-list" aria-labelledby="library-title">
+        {#each books as entry (entry.id)}
+          <li>
+            <button type="button" class="book-entry" aria-current={entry.id === book?.id ? 'true' : undefined}
+              onclick={() => chooseBook(entry.id)}>
+              <span class="book-title">{entry.title}</span>
+              <span class="hint">{entry.pages} pages</span>
+            </button>
+          </li>
+        {/each}
+      </ul>
+    {:else}
+      <p class="hint">No books yet.</p>
+    {/if}
+    {#if book && outline.length}
+      <nav aria-labelledby="contents-title" class="contents">
+        <h2 id="contents-title">Contents</h2>
+        <ul>
+          {#each outline as item, index (index)}
+            <li style:--depth={item.depth}>
+              <a href={pageLink(item.page)} aria-current={item === currentSection ? 'location' : undefined}
+                onclick={(event) => followCitation(event, item.page, [])}>
+                <span>{item.title}</span><span class="hint">{pageName(item.page)}</span>
+              </a>
+            </li>
+          {/each}
+        </ul>
+      </nav>
+    {/if}
   </div>
-</header>
+{/snippet}
+
+<svelte:window onpaste={pasteFile} onkeydown={pageKeys}
+  ondragenter={dragEnter} ondragleave={dragLeave} ondragover={allowFileDrop} ondrop={dropFile} />
+
+<input bind:this={fileInput} type="file" accept=".pdf,application/pdf" onchange={chooseFile} hidden />
+
+<div class="app">
+  <a href="#main-content" class="skip-link">Skip to content</a>
+  {#if book}<a href="#question" class="skip-link" onclick={() => { tab = 'ask'; }}>Skip to question</a>{/if}
+  <header class="topbar">
+    {#if !wide.current}
+      <button type="button" class="icon-button" aria-label="Library" aria-haspopup="dialog"
+        aria-expanded={libraryOpen} aria-controls="library-drawer" onclick={() => { libraryOpen = true; }}>
+        {@render icon('library')}
+      </button>
+    {/if}
+    <h1 class="brand"><img src="/logo.svg" alt="" width="28" height="28" />Foliotrace</h1>
+    {#if book}
+      <p class="current-book" title={book.title}>
+        <span class="book-name">{book.title}</span>
+        <span class="hint">{pageName(page)} · {page} of {book.pages}</span>
+      </p>
+    {/if}
+    <button class="settings-toggle" type="button" aria-haspopup="dialog" aria-controls="settings-drawer"
+      aria-expanded={settingsOpen} onclick={openSettings}>
+      {@render icon('settings')}<span class="label-wide">Settings</span>
+    </button>
+  </header>
+
+  <div class="notices">
+    <span class="sr-only" role="status">{importStatus}</span>
+    {#if importing}
+      <div class="loading-progress">
+        <label for="import-progress">PDF import</label>
+        <progress id="import-progress" max="100" value={importPercent} aria-describedby="import-stage"></progress>
+        <span id="import-stage">{importStatus}{pagesProcessed ? ` · ${pagesProcessed}` : ''} · {importPercent}%</span>
+      </div>
+    {/if}
+    {#if error}
+      <div class="notice error" role="alert">
+        <p>{error}</p>
+        <button type="button" class="icon-button" aria-label="Dismiss error" onclick={() => { error = ''; }}>{@render icon('close')}</button>
+      </div>
+    {/if}
+    {#if ollamaSetupFailed}
+      <div class="notice" role="status">
+        <div>
+          <p>Ollama didn’t pass the setup check. PDF search still works. See the launcher output for details.</p>
+          {@render chromeRecovery()}
+        </div>
+        <button type="button" class="icon-button" aria-label="Dismiss notice" onclick={() => { ollamaSetupFailed = false; }}>{@render icon('close')}</button>
+      </div>
+    {/if}
+  </div>
+
+  <div class={['shell', { wide: wide.current, narrow: narrow.current }]}>
+    {#if wide.current}
+      <aside class="library panel" aria-labelledby="library-title">{@render library()}</aside>
+    {/if}
+
+    <main id="main-content" tabindex="-1">
+      {#if !book}
+        <section class="empty-library" aria-labelledby="empty-title">
+          <h2 id="empty-title">Start your library</h2>
+          <p>Import a PDF to ask questions about it and open every citation on the original page.</p>
+          <button type="button" class="primary" disabled={importing} onclick={() => fileInput.click()}>{@render icon('upload')}Import PDF</button>
+          <p class="hint">Or drop or paste a PDF anywhere in this window.</p>
+        </section>
+      {:else}
+        {#if narrow.current}
+          <div class="tabs" role="tablist" aria-label="Workspace" tabindex="-1" onkeydown={tabKeys}>
+            <button type="button" role="tab" id="ask-tab" bind:this={askTab} aria-selected={tab === 'ask'}
+              tabindex={tab === 'ask' ? 0 : -1} onclick={() => { tab = 'ask'; }}>Ask</button>
+            <button type="button" role="tab" id="read-tab" bind:this={readTab} aria-selected={tab === 'read'}
+              tabindex={tab === 'read' ? 0 : -1} onclick={() => { tab = 'read'; }}>Read · {pageName(page)}</button>
+          </div>
+        {/if}
+
+        <section class="reader panel" aria-labelledby="reader-title"
+          role={narrow.current ? 'tabpanel' : undefined}
+          hidden={narrow.current && tab !== 'read' ? 'until-found' : undefined}
+          onbeforematch={() => { tab = 'read'; }}>
+          <div class="reader-inner">
+            <div class="reader-bar">
+              <h2 id="reader-title" tabindex="-1" class="sr-only">Reader: {book.title}, {pageTitle(page)}</h2>
+              <div class="pager" role="group" aria-label="Pages">
+                <button type="button" class="icon-button" aria-label="Previous page" aria-keyshortcuts="ArrowLeft"
+                  disabled={page === 1} onclick={() => goTo(page - 1)}>{@render icon('prev')}</button>
+                <form class="page-jump" onsubmit={(event) => {
+                  event.preventDefault();
+                  const value = Number(new FormData(event.currentTarget).get('page'));
+                  if (Number.isSafeInteger(value)) goTo(value, [], { remember: true });
+                }}>
+                  <label for="page-number">PDF page</label>
+                  <input id="page-number" name="page" type="number" inputmode="numeric" min="1" max={book.pages}
+                    value={page} required />
+                  <span class="hint">of {book.pages}</span>
+                  <button type="submit" class="sr-only-focusable">Go</button>
+                </form>
+                <button type="button" class="icon-button" aria-label="Next page" aria-keyshortcuts="ArrowRight"
+                  disabled={page === book.pages} onclick={() => goTo(page + 1)}>{@render icon('next')}</button>
+              </div>
+              <p class="page-meta" aria-live="polite">
+                {#if label(page)}<span>Printed {label(page)}</span>{/if}
+                {#if currentSection}<span class="section-name" title={currentSection.title}>{currentSection.title}</span>{/if}
+              </p>
+              <div class="reader-actions">
+                {#if returnPage !== undefined}
+                  <button type="button" onclick={() => history.back()}>{@render icon('back')}Back to {pageName(returnPage)}</button>
+                {/if}
+                <a class="button-link" href={`${pdfUrl}#page=${page}`} target="_blank" rel="noopener">
+                  {@render icon('external')}<span class="label-wide">Open PDF</span><span class="sr-only"> (opens in a new tab)</span>
+                </a>
+              </div>
+            </div>
+            {#key pdfUrl}
+              <PdfReader url={pdfUrl} {page} {anchors} onoutline={(items) => { outline = items; }} />
+            {/key}
+          </div>
+        </section>
+
+        <section class="assistant panel" aria-labelledby="questions-title"
+          role={narrow.current ? 'tabpanel' : undefined}
+          hidden={narrow.current && tab !== 'ask' ? 'until-found' : undefined}
+          onbeforematch={() => { tab = 'ask'; }}>
+          <div class="assistant-inner">
+            <div class="assistant-body">
+              <h2 id="questions-title">Ask this book</h2>
+              <p role="status" class={['progress-line', { 'sr-only': !searching }]}>
+                {#if searching}<span class="spinner" aria-hidden="true"></span>{/if}
+                {searching ? progressText
+                  : stopped ? 'Answer stopped.'
+                  : (claims?.length ? 'Answer ready.' : (claims ? (askedPage ? `Not enough evidence on ${pageTitle(askedPage)}.` : 'Not enough evidence in this book.') : ''))}
+              </p>
+              {#if searching && downloadPercent !== undefined && downloadPercent < 100}
+                <div class="loading-progress">
+                  <label for="chrome-model-progress">Chrome AI model download</label>
+                  <progress id="chrome-model-progress" max="100" value={downloadPercent}></progress>
+                  <span>{downloadPercent}%</span>
+                </div>
+              {/if}
+              {#if runningEngine}
+                <button type="button" onclick={stopAnswer}>{@render icon('stop')}Stop answering</button>
+              {/if}
+              {#if pending && !searching}
+                <div class="recovery">
+                  {#if answerProblem}<p role="alert">{answerProblem}</p>{/if}
+                  {#if failedEngine === 'Ollama' && !ollamaSetupFailed}{@render chromeRecovery()}{/if}
+                  <div class="button-row">
+                    <button type="button" onclick={() => generate('Ollama')}>{failedEngine === 'Ollama' || stopped ? 'Retry with Ollama' : 'Answer with Ollama'}</button>
+                    {#if pending.prompt && failedEngine !== 'Chrome AI'}
+                      <button type="button" onclick={() => generate('Chrome AI')}>{chromeState === 'available' ? 'Answer with Chrome AI' : 'Try Chrome AI (one-time download)'}</button>
+                    {/if}
+                  </div>
+                </div>
+              {/if}
+
+              {#if claims}
+                <article class="answer" aria-labelledby="answer-title">
+                  <h3 id="answer-title" tabindex="-1" bind:this={answerHeading}>
+                    {askedPage ? `Answer about ${pageName(askedPage)}` : 'Answer'}
+                  </h3>
+                  {#if question}<p class="asked">{question}</p>{/if}
+                  {#each claims as claim (claim)}
+                    <p class="answer-claim">
+                      {claim.text}
+                      {#each claim.pages as number (number)}
+                        {@const index = sources.findIndex(source => source.page === number)}
+                        {@render citation(number, claim.highlight_terms ?? claim.page_highlights?.[number] ?? [], `${index + 1}`, 'cite', `${index + 1}: source ${pageTitle(number)}`)}
+                      {/each}
+                    </p>
+                  {:else}
+                    <p>{askedPage ? 'This page doesn’t have enough evidence to answer the question.' : 'I couldn’t find enough evidence in this book to answer that question.'}</p>
+                  {/each}
+                  {#if sources.length}
+                    <h4>Sources</h4>
+                    <ol class="sources">
+                      {#each sources as source, index (source.page)}
+                        <li>
+                          <span class="cite" aria-hidden="true">{index + 1}</span>
+                          {@render citation(source.page, source.terms, pageName(source.page))}
+                          {#if sectionOf(source.page)}<span class="hint">{sectionOf(source.page)?.title}</span>{/if}
+                        </li>
+                      {/each}
+                    </ol>
+                  {/if}
+                  {#if answerEngine && claims.length}
+                    <p class="hint">{answerEngine === 'PDF' ? 'Answered from the PDF' : `Answered with ${answerEngine}${answerEngine === 'Ollama' && ollamaModel ? ` (${ollamaModel})` : ''}`}</p>
+                  {/if}
+                </article>
+              {/if}
+
+              {#if passages?.length}
+                <details class="evidence">
+                  <summary>Evidence searched ({passages.length} {passages.length === 1 ? 'passage' : 'passages'})</summary>
+                  <ol>
+                    {#each passages as passage (passage)}
+                      <li>
+                        {#if passage.section}<strong>{passage.section}</strong>{/if}
+                        {@render citation(passage.page, passage.anchors ?? [passage.excerpt], pageName(passage.page))}
+                        <p>{passage.excerpt}</p>
+                      </li>
+                    {/each}
+                  </ol>
+                </details>
+              {/if}
+
+              <section class="history" aria-labelledby="history-title">
+                <h3 id="history-title" tabindex="-1" bind:this={historyHeading}>Past questions <span class="count">{savedAnswers.length}</span></h3>
+                {#if savedAnswers.length}
+                  <ul>
+                    {#each savedAnswers as entry (entry.id)}
+                      <li>
+                        <button type="button" class="history-open" disabled={searching} onclick={() => reopenAnswer(entry)}>
+                          <span>{entry.question}</span>
+                          <span class="hint">{entry.page ? pageName(entry.page) : 'Whole book'} · {entry.engine}</span>
+                        </button>
+                        <button type="button" class="icon-button" disabled={deletingAnswer !== undefined}
+                          aria-label={`Delete saved answer to: ${entry.question}`} onclick={() => deleteAnswer(entry)}>{@render icon('trash')}</button>
+                      </li>
+                    {/each}
+                  </ul>
+                {:else}
+                  <p class="hint">Answers you get are saved here.</p>
+                {/if}
+                {#if historyProblem}<p role="alert">{historyProblem}</p>{/if}
+                <p class="sr-only" role="status">{historyStatus}</p>
+              </section>
+            </div>
+
+            <form class="composer" aria-labelledby="questions-title" onsubmit={ask}>
+              <label for="question" class="sr-only">Question about {book.title}</label>
+              <textarea id="question" bind:value={question} required maxlength="2000" rows="2"
+                placeholder="Ask about this book…"
+                onkeydown={(event) => {
+                  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+                    event.preventDefault();
+                    event.currentTarget.form?.requestSubmit();
+                  }
+                }}
+                aria-describedby="composer-help"></textarea>
+              <p id="composer-help" class="sr-only">Press Enter to ask, Shift+Enter for a new line.</p>
+              <div class="composer-row">
+                <fieldset class="segmented">
+                  <legend class="sr-only">Search scope</legend>
+                  <label><input type="radio" name="scope" value="book" bind:group={scope} /><span>Whole book</span></label>
+                  <label><input type="radio" name="scope" value="page" bind:group={scope} /><span>This page <span class="hint">({pageName(page)})</span></span></label>
+                </fieldset>
+                {#key book.id}
+                  <QuestionDictation disabled={searching} ontranscript={(transcript) => {
+                    const combined = [question.trimEnd(), transcript].filter(Boolean).join(' ');
+                    question = combined.slice(0, 2000);
+                    return combined.length <= 2000;
+                  }} />
+                {/key}
+                <button type="submit" class="primary ask-button" disabled={searching || !question.trim()}>Ask</button>
+              </div>
+            </form>
+          </div>
+        </section>
+      {/if}
+    </main>
+  </div>
+
+  {#if dragDepth > 0 && !importing}
+    <div class="drop-overlay" aria-hidden="true"><p>{@render icon('upload')}Drop the PDF to import it</p></div>
+  {/if}
+</div>
+
+{#if !wide.current}
+  <LibraryDrawer bind:open={libraryOpen} label="Library">
+    {@render library()}
+  </LibraryDrawer>
+{/if}
 
 <dialog id="settings-drawer" class="settings-drawer" bind:this={settingsDrawer}
   aria-labelledby="settings-title" closedby="any" onclose={() => { settingsOpen = false; }}
@@ -506,162 +935,26 @@
   </div>
   <div class="drawer-content">
     <div class="setting">
-      <label for="page-numbering">Page numbering</label>
+      <label for="page-numbering">Page numbers in citations</label>
       <select id="page-numbering" name="numbering" bind:value={numbering} aria-describedby="numbering-help"
         onchange={(event) => localStorage.setItem('foliotrace-numbering', event.currentTarget.value)}>
-        <option value="pdf">PDF pages</option>
-        <option value="label">Book pages (PDF labels)</option>
+        <option value="label">Printed page numbers</option>
+        <option value="pdf">PDF page numbers</option>
       </select>
-      <p id="numbering-help">PDF page numbers count from the first page of the file. Book pages use labels embedded in the PDF when available.</p>
+      <p id="numbering-help">Printed page numbers come from labels in the PDF and match the page you see. PDF page numbers count from the first page of the file.</p>
     </div>
     <div class="setting">
       <label for="answer-engine">Answer engine</label>
       <select id="answer-engine" name="engine" bind:value={preferredEngine} aria-describedby="answer-engine-help"
         onchange={(event) => localStorage.setItem('foliotrace-answer-engine', event.currentTarget.value)}>
-        <option value="auto">Automatic (Chrome Prompt API)</option>
+        <option value="auto">Automatic</option>
         <option value="ollama">Ollama{ollamaModel ? ` (${ollamaModel})` : ''}</option>
       </select>
-      <p id="answer-engine-help">Automatic uses the <a href="https://developer.chrome.com/docs/ai/prompt-api" target="_blank" rel="noopener">Chrome Prompt API<span class="sr-only"> (opens in a new tab)</span></a> (Gemini Nano) when available. Otherwise, it uses Ollama.</p>
+      <p id="answer-engine-help">Automatic uses the <a href="https://developer.chrome.com/docs/ai/prompt-api" target="_blank" rel="noopener">Chrome Prompt API<span class="sr-only"> (opens in a new tab)</span></a> (Gemini Nano) when its model is ready, and Ollama otherwise.</p>
+    </div>
+    <div class="setting">
+      <h3>Keyboard</h3>
+      <p>Use ← and → to turn pages when the focus isn’t in a text field.</p>
     </div>
   </div>
 </dialog>
-
-<main id="main-content" tabindex="-1">
-  <span class="sr-only" role="status">{importStatus}</span>
-  {#if importing}
-    <div class="loading-progress import-progress">
-      <label for="import-progress">PDF import</label>
-      <progress id="import-progress" max="100" value={importPercent} aria-describedby="import-stage"></progress>
-      <span id="import-stage">{importStatus}{pagesProcessed ? ` · ${pagesProcessed}` : ''}</span>
-      <span aria-hidden="true">{importPercent}%</span>
-    </div>
-  {/if}
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
-  {#if ollamaSetupFailed}
-    <div role="status">
-      <p>Ollama did not pass the setup check. PDF search is available. See the launcher output for details.</p>
-      {@render chromeRecovery()}
-    </div>
-  {/if}
-  {#if book}
-    <div class="workspace">
-      <section class="questions" aria-labelledby="questions-title">
-        <h2 id="questions-title">Ask this book</h2>
-        <form aria-labelledby="questions-title" onsubmit={ask}>
-          <label for="question">Question about {book.title}</label>
-          <textarea id="question" bind:value={question} required maxlength="2000" rows="3"></textarea>
-          {#key book.id}
-            <QuestionDictation disabled={searching} ontranscript={(transcript) => {
-              const combined = [question.trimEnd(), transcript].filter(Boolean).join(' ');
-              question = combined.slice(0, 2000);
-              return combined.length <= 2000;
-            }} />
-          {/key}
-          <fieldset class="question-scope">
-            <legend>Search scope</legend>
-            <div class="scope-options">
-              <label><input type="radio" name="scope" value="book" bind:group={scope} /> Whole book</label>
-              <label><input type="radio" name="scope" value="page" bind:group={scope} /> Current page (PDF page {page})</label>
-            </div>
-          </fieldset>
-          <button type="submit" disabled={searching || !question.trim()}>{scope === 'book' ? 'Ask book' : 'Ask page'}</button>
-        </form>
-        <p role="status" class={{ 'sr-only': !searching }}>
-          {searching ? progressText
-            : (claims?.length ? 'Answer ready.' : (claims ? (askedPage ? `Insufficient evidence on PDF page ${askedPage}.` : 'Insufficient evidence in this book.') : ''))}
-        </p>
-        {#if searching && downloadPercent !== undefined && downloadPercent < 100}
-          <div class="loading-progress">
-            <label for="chrome-model-progress">Chrome AI model download</label>
-            <progress id="chrome-model-progress" max="100" value={downloadPercent}></progress>
-            <span aria-hidden="true">{downloadPercent}%</span>
-          </div>
-        {/if}
-        {#if runningEngine === 'Chrome AI'}
-          <button type="button" onclick={() => answerAbort?.abort()}>Stop Chrome AI</button>
-        {/if}
-        {#if pending && !searching}
-          {#if answerProblem}<p role="alert">{answerProblem}</p>{/if}
-          {#if failedEngine === 'Ollama' && !ollamaSetupFailed}{@render chromeRecovery()}{/if}
-          {#if pending.prompt && failedEngine !== 'Chrome AI'}
-            {#if chromeState !== 'available'}<p>Chrome AI needs a one-time model download.</p>{/if}
-            <button type="button" onclick={() => generate('Chrome AI')}>{chromeState === 'available' ? 'Answer with Chrome AI' : 'Set up Chrome AI and answer'}</button>
-          {/if}
-          <button type="button" onclick={() => generate('Ollama')}>{failedEngine === 'Ollama' ? 'Retry with Ollama' : 'Answer with Ollama'}</button>
-        {/if}
-        {#if claims}
-          <h3 tabindex="-1" bind:this={answerHeading}>{askedPage ? `Answer about PDF page ${askedPage}` : 'Answer'}</h3>
-          {#if answerEngine && claims.length}
-            <p>{answerEngine === 'PDF' ? 'Answered from the PDF' : `Answered with ${answerEngine}`}</p>
-          {/if}
-          {#each claims as claim (claim)}
-            <p class="answer-claim">
-              {claim.text}
-              {#each claim.pages as number (number)}
-                {@render citationLink(number, claim.highlight_terms ?? claim.page_highlights?.[number])}
-              {/each}
-            </p>
-          {:else}
-            <p>{askedPage ? 'This page has insufficient evidence to answer the question.' : 'I couldn’t find enough evidence in this book to answer that question.'}</p>
-          {/each}
-        {/if}
-        {#if passages?.length}
-          <h3>{askedPage ? `Passages from PDF page ${askedPage}` : 'Passages from the book'}</h3>
-            <ol>
-              {#each passages as passage (passage)}
-                <li>
-                  {#if passage.section}<strong>{passage.section}</strong>{/if}
-                  {@render citationLink(passage.page, [passage.excerpt])}
-                  <p>{passage.excerpt}</p>
-                </li>
-              {/each}
-            </ol>
-        {/if}
-        <details class="question-history">
-          <summary bind:this={historySummary}>Past questions ({savedAnswers.length})</summary>
-          {#if savedAnswers.length}
-            <ul>
-              {#each savedAnswers as entry (entry.id)}
-                <li>
-                  <strong>{entry.question}</strong>
-                  <small>{entry.page ? `PDF page ${entry.page}` : 'Whole book'} · {entry.engine}</small>
-                  <div class="history-actions">
-                    <button type="button" disabled={searching} aria-label={`Open answer to: ${entry.question}`} onclick={() => reopenAnswer(entry)}>Open answer</button>
-                    <button type="button" disabled={deletingAnswer !== undefined} aria-label={`Delete saved answer to: ${entry.question}`} onclick={() => deleteAnswer(entry)}>Delete</button>
-                  </div>
-                </li>
-              {/each}
-            </ul>
-          {:else}
-            <p>No saved questions for this book yet.</p>
-          {/if}
-        </details>
-        {#if historyProblem}<p role="alert">{historyProblem}</p>{/if}
-        <p class="sr-only" role="status">{historyStatus}</p>
-      </section>
-
-      <section class="reader" aria-labelledby="reader-title">
-        <h2 id="reader-title" tabindex="-1">PDF reader</h2>
-        <div class="toolbar">
-          <div class="navigation">
-            <button type="button" disabled={page === 1} onclick={() => goTo(page - 1)}>Previous</button>
-            <button type="button" disabled={page === book.pages} onclick={() => goTo(page + 1)}>Next</button>
-            <form onsubmit={(event) => {
-              event.preventDefault();
-              const value = Number(new FormData(event.currentTarget).get('page'));
-              if (Number.isSafeInteger(value)) goTo(value);
-            }}>
-              <label>Go to PDF page <input name="page" type="number" min="1" max={book.pages} value={page} required /></label>
-              <button type="submit">Go</button>
-            </form>
-          </div>
-          <p aria-live="polite">PDF page {page} of {book.pages}{printedLabel ? ` · PDF label ${printedLabel}` : ''}</p>
-          <a href={`${pdfUrl}#page=${page}`} target="_blank" rel="noopener">Open original PDF</a>
-        </div>
-        {#key pdfUrl}<PdfReader url={pdfUrl} {page} {anchors} />{/key}
-      </section>
-    </div>
-  {:else}
-    <p class="empty-library">Import a PDF to search its text and open citations on the original pages.</p>
-  {/if}
-</main>
