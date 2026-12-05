@@ -140,6 +140,8 @@ input[type="number"] { width: 6rem; }
   border-radius: 0.5rem;
 }
 .questions form { display: grid; gap: 0.5rem; justify-items: start; margin-bottom: var(--space); }
+.answer-claim { max-inline-size: 66ch; overflow-wrap: anywhere; }
+.answer-claim a { display: inline-block; margin-inline-start: 0.35rem; }
 .questions ol { padding-inline-start: 1.4rem; }
 .questions li { padding-block: 0.65rem; border-bottom: 1px solid var(--border); }
 .questions li strong { display: block; }

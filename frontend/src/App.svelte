@@ -5,6 +5,7 @@
   type Book = { id: string; title: string; pages: number };
   type OpenBook = Book & { labels: (string | null)[] };
   type Passage = { page: number; section: string; excerpt: string };
+  type Claim = { text: string; pages: number[] };
   type ImportEvent =
     | { type: 'pages'; processed: number; total: number }
     | { type: 'saving' }
@@ -17,6 +18,7 @@
   let numbering = $state(localStorage.getItem('foliotrace-numbering') === 'label' ? 'label' : 'pdf');
   let question = $state('');
   let passages = $state<Passage[]>();
+  let claims = $state<Claim[]>();
   let importing = $state(false);
   let importPercent = $state(0);
   let importStatus = $state('');
@@ -60,6 +62,7 @@
     if (current !== request) return;
     book = result;
     passages = undefined;
+    claims = undefined;
     question = '';
     goTo(Number.isSafeInteger(initialPage) && initialPage > 0 ? Math.min(initialPage, result.pages) : 1);
   }
@@ -189,14 +192,24 @@
     const current = ++request;
     searching = true;
     passages = undefined;
+    claims = undefined;
     error = '';
     try {
-      const result = await api<{ passages: Passage[] }>(`/api/books/${book.id}/ask`, {
+      const source = `/api/books/${book.id}`;
+      const query = {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text: question }),
-      });
-      if (current === request) passages = result.passages;
+      };
+      const result = await api<{ passages: Passage[] }>(`${source}/ask`, query);
+      if (current !== request) return;
+      passages = result.passages;
+      if (!passages.length) {
+        claims = [];
+        return;
+      }
+      const answer = await api<{ claims: Claim[] }>(`${source}/answer`, query);
+      if (current === request) claims = answer.claims;
     } catch (problem) {
       if (current === request) report(problem);
     } finally {
@@ -204,6 +217,15 @@
     }
   }
 </script>
+
+{#snippet citationLink(number: number)}
+  <a href={pageLink(number)} onclick={(event) => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    goTo(number);
+    document.getElementById('reader-title')?.focus();
+  }}>{citation(number, numbering)}</a>
+{/snippet}
 
 <svelte:window onpaste={pasteFile} />
 
@@ -258,29 +280,37 @@
         <form onsubmit={ask}>
           <label for="question">Question about {book.title}</label>
           <textarea id="question" bind:value={question} required maxlength="2000" rows="3"></textarea>
-          <button type="submit" disabled={searching || !question.trim()}>Find passages</button>
+          <button type="submit" disabled={searching || !question.trim()}>Ask book</button>
         </form>
-        {#if searching}<p role="status">Searching the book…</p>{/if}
-        {#if passages}
+        <p role="status" class:sr-only={!searching}>
+          {searching
+            ? (passages ? 'Generating an answer with Ollama…' : 'Searching the book…')
+            : (claims?.length ? 'Cited answer ready.' : (claims ? 'Insufficient evidence in this book.' : ''))}
+        </p>
+        {#if claims}
+          <h3>Answer</h3>
+          {#each claims as claim}
+            <p class="answer-claim">
+              {claim.text}
+              {#each claim.pages as number (number)}
+                {@render citationLink(number)}
+              {/each}
+            </p>
+          {:else}
+            <p>I couldn’t find enough evidence in this book to answer that question.</p>
+          {/each}
+        {/if}
+        {#if passages?.length}
           <h3>Passages from the book</h3>
-          {#if passages.length}
             <ol>
               {#each passages as passage (passage.page)}
                 <li>
                   {#if passage.section}<strong>{passage.section}</strong>{/if}
-                  <a href={pageLink(passage.page)} onclick={(event) => {
-                    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-                    event.preventDefault();
-                    goTo(passage.page);
-                    document.getElementById('reader-title')?.focus();
-                  }}>{citation(passage.page, numbering)}</a>
+                  {@render citationLink(passage.page)}
                   <p>{passage.excerpt}</p>
                 </li>
               {/each}
             </ol>
-          {:else}
-            <p>No supporting passages found. Try a specific term from the book.</p>
-          {/if}
         {/if}
       </section>
 

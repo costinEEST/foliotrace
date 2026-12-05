@@ -5,6 +5,7 @@ Search your books. Verify every hit on the original page.
 The first version indexes PDFs with a native text layer and finds passages for a
 question about the selected book. Citations open the original PDF in a
 side-by-side reader. Import, storage, and search run locally.
+With Ollama running, **Ask book** also generates an answer with clickable citations.
 
 ## Run locally
 
@@ -45,12 +46,24 @@ Vite serves the frontend directly during development.
 | `uv run --locked ruff format --check backend` | Verify backend formatting without writing changes. |
 | `uv run --locked ruff format backend` | Apply Ruff formatting to the backend. |
 | `uv run --locked ty check` | Type-check the backend. |
+| `uv run --locked python -m unittest discover -s tests` | Test answer handling and citation validation without running Ollama. |
 
 Ruff is installed as a development dependency through uv. Its configuration
 in `pyproject.toml` targets Python 3.14 and includes import sorting,
 Python upgrade checks, and bugbear rules.
 
-## Check Ollama on your laptop
+## Ask questions with Ollama
+
+Ollama is optional for PDF search and required for generated answers. Open a
+book and select **Ask book** once the local model is ready.
+Foliotrace shows matching passages while the model works. When there is
+insufficient evidence, it says so. If Ollama is unavailable, the retrieved
+passages stay visible.
+
+The backend sends retrieved passages to Ollama on `127.0.0.1:11434`. It validates
+the model's citation IDs against those passages before linking to the physical
+PDF pages. Set `FOLIOTRACE_OLLAMA_MODEL` before starting FastAPI to use another
+installed structured-output chat model.
 
 ### Ollama commands
 
@@ -127,5 +140,5 @@ Embedded labels can be inspected in the reader alongside the physical page.
 Uploaded PDFs and the SQLite index live in `.foliotrace/` by default. Set
 `FOLIOTRACE_DATA` to use another directory.
 
-This milestone uses keyword retrieval and displays excerpts. Generated answers,
-verified printed-page mappings, and OCR are future work.
+Retrieval uses keyword search. Verified printed-page mappings and OCR are future
+work.

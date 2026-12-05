@@ -186,7 +186,9 @@ class Library:
                 },
             }
 
-    def search(self, book_id: str, question: str) -> list[dict]:
+    def search(
+        self, book_id: str, question: str, *, full_text: bool = False
+    ) -> list[dict]:
         words = re.findall(r"[^\W_]+", question.lower())
         terms = list(dict.fromkeys(word for word in words if word not in STOP_WORDS))[
             :32
@@ -208,15 +210,29 @@ class Library:
             rows = db.execute(
                 """
                 SELECT page, section,
-                    snippet(passages, 3, '', '', ' … ', 42) AS excerpt
+                    snippet(passages, 3, '', '', ' … ', 42) AS excerpt,
+                    CASE WHEN ? THEN body END AS body
                 FROM passages
                 WHERE passages MATCH ? AND book_id = ?
                 ORDER BY bm25(passages, 0, 0, 2, 1), page
                 LIMIT 5
             """,
-                (query, book_id),
+                (full_text, query, book_id),
             )
-            return [dict(row) for row in rows]
+            results = []
+            for row in rows:
+                passage = dict(row)
+                body = passage.pop("body")
+                if body is not None:
+                    fragment = (
+                        passage["excerpt"].removeprefix(" … ").removesuffix(" … ")
+                    )
+                    start = max(body.find(fragment), 0)
+                    passage["excerpt"] = body[
+                        max(start - 120, 0) : start + len(fragment) + 850
+                    ]
+                results.append(passage)
+            return results
 
 
 def read_outline(reader: PdfReader) -> tuple[dict[int, str], set[int]]:

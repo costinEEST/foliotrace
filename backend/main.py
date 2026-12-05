@@ -11,6 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, StringConstraints
 from pypdf.errors import PdfReadError
 
+from backend.answers import AnswerUnavailable, answer_from_passages
 from backend.library import Library
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -74,6 +75,16 @@ def get_pdf(book_id: BookId) -> FileResponse:
 def ask(book_id: BookId, question: Question) -> dict:
     get_book(book_id)
     return {"passages": library.search(book_id, question.text)}
+
+
+@app.post("/api/books/{book_id}/answer")
+def answer(book_id: BookId, question: Question) -> dict:
+    get_book(book_id)
+    passages = library.search(book_id, question.text, full_text=True)
+    try:
+        return {"claims": answer_from_passages(question.text, passages)}
+    except AnswerUnavailable as error:
+        raise HTTPException(503, str(error)) from error
 
 
 dist = ROOT / "frontend" / "dist"
