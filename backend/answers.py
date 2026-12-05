@@ -64,8 +64,28 @@ def answer_author_question(
     ]
 
 
+def answer_document_question(
+    library: Library, book_id: str, question: str
+) -> list[dict] | None:
+    words = " ".join(re.findall(r"\w+", question.casefold()))
+    if re.fullmatch(
+        r"how many (?:pdf )?pages (?:does (?:the |this )?(?:pdf|book|file|it) have"
+        r"|are (?:there )?in (?:the |this )?(?:pdf|book|file|it))"
+        r"|(?:what is (?:the )?)?(?:pdf )?page count"
+        r"(?: (?:of|for) (?:the |this )?(?:pdf|book|file))?",
+        words,
+    ):
+        book = library.book(book_id)
+        if book is None:
+            return []
+        count = book["pages"]
+        unit = "page" if count == 1 else "pages"
+        return [{"text": f"This PDF has {count} physical {unit}.", "pages": []}]
+    return answer_author_question(library, book_id, question)
+
+
 def answer_book(library: Library, book_id: str, question: str) -> list[dict]:
-    direct = answer_author_question(library, book_id, question)
+    direct = answer_document_question(library, book_id, question)
     if direct is not None:
         return direct
     passages = library.search(book_id, question, full_text=True)

@@ -8,6 +8,8 @@ from urllib.error import URLError
 from backend.answers import (
     AnswerUnavailable,
     answer_author_question,
+    answer_book,
+    answer_document_question,
     answer_from_passages,
     focus_exception_evidence,
     traceback_examples,
@@ -136,7 +138,35 @@ class AnswerEvaluationTests(TestCase):
         self.assertNotEqual(score([{"text": "Yes.", "pages": [108]}], None, ()), "")
 
 
-class AuthorAnswerTests(TestCase):
+class DocumentAnswerTests(TestCase):
+    def test_pdf_page_count_uses_import_metadata_without_search_or_ollama(self):
+        library = Library(Path("."))
+        with (
+            patch.object(library, "book", return_value={"pages": 332}),
+            patch.object(library, "search") as search,
+            patch("backend.answers.urlopen") as chat,
+        ):
+            expected = [{"text": "This PDF has 332 physical pages.", "pages": []}]
+            for question in (
+                "how many pages does the pdf have ?",
+                "How many pages are there in this book?",
+                "What is the page count of the PDF?",
+            ):
+                with self.subTest(question=question):
+                    self.assertEqual(answer_book(library, "book", question), expected)
+            search.assert_not_called()
+            chat.assert_not_called()
+
+    def test_question_about_chapter_length_is_not_a_pdf_page_count(self):
+        library = Library(Path("."))
+        with patch.object(library, "book") as book:
+            self.assertIsNone(
+                answer_document_question(
+                    library, "book", "How many pages does this chapter have?"
+                )
+            )
+            book.assert_not_called()
+
     def test_metadata_answer_does_not_invent_a_page(self):
         with patch.object(
             Library, "author_evidence", return_value=("Baldurs L.", None)
