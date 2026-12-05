@@ -430,6 +430,22 @@ class Library:
     def search(
         self, book_id: str, question: str, *, full_text: bool = False
     ) -> list[dict]:
+        words = " ".join(re.findall(r"\w+", question.casefold()))
+        if re.fullmatch(
+            r"(?:(?:hi|hello|hey) )?(?:(?:what is (?:this|the) (?:book|pdf) about)"
+            r"|(?:summari[sz]e|give me an overview of) (?:this|the) (?:book|pdf))(?: please)?",
+            words,
+        ):
+            with self.connect() as db:
+                table = book_passage_table(db, book_id)
+                return [
+                    dict(row)
+                    for row in db.execute(
+                        f"SELECT page, section, body AS excerpt FROM {table} "
+                        "WHERE lower(trim(section)) IN ('preface', 'introduction', 'overview') "
+                        "AND length(trim(body)) >= 80 ORDER BY page, ordinal LIMIT 5"
+                    )
+                ]
         query = passage_query(question)
         if not query:
             return []

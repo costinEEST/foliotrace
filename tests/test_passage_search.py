@@ -6,6 +6,30 @@ from backend.library import Library, page_passages
 
 
 class PassageSearchTests(TestCase):
+    def test_spoken_book_overview_uses_preface_instead_of_greeting_matches(self):
+        with TemporaryDirectory() as directory:
+            library = Library(Path(directory))
+            with library.connect() as db, db:
+                db.executemany(
+                    "INSERT INTO passages VALUES (?, ?, ?, ?)",
+                    [
+                        (
+                            "first",
+                            3,
+                            "Preface",
+                            "This guide teaches practical Python techniques for building readable, "
+                            "maintainable applications and tests.",
+                        ),
+                        ("first", 15, "Example", 'trace_dict = {"hi": 1}'),
+                    ],
+                )
+            hits = library.search(
+                "first", "Hi, what is this book about?", full_text=True
+            )
+            self.assertEqual(
+                [(hit["page"], hit["section"]) for hit in hits], [(3, "Preface")]
+            )
+
     def test_code_and_traceback_stay_together(self):
         page = (
             "The example compares iterators of different lengths.\n\n"
