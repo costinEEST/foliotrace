@@ -8,6 +8,7 @@
   let error = $state('');
   let busy = $state(true);
   let loadedPage = $state(false);
+  let renderedPage = $state<number>();
   let width = $state(0);
   GlobalWorkerOptions.workerSrc = worker;
 
@@ -48,6 +49,7 @@
         canvas.width = buffer.width;
         canvas.height = buffer.height;
         canvas.getContext('2d')?.drawImage(buffer, 0, 0);
+        renderedPage = number;
       } catch {
         if (!cancelled) error = 'This PDF page could not be displayed.';
       } finally {
@@ -63,7 +65,7 @@
 
 <div class="paper" bind:clientWidth={width}>
   {#if busy}
-    <div class="loading-progress">
+    <div class="loading-progress page-progress" class:over-page={renderedPage !== undefined}>
       <label for="page-load-progress">Loading PDF page {page}</label>
       <progress
         id="page-load-progress"
@@ -77,11 +79,32 @@
     </div>
   {/if}
   {#if error}<p role="alert">{error}</p>{/if}
-  <canvas bind:this={canvas} hidden={busy || !!error}>PDF page {page}</canvas>
+  <canvas
+    bind:this={canvas}
+    width="612"
+    height="792"
+    class:unavailable={!!error}
+    aria-hidden={busy || !!error}
+  >PDF page {renderedPage ?? page}</canvas>
 </div>
 
 <style>
-  .paper { background: white; color: #17233a; }
-  p { margin: 0; padding: 1rem; }
-  canvas { width: 100%; height: auto; }
+  .paper { position: relative; background: white; color: #17233a; }
+  .page-progress, p {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: 0;
+    max-inline-size: none;
+    margin: 0;
+    background: white;
+  }
+  .over-page {
+    opacity: 0;
+    animation: show-progress 0s 150ms forwards;
+    border-block-end: 1px solid var(--border);
+  }
+  @keyframes show-progress { to { opacity: 1; } }
+  p { padding: 1rem; }
+  canvas { display: block; inline-size: 100%; block-size: auto; }
+  canvas.unavailable { visibility: hidden; }
 </style>
