@@ -136,7 +136,9 @@ when available. The submitted page stays fixed if you navigate while the answer
 loads. **Whole book** is the default.
 
 The [local model guide](docs/local-models.md) covers setup, laptop compatibility,
-the model comparison, answer evaluation, and the proposed Qwen4 CUDA setup.
+the model comparison, and answer evaluation. It also documents
+[Qwen4-35B-A3B as a future candidate](docs/local-models.md#future-candidate-for-more-capable-laptops-and-desktops)
+for more capable laptops and desktops.
 
 ## Develop and check
 

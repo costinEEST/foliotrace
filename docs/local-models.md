@@ -118,7 +118,38 @@ ollama rm qwen3.5:9b-q4_K_M
 ollama list
 ```
 
-## Proposed experiment for a more powerful machine
+## Future candidate for more capable laptops and desktops
+
+**Qwen4-35B-A3B** is a candidate for a future Foliotrace evaluation on a
+memory-rich Apple Silicon laptop or desktop, or on a workstation with a
+supported GPU and sufficient system RAM. The standard Ollama model is a
+36–37 GB download. Check memory headroom for the model, context, runtime,
+and other apps, along with free disk space, before downloading. On macOS,
+Ollama supports GPU acceleration on Apple Silicon and runs CPU-only on Intel.
+[Qwen model card](https://huggingface.co/Qwen/Qwen4-35B-A3B) ·
+[Ollama model tags](https://ollama.com/library/qwen4/tags) ·
+[Ollama macOS support](https://docs.ollama.com/macos)
+
+### Ollama evaluation
+
+Run the short benchmark and the same book-answer checks used for
+`qwen3.5:4b`. Compare both models on the candidate machine with the same PDF
+index and app settings. Record cold and warm latency, memory and processor
+use, citation accuracy, and whether each model abstains on unsupported
+questions. The app evaluation uses retrieved text and a 4,096-token
+context. It measures the current PDF question workflow.
+
+```sh
+ollama pull qwen4:35b-a3b
+uv run --locked python -m backend.benchmark_ollama --model qwen4:35b-a3b
+ollama ps
+
+FOLIOTRACE_OLLAMA_MODEL=qwen4:35b-a3b \
+  uv run --locked python -m backend.evaluate_answers "/path/to/Effective Python.pdf" \
+  --data-dir .foliotrace/eval-index
+```
+
+### CUDA and llama.cpp experiment
 
 On a machine with a supported NVIDIA GPU, run Unsloth's quantized Qwen4 GGUF
 weights with a CUDA-enabled `llama.cpp` server.
@@ -174,6 +205,6 @@ time curl -fsS http://127.0.0.1:8080/v1/chat/completions \
   -d '{"model":"qwen4-test","messages":[{"role":"user","content":"In one sentence, explain how Python zip detects unequal input lengths."}],"max_tokens":100}'
 ```
 
-This tests the standalone runtime. Foliotrace uses Ollama's `/api/chat` and
-would need an adapter for the `llama-server` endpoint before Qwen4 could run
-the same book-answer evaluation through the app.
+This tests the standalone runtime. Running the Foliotrace book-answer
+evaluation against this `llama-server` endpoint would require an adapter
+for the app's Ollama `/api/chat` integration.
