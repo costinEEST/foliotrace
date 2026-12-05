@@ -305,7 +305,11 @@ class Library:
     def import_pdf_events(self, stream: BinaryIO, filename: str) -> Iterator[dict]:
         self.directory.mkdir(parents=True, exist_ok=True)
         with (
-            NamedTemporaryFile(dir=self.directory, suffix=".pdf") as upload,
+            # pypdf and PDFium reopen the upload by name, which Windows only
+            # allows when the file is not opened with delete-on-close.
+            NamedTemporaryFile(
+                dir=self.directory, suffix=".pdf", delete_on_close=False
+            ) as upload,
             ExitStack() as cleanup,
         ):
             copyfileobj(stream, upload)
