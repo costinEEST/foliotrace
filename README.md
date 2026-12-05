@@ -50,6 +50,58 @@ Ruff is installed as a development dependency through uv. Its configuration
 in `pyproject.toml` targets Python 3.14 and includes import sorting,
 Python upgrade checks, and bugbear rules.
 
+## Check Ollama on your laptop
+
+### Ollama commands
+
+Start the Ollama app or run `ollama serve` in a separate terminal if you use
+the CLI. Run `ollama list` to verify that the server responds. Download
+`qwen3.5:4b` only if it is missing from the list.
+
+| Command | Purpose |
+| --- | --- |
+| `ollama --version` | Check the installed Ollama version. |
+| `ollama serve` | Start the local server from the CLI. |
+| `ollama list` | List models downloaded to this computer. |
+| `ollama pull qwen3.5:4b` | Download the default model used by Foliotrace. |
+| `ollama ps` | See loaded models and their CPU or GPU usage. |
+
+### Check laptop compatibility
+
+The benchmark checks whether the laptop can generate short local answers at a
+useful speed.
+
+On macOS, check the OS version, CPU, and memory, then compare them with
+[Ollama's macOS requirements](https://docs.ollama.com/macos). Ollama supports
+macOS 14 or newer. It can use CPU and GPU on Apple silicon and runs on the CPU
+on Intel Macs.
+
+```sh
+sw_vers
+uname -m
+system_profiler SPHardwareDataType
+```
+
+From the repository root, run the benchmark and check where the model ran.
+Use `--model <name>` to test another installed chat model.
+
+```sh
+uv run --locked python -m backend.benchmark_ollama
+ollama ps
+```
+
+The script sends a short sample passage to the local Ollama server and reports
+total time, model load time, output tokens per second, and whether the answer
+includes the requested passage ID. The first run includes model load time if
+the model is unloaded. The repeat run reuses the loaded model. Use the repeat
+time to judge follow-up latency and the first time to judge startup latency.
+
+On a six-core Intel Core i7 Mac with 16 GB of RAM, the model took **19.3 s**
+on a cold run and **7.8 s** on a warm run with a 2,048-token context. Both
+answers explained iterator length checking correctly and omitted the citation.
+This short benchmark measures a single prompt. Longer passages or answers can
+take more time.
+
 ## Evaluate retrieval
 
 Run the top-five evaluation with the same 670-page copy of *Effective Python,
