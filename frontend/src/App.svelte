@@ -5,7 +5,12 @@
   type Book = { id: string; title: string; pages: number };
   type OpenBook = Book & { labels: (string | null)[] };
   type Passage = { page: number; section: string; excerpt: string };
-  type Claim = { text: string; pages: number[]; highlight_terms?: string[] };
+  type Claim = {
+    text: string;
+    pages: number[];
+    highlight_terms?: string[];
+    page_highlights?: Record<number, string[]>;
+  };
   type ImportEvent =
     | { type: 'pages'; processed: number; total: number }
     | { type: 'saving' }
@@ -295,11 +300,11 @@
         </p>
         {#if claims}
           <h3>Answer</h3>
-          {#each claims as claim}
+          {#each claims as claim (claim)}
             <p class="answer-claim">
               {claim.text}
               {#each claim.pages as number (number)}
-                {@render citationLink(number, claim.highlight_terms ?? passages?.filter(passage => passage.page === number).map(passage => passage.excerpt))}
+                {@render citationLink(number, claim.highlight_terms ?? claim.page_highlights?.[number])}
               {/each}
             </p>
           {:else}

@@ -57,6 +57,71 @@ STOP_WORDS = set(
         "your",
     ]
 )
+EXCEPTION_QUESTION = re.compile(
+    r"\b(?:catch|error|exception|raise[sd]?|traceback)\b", re.I
+)
+CODE_START = re.compile(
+    r"(?:(?:from|import|def|class|async def|for|if|return|const|let|function)\b|"
+    r"[\w.]+(?:\[[^\]\n]*\])?\s*(?:\(|=(?!=)))"
+)
+
+
+def page_passages(body: str) -> list[str]:
+    passages: list[str] = []
+    previous_code = False
+    for block in re.split(r"\n(?:[ \t]*\n)+", body):
+        if not block.strip():
+            continue
+        block = block.strip("\n")
+        code = CODE_START.match(block.lstrip()) is not None
+        output = block.lstrip().startswith(">>>")
+        if (
+            passages
+            and previous_code
+            and (output or (code and len(passages[-1]) + len(block) <= 900))
+        ):
+            passages[-1] += "\n\n" + block
+        elif len(block) > 900 and not code and not output:
+            while len(block) > 900:
+                end = max(block.rfind("\n", 450, 900), block.rfind(" ", 450, 900))
+                if end == -1:
+                    end = 900
+                passages.append(block[:end])
+                block = block[end:].lstrip("\n ")
+            if block:
+                passages.append(block)
+        else:
+            passages.append(block)
+        previous_code = code or output
+    return passages
+
+
+def book_passage_table(db: sqlite3.Connection, book_id: str) -> str:
+    # A separate FTS corpus keeps BM25 statistics local to the selected book.
+    # Both the identifier and the rebuild version are controlled here.
+    table = "book_passages_v1_" + hashlib.sha256(book_id.encode()).hexdigest()
+    existing = "SELECT 1 FROM sqlite_schema WHERE name = ?"
+    if not db.execute(existing, (table,)).fetchone():
+        with db:
+            db.execute("BEGIN IMMEDIATE")
+            if not db.execute(existing, (table,)).fetchone():
+                db.execute(
+                    f"CREATE VIRTUAL TABLE {table} USING fts5("
+                    "page UNINDEXED, ordinal UNINDEXED, section, body, tokenize='porter unicode61')"
+                )
+                pages = db.execute(
+                    "SELECT page, section, body FROM passages WHERE book_id = ? ORDER BY page",
+                    (book_id,),
+                )
+                db.executemany(
+                    f"INSERT INTO {table} VALUES (?, ?, ?, ?)",
+                    (
+                        (row["page"], position, row["section"], passage)
+                        for row in pages
+                        for position, passage in enumerate(page_passages(row["body"]))
+                    ),
+                )
+    return table
 
 
 class Library:
@@ -224,36 +289,35 @@ class Library:
         )[:32]
         query = " OR ".join(f'"{term}"' for term in [*terms, *phrases])
         with self.connect() as db:
+            table = book_passage_table(db, book_id)
+            ranking = f"ORDER BY bm25({table}, 0, 0, 0.25, 1), page, ordinal"
             rows = db.execute(
-                """
-                SELECT page, section,
-                    snippet(passages, 3, '', '', ' … ', 42) AS excerpt,
-                    CASE WHEN ? THEN body END AS body
-                FROM passages
-                WHERE passages MATCH ? AND book_id = ?
-                ORDER BY bm25(passages, 0, 0, 2, 1), page
-                LIMIT 5
-            """,
-                (full_text, query, book_id),
+                f"SELECT page, section, body AS excerpt FROM {table} "
+                f"WHERE {table} MATCH ? {ranking}",
+                (query,),
             )
-            results = []
+            hits = {}
             for row in rows:
-                passage = dict(row)
-                body = passage.pop("body")
-                if body is not None:
-                    fragment = (
-                        passage["excerpt"].removeprefix(" … ").removesuffix(" … ")
-                    )
-                    start = body.find(fragment)
-                    if start != -1:
-                        # Keep the matched text and its nearby explanations or examples.
-                        first_line = body.rfind("\n", 0, max(start - 40, 0)) + 1
-                        last_line = body.find("\n", start + len(fragment) + 810)
-                        passage["excerpt"] = body[
-                            first_line : last_line if last_line != -1 else len(body)
-                        ]
-                results.append(passage)
-            return results
+                hits.setdefault(row["page"], dict(row))
+                if len(hits) == 5:
+                    break
+
+            if full_text and hits and EXCEPTION_QUESTION.search(question):
+                placeholders = ", ".join("?" for _ in hits)
+                seen = set()
+                for page, example in db.execute(
+                    f"SELECT page, body FROM {table} WHERE {table} MATCH ? "
+                    f"AND page IN ({placeholders}) {ranking}",
+                    (f'({query}) AND body: "traceback"', *hits),
+                ):
+                    if page in seen:
+                        continue
+                    seen.add(page)
+                    passage = hits[page]
+                    if example != passage["excerpt"]:
+                        passage["anchors"] = [passage["excerpt"], example]
+                        passage["excerpt"] += "\n\n" + example
+            return list(hits.values())
 
 
 def read_outline(reader: PdfReader) -> tuple[dict[int, str], set[int]]:

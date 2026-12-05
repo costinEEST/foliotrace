@@ -35,7 +35,13 @@ class GroundedAnswerTests(TestCase):
         with patch("backend.answers.urlopen", return_value=reply):
             self.assertEqual(
                 answer_from_passages("What happens?", PASSAGES),
-                [{"text": "It raises ValueError.", "pages": [108]}],
+                [
+                    {
+                        "text": "It raises ValueError.",
+                        "pages": [108],
+                        "page_highlights": {108: [PASSAGES[1]["excerpt"]]},
+                    }
+                ],
             )
 
     def test_out_of_range_citation_is_rejected(self):

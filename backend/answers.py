@@ -9,7 +9,7 @@ from urllib.request import Request, urlopen
 
 from pydantic import BaseModel, Field, StringConstraints, ValidationError
 
-from backend.library import STOP_WORDS, Library
+from backend.library import EXCEPTION_QUESTION, STOP_WORDS, Library
 
 CHAT_URL = "http://127.0.0.1:11434/api/chat"
 INSTRUCTIONS = """You answer questions using only the supplied book passages.
@@ -87,9 +87,7 @@ def traceback_examples(text: str) -> list[dict[str, str]]:
 
 
 def focus_exception_evidence(question: str, passages: list[dict]) -> list[dict]:
-    if not re.search(
-        r"\b(?:catch|error|exception|raise[sd]?|traceback)\b", question, re.I
-    ):
+    if not EXCEPTION_QUESTION.search(question):
         return passages
     terms = set(re.findall(r"[^\W_]{4,}", question.lower())) - STOP_WORDS
     ranked = []
@@ -182,11 +180,9 @@ def answer_from_passages(question: str, passages: list[dict]) -> list[dict]:
             "Ollama did not return a usable cited answer."
         ) from error
 
-    pages_by_id = {
-        number: passage["page"] for number, passage in enumerate(passages, 1)
-    }
+    passages_by_id = dict(enumerate(passages, start=1))
     if any(
-        passage_id not in pages_by_id
+        passage_id not in passages_by_id
         for claim in answer.claims
         for passage_id in claim.passage_ids
     ):
@@ -194,12 +190,18 @@ def answer_from_passages(question: str, passages: list[dict]) -> list[dict]:
             "Ollama returned a citation outside the retrieved passages."
         )
 
-    return [
-        {
-            "text": claim.text,
-            "pages": list(
-                dict.fromkeys(pages_by_id[source] for source in claim.passage_ids)
-            ),
-        }
-        for claim in answer.claims
-    ]
+    claims = []
+    for claim in answer.claims:
+        page_highlights: dict[int, list[str]] = {}
+        for source in dict.fromkeys(claim.passage_ids):
+            passage = passages_by_id[source]
+            anchors = passage.get("anchors", [passage["excerpt"]])
+            page_highlights.setdefault(passage["page"], []).extend(anchors)
+        claims.append(
+            {
+                "text": claim.text,
+                "pages": list(page_highlights),
+                "page_highlights": page_highlights,
+            }
+        )
+    return claims
