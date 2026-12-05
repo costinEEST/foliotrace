@@ -14,11 +14,8 @@ With Ollama running, **Ask book** also generates an answer with clickable citati
   - [PDF numbering](#pdf-numbering)
   - [Local storage](#local-storage)
 - [Ask questions with Ollama](#ask-questions-with-ollama)
-  - [Ollama commands](#ollama-commands)
-  - [Check laptop compatibility](#check-laptop-compatibility)
 - [Develop and check](#develop-and-check)
   - [Evaluate retrieval](#evaluate-retrieval)
-  - [Evaluate generated answers](#evaluate-generated-answers)
 - [Inspiration](#inspiration)
 
 ## Run locally
@@ -67,69 +64,12 @@ work.
 
 ## Ask questions with Ollama
 
-Ollama is optional for PDF search and required for generated answers. Open a
-book and select **Ask book** once the local model is ready.
-Foliotrace shows matching passages while the model works. When there is
-insufficient evidence, it says so. If Ollama is unavailable, the retrieved
-passages stay visible.
+Start Ollama with the default `qwen3.5:4b` model, open a book, and select
+**Ask book**. Matching passages stay visible while the model works or if
+Ollama is unavailable. Citations link to the original PDF pages.
 
-The backend sends retrieved passages to Ollama on `127.0.0.1:11434`. It validates
-the model's citation IDs against those passages before linking to the physical
-PDF pages. Set `FOLIOTRACE_OLLAMA_MODEL` before starting FastAPI to use another
-installed structured-output chat model.
-
-For an exception question with one clearly matching traceback, Foliotrace
-can show the example and its exact exception type directly from the cited page.
-
-### Ollama commands
-
-Start the Ollama app or run `ollama serve` in a separate terminal if you use
-the CLI. Run `ollama list` to verify that the server responds. Download
-`qwen3.5:4b` only if it is missing from the list.
-
-| Command | Purpose |
-| --- | --- |
-| `ollama --version` | Check the installed Ollama version. |
-| `ollama serve` | Start the local server from the CLI. |
-| `ollama list` | List models downloaded to this computer. |
-| `ollama pull qwen3.5:4b` | Download the default model used by Foliotrace. |
-| `ollama ps` | See loaded models and their CPU or GPU usage. |
-
-### Check laptop compatibility
-
-The benchmark checks whether the laptop can generate short local answers at a
-useful speed.
-
-On macOS, check the OS version, CPU, and memory, then compare them with
-[Ollama's macOS requirements](https://docs.ollama.com/macos). Ollama supports
-macOS 14 or newer. It can use CPU and GPU on Apple silicon and runs on the CPU
-on Intel Macs.
-
-```sh
-sw_vers
-uname -m
-system_profiler SPHardwareDataType
-```
-
-From the repository root, run the benchmark and check where the model ran.
-Use `--model <name>` to test another installed chat model.
-
-```sh
-uv run --locked python -m backend.benchmark_ollama
-ollama ps
-```
-
-The script sends a short sample passage to the local Ollama server and reports
-total time, model load time, output tokens per second, and whether the answer
-includes the requested passage ID. The first run includes model load time if
-the model is unloaded. The repeat run reuses the loaded model. Use the repeat
-time to judge follow-up latency and the first time to judge startup latency.
-
-On a six-core Intel Core i7 Mac with 16 GB of RAM, the model took **19.3 s**
-on a cold run and **7.8 s** on a warm run with a 2,048-token context. Both
-answers explained iterator length checking correctly and omitted the citation.
-This short benchmark measures a single prompt. Longer passages or answers can
-take more time.
+The [local model guide](docs/local-models.md) covers setup, laptop compatibility,
+the model comparison, answer evaluation, and the proposed Qwen4 CUDA setup.
 
 ## Develop and check
 
@@ -168,27 +108,6 @@ physical PDF pages. It exits with status 1 if any positive case misses required
 evidence. The unsupported question is reported separately so unrelated keyword
 matches are visible. Pass `--data-dir /path/to/eval-index` to reuse the evaluation
 index across runs.
-
-### Evaluate generated answers
-
-Start Ollama with the model used by the app. Run the evaluation against the same
-*Effective Python* PDF used for the retrieval checks.
-
-```sh
-uv run --locked python -m backend.evaluate_answers "/path/to/Effective Python.pdf"
-```
-
-The evaluation uses the **Ask book** backend and prints each answer, its physical
-PDF citations, and elapsed time. It checks that the iterator and insertion
-questions contain the expected terms in claims citing pages 108 and 529,
-respectively, and that the Flask-to-FastAPI question receives no claims.
-The command exits with status 1 if any case fails or Ollama is unavailable.
-These checks cover specific wording and sources on this sample. On a
-CPU-only laptop, allow a few minutes for all three answers.
-
-Use `--data-dir /path/to/eval-index` to share a cached index with the retrieval
-evaluation. The default temporary library isolates the benchmark from the
-other books in your library.
 
 ## Inspiration
 
