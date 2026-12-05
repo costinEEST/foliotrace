@@ -126,12 +126,9 @@ def focus_exception_evidence(question: str, passages: list[dict]) -> list[dict]:
     return passages
 
 
-def answer_from_passages(
-    question: str, passages: list[dict], *, page: int | None = None
-) -> list[dict]:
+def direct_passage_answer(question: str, passages: list[dict]) -> list[dict] | None:
     if not passages:
         return []
-
     focused = focus_exception_evidence(question, passages)
     if focused is not passages:
         passage = focused[0]
@@ -146,7 +143,12 @@ def answer_from_passages(
                     "highlight_terms": [first_line, f"{example['exception']}:"],
                 }
             ]
+    return None
 
+
+def prepare_generation(
+    question: str, passages: list[dict], *, page: int | None = None
+) -> tuple[str, dict, dict]:
     evidence = []
     for number, passage in enumerate(passages, start=1):
         text = re.sub(r"(?<=\S)[ \t]{2,}", " ", passage["excerpt"]).strip()[:3000]
@@ -158,7 +160,6 @@ def answer_from_passages(
         if examples := traceback_examples(text):
             source["traceback_examples"] = examples
         evidence.append(source)
-    model = os.environ.get("FOLIOTRACE_OLLAMA_MODEL", "qwen3.5:4b")
     schema = ModelAnswer.model_json_schema()
     schema["$defs"]["CitedClaim"]["properties"]["passage_ids"]["items"]["enum"] = list(
         range(1, len(evidence) + 1)
@@ -174,6 +175,17 @@ def answer_from_passages(
             'If the page does not answer the question, return {"claims": []}. Return only JSON.'
         )
     )
+    return instructions, {"passages": evidence, "question": question}, schema
+
+
+def answer_from_passages(
+    question: str, passages: list[dict], *, page: int | None = None
+) -> list[dict]:
+    direct = direct_passage_answer(question, passages)
+    if direct is not None:
+        return direct
+    instructions, payload, schema = prepare_generation(question, passages, page=page)
+    model = os.environ.get("FOLIOTRACE_OLLAMA_MODEL", "qwen3.5:4b")
     request = Request(
         CHAT_URL,
         data=json.dumps(
@@ -187,9 +199,7 @@ def answer_from_passages(
                     {"role": "system", "content": instructions},
                     {
                         "role": "user",
-                        "content": json.dumps(
-                            {"passages": evidence, "question": question}
-                        ),
+                        "content": json.dumps(payload),
                     },
                 ],
             },

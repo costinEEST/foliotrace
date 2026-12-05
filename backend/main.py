@@ -16,6 +16,8 @@ from backend.answers import (
     answer_book,
     answer_document_question,
     answer_from_passages,
+    direct_passage_answer,
+    prepare_generation,
 )
 from backend.library import Library
 from backend.ocr import OcrWord
@@ -86,16 +88,34 @@ def get_ocr_words(book_id: BookId, page: int) -> list[OcrWord]:
 
 
 @app.post("/api/books/{book_id}/ask")
-def ask(book_id: BookId, question: Question) -> dict:
+def ask(book_id: BookId, question: Question, browser: bool = False) -> dict:
     book = get_book(book_id)
     if question.page is not None:
         if question.page > book["pages"]:
             raise HTTPException(422, "PDF page is outside this book.")
-        return {"passages": library.search_page(book_id, question.page, question.text)}
-    direct = answer_document_question(library, book_id, question.text)
+        passages = library.search_page(book_id, question.page, question.text)
+    else:
+        direct = answer_document_question(library, book_id, question.text)
+        if direct is not None:
+            return {"passages": [], "claims": direct}
+        passages = library.search(book_id, question.text, full_text=browser)
+    if not browser:
+        return {"passages": passages}
+    direct = direct_passage_answer(question.text, passages)
     if direct is not None:
-        return {"passages": [], "claims": direct}
-    return {"passages": library.search(book_id, question.text)}
+        return {"passages": passages, "claims": direct}
+    instructions, payload, schema = prepare_generation(
+        question.text, passages, page=question.page
+    )
+    schema["properties"]["claims"]["items"] = schema.pop("$defs")["CitedClaim"]
+    return {
+        "passages": passages,
+        "browser_prompt": {
+            "instructions": instructions,
+            "input": json.dumps(payload, ensure_ascii=False),
+            "schema": schema,
+        },
+    }
 
 
 @app.post("/api/books/{book_id}/answer")

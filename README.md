@@ -2,10 +2,10 @@
 
 Search your books. Verify every hit on the original page.
 
-The first version indexes PDFs with a native text layer and finds passages for a
-question about the selected book. Citations open the original PDF in a
-side-by-side reader. Import, storage, and search run locally.
-With Ollama running, **Ask book** also generates an answer with clickable citations.
+Foliotrace indexes embedded PDF text and can use local OCR for scanned pages.
+Citations open the original PDF in a side-by-side reader. Import, storage,
+and search run locally.
+**Ask book** generates cited answers with Chrome AI or Ollama.
 
 ## Table of contents
 
@@ -14,7 +14,7 @@ With Ollama running, **Ask book** also generates an answer with clickable citati
   - [PDF numbering](#pdf-numbering)
   - [Local storage](#local-storage)
     - [Database schema](#database-schema)
-- [Ask questions with Ollama](#ask-questions-with-ollama)
+- [Ask questions](#ask-questions)
 - [Develop and check](#develop-and-check)
   - [Evaluate retrieval](#evaluate-retrieval)
 - [Inspiration](#inspiration)
@@ -124,11 +124,18 @@ code. The schema uses 1-based physical page numbers throughout. The per-book
 index name uses a SHA-256 hash of the book ID, and the index is built from
 `passages` on first search.
 
-## Ask questions with Ollama
+## Ask questions
 
-Start Ollama with the default `qwen3.5:4b` model, open a book, and select
-**Ask book**. Matching passages stay visible while the model works or if
-Ollama is unavailable. Citations link to the original PDF pages.
+Open a book and select **Ask book**. On a compatible Google Chrome profile,
+Foliotrace prefers Chrome's on-device model. When the model needs a one-time
+download, Foliotrace shows the retrieved passages and asks before starting
+setup. You can answer with Ollama while setup is pending or retry with Ollama
+if Chrome AI fails.
+
+Other browsers and Chrome profiles where the model is unavailable use Ollama
+with `qwen3.5:4b` by default. If Ollama is offline, start it and use
+**Retry with Ollama**. The submitted question, page scope, and evidence stay
+visible. Citations link to the original PDF pages.
 
 Choose **Current page** to ask about the physical PDF page shown next to the
 option. The question uses the indexed text from that page, including OCR text
@@ -139,6 +146,9 @@ The [local model guide](docs/local-models.md) covers setup, laptop compatibility
 the model comparison, and answer evaluation. It also documents
 [Qwen4-35B-A3B as a future candidate](docs/local-models.md#future-candidate-for-more-capable-laptops-and-desktops)
 for more capable laptops and desktops.
+
+The [browser AI guide](docs/browser-ai.md) covers Chrome and Edge setup,
+DevTools checks, and browser support for the on-device answer engine.
 
 ## Develop and check
 

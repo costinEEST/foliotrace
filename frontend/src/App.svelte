@@ -1,15 +1,22 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { answerInChrome, browserAvailability, isGoogleChrome, type BrowserPrompt, type ModelAvailability } from './browser-ai';
   import PdfReader from './PdfReader.svelte';
 
   type Book = { id: string; title: string; pages: number };
   type OpenBook = Book & { labels: (string | null)[] };
-  type Passage = { page: number; section: string; excerpt: string };
+  type Passage = { page: number; section: string; excerpt: string; anchors?: string[] };
   type Claim = {
     text: string;
     pages: number[];
     highlight_terms?: string[];
     page_highlights?: Record<number, string[]>;
+  };
+  type PendingAnswer = {
+    source: string;
+    query: RequestInit;
+    evidence: Passage[];
+    prompt?: BrowserPrompt;
   };
   type ImportEvent =
     | { type: 'pages'; processed: number; total: number }
@@ -34,6 +41,19 @@
   let dragDepth = $state(0);
   let fileInput: HTMLInputElement;
   let searching = $state(false);
+  let progressText = $state('');
+  let chromeState = $state<ModelAvailability>('unavailable');
+  let downloadPercent = $state<number>();
+  let pending = $state.raw<PendingAnswer>();
+  let answerEngine = $state<'Chrome AI' | 'Ollama'>();
+  let runningEngine = $state<'Chrome AI' | 'Ollama'>();
+  let failedEngine = $state<'Chrome AI' | 'Ollama'>();
+  let answerProblem = $state('');
+  const setup = new URLSearchParams(location.search);
+  const inChrome = isGoogleChrome();
+  const chromeDetected = setup.get('chrome') === 'installed';
+  let ollamaSetupFailed = $state(setup.get('ollama_setup') === 'unavailable');
+  let answerAbort: AbortController | undefined;
   let error = $state('');
   let request = 0;
   let printedLabel = $derived(book?.labels[page - 1]);
@@ -60,12 +80,20 @@
         if (id) await openBook(id, Number(new URLSearchParams(location.search).get('page')));
       } catch (problem) { report(problem); }
     })();
+    return () => answerAbort?.abort();
   });
 
   async function openBook(id: string, initialPage = 1) {
     const current = ++request;
     error = '';
     searching = false;
+    answerAbort?.abort();
+    pending = undefined;
+    answerEngine = undefined;
+    runningEngine = undefined;
+    failedEngine = undefined;
+    answerProblem = '';
+    downloadPercent = undefined;
     const result = await api<OpenBook>(`/api/books/${id}`);
     if (current !== request) return;
     book = result;
@@ -196,6 +224,67 @@
     }
   }
 
+  function chromeClaims(response: unknown, evidence: Passage[]): Claim[] {
+    const invalid = () => new Error('Chrome AI returned an answer with invalid citations.');
+    if (!response || typeof response !== 'object' || !('claims' in response)) throw invalid();
+    const results = response.claims;
+    if (!Array.isArray(results) || results.length > 3) throw invalid();
+    return results.map((item: unknown) => {
+      if (!item || typeof item !== 'object' || !('text' in item) || !('passage_ids' in item)) throw invalid();
+      const { text, passage_ids: ids } = item;
+      if (typeof text !== 'string' || !text.trim() || !Array.isArray(ids) || !ids.length || ids.length > 5) throw invalid();
+      const page_highlights: Record<number, string[]> = {};
+      for (const id of new Set<unknown>(ids)) {
+        if (typeof id !== 'number' || !Number.isInteger(id) || id < 1 || id > evidence.length) throw invalid();
+        const passage = evidence[id - 1];
+        (page_highlights[passage.page] ??= []).push(...(passage.anchors ?? [passage.excerpt]));
+      }
+      return { text: text.trim(), pages: Object.keys(page_highlights).map(Number), page_highlights };
+    });
+  }
+
+  async function generate(engine: 'Chrome AI' | 'Ollama') {
+    const selected = pending;
+    if (!selected || (engine === 'Chrome AI' && !selected.prompt)) return;
+    const current = request;
+    const controller = new AbortController();
+    answerAbort = controller;
+    searching = true;
+    runningEngine = engine;
+    failedEngine = undefined;
+    answerProblem = '';
+    downloadPercent = undefined;
+    progressText = engine === 'Chrome AI' && chromeState !== 'available'
+      ? 'Preparing Chrome AI…' : `Generating an answer with ${engine}…`;
+    try {
+      const result = engine === 'Chrome AI' && selected.prompt
+        ? chromeClaims(await answerInChrome(selected.prompt, controller.signal, fraction => {
+            if (current !== request || controller.signal.aborted) return;
+            downloadPercent = Math.floor(fraction * 100);
+            progressText = fraction < 1 ? 'Downloading the Chrome AI model…' : 'Generating an answer with Chrome AI…';
+          }), selected.evidence)
+        : (await api<{ claims: Claim[] }>(`${selected.source}/answer`, { ...selected.query, signal: controller.signal })).claims;
+      if (current !== request || controller.signal.aborted) return;
+      claims = result;
+      answerEngine = engine;
+      if (engine === 'Ollama') ollamaSetupFailed = false;
+      pending = undefined;
+      if (engine === 'Chrome AI') chromeState = 'available';
+    } catch (problem) {
+      if (current !== request || controller.signal.aborted) return;
+      failedEngine = engine;
+      answerProblem = engine === 'Chrome AI'
+        ? 'Chrome AI could not answer. You can try Ollama with the same question.'
+        : (problem instanceof Error ? problem.message : 'Ollama could not answer. Start Ollama and retry.');
+    } finally {
+      if (current === request) {
+        searching = false;
+        runningEngine = undefined;
+        downloadPercent = undefined;
+      }
+    }
+  }
+
   async function ask(event: SubmitEvent) {
     event.preventDefault();
     if (!book || !question.trim() || searching) return;
@@ -203,36 +292,54 @@
     const sourcePage = scope === 'page' ? page : undefined;
     askedPage = sourcePage;
     searching = true;
+    pending = undefined;
     passages = undefined;
     claims = undefined;
+    answerEngine = undefined;
+    failedEngine = undefined;
+    answerProblem = '';
     error = '';
+    progressText = sourcePage ? `Searching PDF page ${sourcePage}…` : 'Searching the book…';
+    const source = `/api/books/${book.id}`;
+    const query = {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: question, page: sourcePage }),
+    };
     try {
-      const source = `/api/books/${book.id}`;
-      const query = {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: question, page: sourcePage }),
-      };
-      const result = await api<{ passages: Passage[]; claims?: Claim[] }>(`${source}/ask`, query);
+      const availability = await browserAvailability();
+      if (current !== request) return;
+      chromeState = availability;
+      const result = await api<{ passages: Passage[]; claims?: Claim[]; browser_prompt?: BrowserPrompt }>(
+        `${source}/ask${availability === 'unavailable' ? '' : '?browser=true'}`, query,
+      );
       if (current !== request) return;
       passages = result.passages;
-      if (result.claims) {
-        claims = result.claims;
+      if (result.claims || !passages.length) {
+        claims = result.claims ?? [];
         return;
       }
-      if (!passages.length) {
-        claims = [];
-        return;
-      }
-      const answer = await api<{ claims: Claim[] }>(`${source}/answer`, query);
-      if (current === request) claims = answer.claims;
+      pending = { source, query, evidence: result.passages, prompt: result.browser_prompt };
+      if (!result.browser_prompt) await generate('Ollama');
+      else if (availability === 'available') await generate('Chrome AI');
     } catch (problem) {
       if (current === request) report(problem);
     } finally {
       if (current === request) searching = false;
     }
   }
+
 </script>
+
+{#snippet chromeRecovery()}
+  {#if !inChrome}
+    {#if chromeDetected}
+      <p>Open Foliotrace in Google Chrome to try Chrome AI.</p>
+    {:else}
+      <p><a href="https://www.google.com/chrome/" target="_blank" rel="noopener">Download Google Chrome</a> if needed, then open Foliotrace in Chrome to check whether on-device AI is available.</p>
+    {/if}
+  {/if}
+{/snippet}
 
 {#snippet citationLink(number: number, highlightTerms?: string[])}
   <a href={pageLink(number)} onclick={(event) => {
@@ -289,6 +396,12 @@
     </div>
   {/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if ollamaSetupFailed}
+    <div role="status">
+      <p>Ollama did not pass the setup check. PDF search is available. See the launcher output for details.</p>
+      {@render chromeRecovery()}
+    </div>
+  {/if}
   {#if book}
     <div class="workspace">
       <section class="questions" aria-labelledby="questions-title">
@@ -306,12 +419,31 @@
           <button type="submit" disabled={searching || !question.trim()}>{scope === 'book' ? 'Ask book' : 'Ask page'}</button>
         </form>
         <p role="status" class:sr-only={!searching}>
-          {searching
-            ? (passages ? 'Generating an answer with Ollama…' : (askedPage ? `Searching PDF page ${askedPage}…` : 'Searching the book…'))
+          {searching ? progressText
             : (claims?.length ? 'Answer ready.' : (claims ? (askedPage ? `Insufficient evidence on PDF page ${askedPage}.` : 'Insufficient evidence in this book.') : ''))}
         </p>
+        {#if searching && downloadPercent !== undefined && downloadPercent < 100}
+          <div class="loading-progress">
+            <label for="chrome-model-progress">Chrome AI model download</label>
+            <progress id="chrome-model-progress" max="100" value={downloadPercent}></progress>
+            <span aria-hidden="true">{downloadPercent}%</span>
+          </div>
+        {/if}
+        {#if runningEngine === 'Chrome AI'}
+          <button type="button" onclick={() => answerAbort?.abort()}>Stop Chrome AI</button>
+        {/if}
+        {#if pending && !searching}
+          {#if answerProblem}<p role="alert">{answerProblem}</p>{/if}
+          {#if failedEngine === 'Ollama' && !ollamaSetupFailed}{@render chromeRecovery()}{/if}
+          {#if pending.prompt && failedEngine !== 'Chrome AI'}
+            {#if chromeState !== 'available'}<p>Chrome AI needs a one-time model download.</p>{/if}
+            <button type="button" onclick={() => generate('Chrome AI')}>{chromeState === 'available' ? 'Answer with Chrome AI' : 'Set up Chrome AI and answer'}</button>
+          {/if}
+          <button type="button" onclick={() => generate('Ollama')}>{failedEngine === 'Ollama' ? 'Retry with Ollama' : 'Answer with Ollama'}</button>
+        {/if}
         {#if claims}
           <h3>{askedPage ? `Answer about PDF page ${askedPage}` : 'Answer'}</h3>
+          {#if answerEngine && claims.length}<p>Answered with {answerEngine}</p>{/if}
           {#each claims as claim (claim)}
             <p class="answer-claim">
               {claim.text}

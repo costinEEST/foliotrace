@@ -57,6 +57,24 @@ class PageScopeTests(TestCase):
             [p["excerpt"] for p in passages], ["This sundial has Roman numerals."]
         )
 
+    def test_browser_prompt_uses_scoped_evidence_without_calling_ollama(self):
+        query = Question(text="Explain this sundial", page=2)
+        with patch("backend.answers.urlopen") as chat:
+            result = ask(self.book_id, query, browser=True)
+        chat.assert_not_called()
+        self.assertEqual([p["page"] for p in result["passages"]], [2])
+        prompt = result["browser_prompt"]
+        self.assertEqual(
+            json.loads(prompt["input"])["passages"],
+            [{"id": 1, "section": "", "text": "This sundial has Roman numerals."}],
+        )
+        self.assertEqual(
+            prompt["schema"]["properties"]["claims"]["items"]["properties"][
+                "passage_ids"
+            ]["items"]["enum"],
+            [1],
+        )
+
     def test_blank_page_does_not_use_document_metadata_or_call_ollama(self):
         query = Question(text="How many pages does the PDF have?", page=3)
         self.assertEqual(ask(self.book_id, query), {"passages": []})
