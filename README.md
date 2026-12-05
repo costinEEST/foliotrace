@@ -10,6 +10,8 @@ and search run locally.
 ## Table of contents
 
 - [Run locally](#run-locally)
+  - [Start with tools already installed](#start-with-tools-already-installed)
+  - [Manual setup](#manual-setup)
 - [Import and read PDFs](#import-and-read-pdfs)
   - [PDF numbering](#pdf-numbering)
   - [Local storage](#local-storage)
@@ -21,12 +23,82 @@ and search run locally.
 
 ## Run locally
 
-Install uv and Node.js 26. uv uses the Python 3.14 series specified in
-`.python-version` and downloads it if needed. The commands below use `npx` to
-run the project's pinned pnpm version. If you already have pnpm 12.26.0,
-you can use `pnpm` in place of `npx -y pnpm@12.26.0`.
+[Download the Foliotrace source ZIP](https://github.com/costinEEST/foliotrace/archive/refs/heads/main.zip),
+extract it into a folder of your choice, and open the launcher from the extracted
+folder. Git is optional for this setup.
 
-Run these commands from the repository root.
+| Operating system | How to start |
+| --- | --- |
+| macOS | Double-click **Start Foliotrace.command** in Finder. |
+| Windows | Double-click **Start Foliotrace.cmd** in Explorer. Missing tools are installed through [Winget](https://learn.microsoft.com/en-us/windows/package-manager/winget/). |
+| Linux | Open a terminal in the extracted folder and run `sh scripts/setup.sh`. |
+
+The launcher reuses compatible tools when available and installs missing uv,
+Node.js/npm, and Ollama. uv provides Python 3.14, then the app launcher builds
+Foliotrace, checks free space, pulls a missing Ollama model, and runs a short
+structured-answer probe. It opens Foliotrace in Google Chrome when installed.
+Otherwise it tries the system default, then another installed browser.
+On macOS or Linux, run `sh scripts/setup.sh --default-browser` to skip the
+Chrome preference. Windows and Linux installers may ask for administrator
+approval.
+The first run downloads several gigabytes. Keep the launcher window open
+while using the app. A browser bookmark can reopen
+<http://127.0.0.1:8000> while Foliotrace is running. Starting the app requires
+opening the local launcher.
+
+On macOS or Linux, `sh scripts/setup.sh --no-ollama` skips Ollama setup.
+Use it if you want to test Chrome AI without installing the fallback model.
+Tesseract is optional for scanned PDFs and can be installed separately.
+
+The shell installer targets x64 and ARM64 macOS and Linux. Its downloaded
+Linux Node.js binary targets glibc-based distributions. For Alpine or other
+unusual environments, use a compatible Node.js installation on PATH and check
+the native Python and Ollama dependencies separately. On Windows, extract the
+project to a writable folder on a local drive before running the launcher.
+Paths may contain spaces. A clean native Windows or Linux install has yet to
+be verified.
+
+On macOS and Linux, setup prints the path to a separate log for each run.
+Find the logs in `$XDG_DATA_HOME/foliotrace/logs`, or in
+`~/.local/share/foliotrace/logs` if `XDG_DATA_HOME` is unset or relative. The log captures
+installer and app output and identifies the failed step with recovery advice.
+The shell launcher hands off to `scripts/local.py` once uv can provide Python;
+the Python launcher uses Node.js via `npx` to build the frontend.
+
+The Unix launchers have the executable bit set. If an archive or file copy
+lost that bit, run `chmod +x "Start Foliotrace.command" scripts/setup.sh` from
+the project folder, or run `sh scripts/setup.sh` directly. Windows runs the
+`.cmd` launcher through Explorer.
+
+### Start with tools already installed
+
+Install uv and Node.js 26. uv uses the Python 3.14 series specified in
+`.python-version` and downloads it if needed. Install Ollama for model answers
+and optionally Tesseract for scanned PDFs.
+[uv installation](https://docs.astral.sh/uv/getting-started/installation/) ·
+[Node.js downloads](https://nodejs.org/en/download) ·
+[Ollama downloads](https://ollama.com/download)
+
+From the repository root, run the launcher in macOS or Linux Terminal, or in
+Windows PowerShell:
+
+```sh
+uv run --no-project --python 3.14 python scripts/local.py start
+```
+
+It checks the prerequisites, installs the locked backend and frontend
+dependencies, builds the frontend, starts Ollama if needed, downloads the
+configured model if missing, and serves Foliotrace at <http://127.0.0.1:8000>.
+Add `--open-browser` to launch a browser, `--no-ollama` to skip managing Ollama,
+or `--port 8001` to choose another port. Add `--check-model` for the
+structured-answer probe used by the first-run launchers. Ctrl+C stops the app
+and any Ollama process started by the launcher. See the
+[machine and model checks](docs/local-models.md#check-a-new-machine).
+
+### Manual setup
+
+The commands below show the individual steps. The launcher reads the pinned
+pnpm version from `frontend/package.json` and runs it through `npx`.
 
 ```sh
 # Install the Python dependencies pinned in uv.lock.
@@ -135,7 +207,8 @@ if Chrome AI fails.
 Other browsers and Chrome profiles where the model is unavailable use Ollama
 with `qwen3.5:4b` by default. If Ollama is offline, start it and use
 **Retry with Ollama**. The submitted question, page scope, and evidence stay
-visible. Citations link to the original PDF pages.
+visible. If the launcher’s model check fails, the PDF library still opens
+and can guide you to Chrome setup. Citations link to the original PDF pages.
 
 Choose **Current page** to ask about the physical PDF page shown next to the
 option. The question uses the indexed text from that page, including OCR text

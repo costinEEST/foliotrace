@@ -2,10 +2,10 @@
 
 ## Start Ollama and choose a model
 
-Foliotrace sends its retrieved book passages to Ollama at `127.0.0.1:11434`.
-PDF search remains available when Ollama is offline. The app defaults to
-`qwen3.5:4b`. Install Ollama for your operating system, then start the app
-or run `ollama serve` in a separate terminal if you use the CLI.
+When using Ollama for answers, Foliotrace sends retrieved book passages to
+`127.0.0.1:11434` and defaults to `qwen3.5:4b`. PDF search remains available
+when Ollama is offline. Install Ollama for your operating system, then start
+the app or run `ollama serve` in a separate terminal if you use the CLI.
 [Ollama downloads](https://ollama.com/download)
 
 | Command | Purpose |
@@ -33,7 +33,61 @@ Open <http://127.0.0.1:8001>, select a book, and use **Ask book**. Opening
 a citation should jump to the physical PDF page and highlight a matching
 passage when available.
 
-## Check the laptop and compare models
+## Check a new machine
+
+For setup without manually installing Node.js or Python, use the
+[first-run launcher](../README.md#run-locally). The commands below are
+available once uv is installed.
+
+Run these commands from the repository root in Windows PowerShell or a macOS
+or Linux terminal. The [launcher script](../scripts/local.py) uses the Python
+standard library, so the inventory works before installing the app dependencies.
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) first.
+
+```sh
+# Inspect the OS, CPU architecture and thread count, physical RAM, and model disk.
+uv run --no-project --python 3.14 python scripts/local.py check
+
+# Install dependencies, start Ollama if needed, and serve the app.
+uv run --no-project --python 3.14 python scripts/local.py start
+
+# In a second terminal, check that the model actually answers at the app's context size.
+uv run --no-project --python 3.14 python scripts/local.py check --probe
+```
+
+Install Node.js 26 and Ollama separately before launching. Reopen the terminal
+after installation if the tools are missing from PATH. On Windows, use
+Ollama's native installer. On macOS, use the app or CLI. On Linux, use the
+distribution-appropriate Ollama installation. The same script can report
+hardware on other Unix systems where Python and its tools are available. For
+Ollama itself, use the vendor's supported macOS, Linux, or Windows builds.
+[Windows setup](https://docs.ollama.com/windows) ·
+[macOS setup](https://docs.ollama.com/macos) ·
+[Linux setup](https://docs.ollama.com/linux)
+
+`check` reports whether the Ollama server is reachable and whether
+`qwen3.5:4b` is installed. It does not start the server or download a model.
+The default model occupied about **3.32 GB** on the test Mac. Leave additional
+space for the runtime, app dependencies, and PDFs. If Ollama runs under
+a service account or points at a different model directory, check free space
+on that volume. The script can see `OLLAMA_MODELS` from its own environment.
+
+`check --probe` tests structured generation with a 4,096-token context and
+the app's 120-second timeout. It prints elapsed time and Ollama's reported
+CPU/GPU placement. A passing probe shows the model can load and return
+structured output on that machine. Use the book evaluation below to judge
+actual answer speed and citations. Intel Macs use CPU inference with Ollama.
+On Windows and Linux, acceleration depends on the GPU and driver. Use
+`ollama ps` to confirm where the model is loaded.
+[Ollama GPU support](https://docs.ollama.com/gpu)
+
+The Python launcher installs project dependencies and pulls a missing model.
+Add `--check-model` to `start` to run a probe and still open the PDF library
+if it fails. Add `--no-ollama` to skip managing Ollama. With the manual Python
+command, install uv, Node.js/npm, Ollama, and optional Tesseract through their
+own installers or package managers.
+
+## Compare models
 
 On macOS, check the operating system, architecture, RAM, GPUs, and available
 space on the model volume. Adjust the last path if the Ollama service uses an
