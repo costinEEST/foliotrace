@@ -110,6 +110,27 @@ input[type="number"] { width: 6rem; }
   font-weight: 600;
 }
 .pdf-import .choose-pdf:hover:enabled { background: #163663; }
+.loading-progress {
+  display: grid;
+  gap: 0.35rem;
+  max-inline-size: 32rem;
+  padding: 0.75rem 1rem;
+  color: var(--muted);
+}
+.loading-progress progress {
+  inline-size: 100%;
+  accent-color: var(--accent);
+}
+.loading-progress span { font-size: 0.875rem; }
+.sr-only {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.import-progress { margin: 0 auto var(--space); }
 .workspace { display: grid; gap: var(--space); max-width: 100rem; margin-inline: auto; }
 .questions, .reader {
   min-width: 0;

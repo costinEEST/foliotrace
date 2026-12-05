@@ -7,6 +7,7 @@
   let canvas: HTMLCanvasElement;
   let error = $state('');
   let busy = $state(true);
+  let loadedPage = $state(false);
   let width = $state(0);
   GlobalWorkerOptions.workerSrc = worker;
 
@@ -26,12 +27,14 @@
     let cancelled = false;
     let render: RenderTask | undefined;
     busy = true;
+    loadedPage = false;
     error = '';
     void (async () => {
       try {
         const pdf = await task.promise;
         const sheet = await pdf.getPage(number);
         if (cancelled) return;
+        loadedPage = true;
         const base = sheet.getViewport({ scale: 1 });
         const viewport = sheet.getViewport({ scale: availableWidth / base.width });
         const ratio = Math.min(window.devicePixelRatio || 1, 2);
@@ -58,8 +61,21 @@
   });
 </script>
 
-<div class="paper" bind:clientWidth={width} aria-busy={busy}>
-  {#if busy}<p role="status">Loading PDF page {page}…</p>{/if}
+<div class="paper" bind:clientWidth={width}>
+  {#if busy}
+    <div class="loading-progress">
+      <label for="page-load-progress">Loading PDF page {page}</label>
+      <progress
+        id="page-load-progress"
+        max="100"
+        value={loadedPage ? 50 : 0}
+        aria-valuetext={loadedPage ? '1 of 2 stages complete' : '0 of 2 stages complete'}
+        aria-describedby="page-load-stage"
+      ></progress>
+      <span id="page-load-stage">{loadedPage ? 'Rendering page' : 'Getting page data'}</span>
+      <span aria-hidden="true">{loadedPage ? 50 : 0}%</span>
+    </div>
+  {/if}
   {#if error}<p role="alert">{error}</p>{/if}
   <canvas bind:this={canvas} hidden={busy || !!error}>PDF page {page}</canvas>
 </div>

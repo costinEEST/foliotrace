@@ -5,6 +5,11 @@
   type Book = { id: string; title: string; pages: number };
   type OpenBook = Book & { labels: (string | null)[] };
   type Passage = { page: number; section: string; excerpt: string };
+  type ImportEvent =
+    | { type: 'pages'; processed: number; total: number }
+    | { type: 'saving' }
+    | { type: 'complete'; book: OpenBook }
+    | { type: 'error'; message: string };
 
   let books = $state<Book[]>([]);
   let book = $state<OpenBook>();
@@ -13,6 +18,9 @@
   let question = $state('');
   let passages = $state<Passage[]>();
   let importing = $state(false);
+  let importPercent = $state(0);
+  let importStatus = $state('');
+  let pagesProcessed = $state('');
   let dragDepth = $state(0);
   let fileInput: HTMLInputElement;
   let searching = $state(false);
@@ -122,13 +130,57 @@
     const data = new FormData();
     data.append('file', file);
     importing = true;
+    importPercent = 0;
+    importStatus = 'Preparing PDF';
+    pagesProcessed = '';
     error = '';
     try {
-      const result = await api<OpenBook>('/api/books', { method: 'POST', body: data });
+      const result = await streamImport(data);
       books = await api('/api/books');
       await openBook(result.id);
-    } catch (problem) { report(problem); }
+      importStatus = 'PDF import complete.';
+    } catch (problem) {
+      importStatus = '';
+      report(problem);
+    }
     finally { importing = false; }
+  }
+
+  async function streamImport(data: FormData): Promise<OpenBook> {
+    const response = await fetch('/api/books/import', { method: 'POST', body: data });
+    if (!response.ok || !response.body) throw new Error('The PDF import could not start.');
+
+    const stream = response.body.pipeThrough(new TextDecoderStream()).getReader();
+    let pending = '';
+    try {
+      while (true) {
+        const { value, done } = await stream.read();
+        if (done) break;
+        const lines = (pending + value).split('\n');
+        pending = lines.pop() ?? '';
+        for (const line of lines) {
+          if (!line) continue;
+          const event: ImportEvent = JSON.parse(line);
+          if (event.type === 'error') throw new Error(event.message);
+          if (event.type === 'complete') {
+            importPercent = 100;
+            importStatus = 'Opening imported book';
+            return event.book;
+          }
+          if (event.type === 'pages') {
+            importStatus = 'Processing PDF pages';
+            importPercent = Math.min(99, Math.floor(100 * event.processed / event.total));
+            pagesProcessed = `${event.processed} of ${event.total} pages processed`;
+          } else {
+            importStatus = 'Saving the book and its search index';
+          }
+        }
+      }
+      throw new Error('The PDF import connection ended before completion.');
+    } finally {
+      await stream.cancel().catch(() => undefined);
+      stream.releaseLock();
+    }
   }
 
   async function ask(event: SubmitEvent) {
@@ -189,7 +241,15 @@
 </header>
 
 <main>
-  {#if importing}<p role="status">Importing and indexing the PDF…</p>{/if}
+  <span class="sr-only" role="status">{importStatus}</span>
+  {#if importing}
+    <div class="loading-progress import-progress">
+      <label for="import-progress">PDF import</label>
+      <progress id="import-progress" max="100" value={importPercent} aria-describedby="import-stage"></progress>
+      <span id="import-stage">{importStatus}{pagesProcessed ? ` · ${pagesProcessed}` : ''}</span>
+      <span aria-hidden="true">{importPercent}%</span>
+    </div>
+  {/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   {#if book}
     <div class="workspace">

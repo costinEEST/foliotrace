@@ -2,6 +2,7 @@ import hashlib
 import re
 import shutil
 import sqlite3
+from collections.abc import Iterator
 from contextlib import closing, contextmanager
 from itertools import pairwise
 from pathlib import Path
@@ -106,6 +107,12 @@ class Library:
             }
 
     def import_pdf(self, stream: BinaryIO, filename: str) -> dict:
+        for event in self.import_pdf_events(stream, filename):
+            if event["type"] == "complete":
+                return event["book"]
+        raise RuntimeError("The PDF import finished without a book.")
+
+    def import_pdf_events(self, stream: BinaryIO, filename: str) -> Iterator[dict]:
         self.directory.mkdir(parents=True, exist_ok=True)
         with NamedTemporaryFile(dir=self.directory, suffix=".pdf") as upload:
             shutil.copyfileobj(stream, upload)
@@ -114,7 +121,8 @@ class Library:
             with open(upload.name, "rb") as source:
                 book_id = hashlib.file_digest(source, "sha256").hexdigest()
             if existing := self.book(book_id):
-                return existing
+                yield {"type": "complete", "book": existing}
+                return
 
             upload.seek(0)
             reader = PdfReader(upload)
@@ -133,18 +141,20 @@ class Library:
             sections, reference_pages = read_outline(reader)
             passages = []
             section = ""
+            yield {"type": "pages", "processed": 0, "total": page_count}
             for number, page in enumerate(reader.pages, start=1):
                 section = sections.get(number, section)
-                if number in reference_pages:
-                    continue
-                body = page.extract_text(extraction_mode="layout").strip()
-                if body:
-                    passages.append((book_id, number, section, body))
+                if number not in reference_pages:
+                    body = page.extract_text(extraction_mode="layout").strip()
+                    if body:
+                        passages.append((book_id, number, section, body))
+                yield {"type": "pages", "processed": number, "total": page_count}
             if not passages:
                 raise ValueError(
                     "This PDF has no searchable text. Scanned PDFs need OCR."
                 )
 
+            yield {"type": "saving"}
             destination = self.pdf_path(book_id)
             with self.connect() as db, db:
                 db.execute("BEGIN IMMEDIATE")
@@ -166,11 +176,14 @@ class Library:
                     upload.seek(0)
                     with destination.open("wb") as output:
                         shutil.copyfileobj(upload, output)
-            return {
-                "id": book_id,
-                "title": title,
-                "pages": page_count,
-                "labels": labels,
+            yield {
+                "type": "complete",
+                "book": {
+                    "id": book_id,
+                    "title": title,
+                    "pages": page_count,
+                    "labels": labels,
+                },
             }
 
     def search(self, book_id: str, question: str) -> list[dict]:

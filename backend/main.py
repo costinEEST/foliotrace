@@ -1,9 +1,12 @@
+import json
+import logging
 import os
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Annotated
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, StringConstraints
 from pypdf.errors import PdfReadError
@@ -15,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 app = FastAPI(title="Foliotrace")
 library = Library(Path(os.environ.get("FOLIOTRACE_DATA", ROOT / ".foliotrace")))
 BookId = Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{64}$")]
+logger = logging.getLogger(__name__)
 
 
 class Question(BaseModel):
@@ -34,6 +38,23 @@ def import_book(file: Annotated[UploadFile, File()]) -> dict:
         return library.import_pdf(file.file, file.filename or "Book.pdf")
     except (PdfReadError, ValueError) as error:
         raise HTTPException(422, str(error)) from error
+
+
+@app.post("/api/books/import")
+def import_book_with_progress(file: Annotated[UploadFile, File()]) -> StreamingResponse:
+    def events() -> Iterator[str]:
+        try:
+            for event in library.import_pdf_events(
+                file.file, file.filename or "Book.pdf"
+            ):
+                yield json.dumps(event) + "\n"
+        except (PdfReadError, ValueError) as error:
+            yield json.dumps({"type": "error", "message": str(error)}) + "\n"
+        except Exception:
+            logger.exception("PDF import failed")
+            yield json.dumps({"type": "error", "message": "PDF import failed."}) + "\n"
+
+    return StreamingResponse(events(), media_type="application/x-ndjson")
 
 
 @app.get("/api/books/{book_id}")

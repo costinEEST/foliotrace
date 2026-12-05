@@ -23,6 +23,11 @@ uv run --locked uvicorn backend.main:app
 
 Open <http://127.0.0.1:8000> and choose, drop, or paste a PDF with searchable text.
 
+Import progress counts PDFs page by page and reaches 100% once the book and its
+search index are saved. In the reader, the percentage tracks two stages:
+getting the page data and rendering the page. Both progress bars have accessible
+labels and stage descriptions, and PDF import announces when it completes.
+
 ## Develop and check
 
 After installing the dependencies above, start FastAPI and Vite in separate
