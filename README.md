@@ -313,6 +313,12 @@ Foliotrace saves answers with claims in the local library database.
 Use **Past questions** to reopen an answer with its original citations and
 engine, or delete an entry. Each book has its own history.
 
+Choose **Copy as Markdown** below an answer to copy the question, the book
+title, each claim with numbered citations, and a **Sources** list naming every
+cited page. Each page shows its printed label, when available, and its PDF page.
+Citations link back to the page in Foliotrace on this computer. The export
+escapes Markdown syntax in the question, answer, and book metadata.
+
 The [local model guide](docs/local-models.md) covers setup, laptop compatibility,
 the model comparison, and answer evaluation. It also documents
 [Qwen4-35B-A3B as a future candidate](docs/local-models.md#future-candidate-for-more-capable-laptops-and-desktops)
@@ -339,6 +345,7 @@ Open the address Vite prints for live frontend updates.
 | Command | Purpose |
 | --- | --- |
 | `npx -y pnpm@12.26.0 --dir frontend lint` | Lint the frontend with Oxlint. Warnings fail the command. |
+| `npx -y pnpm@12.26.0 --dir frontend test` | Test frontend helpers, such as the Markdown answer format, with Node's test runner. |
 | `npx -y pnpm@12.26.0 --dir frontend check` | Check Svelte components and TypeScript with `svelte-check`. |
 | `uv run --locked ruff check backend` | Lint the Python backend. |
 | `uv run --locked ruff format --check backend` | Verify backend formatting without writing changes. |

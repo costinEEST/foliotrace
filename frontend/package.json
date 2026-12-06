@@ -7,7 +7,8 @@
     "dev": "vite --host 127.0.0.1",
     "lint": "oxlint --deny-warnings",
     "check": "svelte-check --tsconfig ./tsconfig.json",
-    "build": "vite build"
+    "build": "vite build",
+    "test": "node --test src/*.test.ts"
   },
   "dependencies": {
     "pdfjs-dist": "^6.5.438",

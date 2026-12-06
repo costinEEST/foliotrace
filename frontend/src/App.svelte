@@ -3,6 +3,7 @@
   import { MediaQuery } from 'svelte/reactivity';
   import { answerInChrome, browserAvailability, isGoogleChrome, type BrowserPrompt, type ModelAvailability } from './browser-ai';
   import LibraryDrawer from './LibraryDrawer.svelte';
+  import { answerMarkdown } from './markdown';
   import PdfReader, { type OutlineItem } from './PdfReader.svelte';
   import QuestionDictation from './QuestionDictation.svelte';
 
@@ -74,6 +75,12 @@
   let askedPage = $state<number>();
   let passages = $state<Passage[]>();
   let claims = $state<Claim[]>();
+  // The question the shown answer belongs to; the text box may hold a new one.
+  let answeredQuestion = $state('');
+  let copyStatus = $state<'copied' | 'failed'>();
+  let copyMessage = $state('');
+  let copyTimer: ReturnType<typeof setTimeout> | undefined;
+  let copyAttempt = 0;
   let importing = $state(false);
   let importPercent = $state(0);
   let importStatus = $state('');
@@ -87,6 +94,7 @@
   let pending = $state.raw<PendingAnswer>();
   let stopped = $state(false);
   let answerEngine = $state<HistoryEntry['engine']>();
+  let answerModel = $state<string>();
   let savedAnswers = $state.raw<HistoryEntry[]>([]);
   let historyProblem = $state('');
   let historyStatus = $state('');
@@ -230,6 +238,7 @@
     addEventListener('pagehide', hide);
     return () => {
       answerAbort?.abort();
+      resetCopyFeedback();
       flushPosition();
       removeEventListener('popstate', popState);
       document.removeEventListener('visibilitychange', leave);
@@ -315,6 +324,8 @@
     passages = undefined;
     claims = undefined;
     question = '';
+    answeredQuestion = '';
+    resetCopyFeedback();
     askedPage = undefined;
     returnPage = undefined;
     if ((initialPage === undefined || !pendingWrite) && !positionWrites.has(id)) {
@@ -355,10 +366,13 @@
     answerProblem = '';
     stopped = false;
     question = entry.question;
+    answeredQuestion = entry.question;
+    resetCopyFeedback();
     askedPage = entry.page ?? undefined;
     claims = entry.claims;
     passages = undefined;
     answerEngine = entry.engine;
+    answerModel = undefined;
     scope = entry.page === null ? 'book' : 'page';
     if (entry.page !== null) goTo(entry.page);
     await tick();
@@ -484,6 +498,76 @@
     findMarks = [...new Set([...matched, ...typed])];
     // Beside the reader, focus stays on the result so the next one is a Tab away.
     void showReader(!wide.current);
+  }
+
+  function engineNote() {
+    if (!answerEngine) return undefined;
+    if (answerEngine === 'PDF') return 'Answered from the PDF';
+    return `Answered with ${answerEngine}${answerEngine === 'Ollama' && answerModel ? ` (${answerModel})` : ''}`;
+  }
+
+  function resetCopyFeedback() {
+    copyAttempt++;
+    clearTimeout(copyTimer);
+    copyStatus = undefined;
+    copyMessage = '';
+  }
+
+  async function copyAnswer() {
+    if (!book || !claims?.length) return;
+    const attempt = ++copyAttempt;
+    const text = answerMarkdown({
+      book: book.title,
+      question: answeredQuestion,
+      claims,
+      page: askedPage,
+      pageTitle: number => pageTitle(number, 'label'),
+      section: number => sectionOf(number)?.title,
+      link: number => new URL(pageLink(number), location.href).href,
+      engine: engineNote(),
+    });
+    let copied: boolean;
+    try {
+      await navigator.clipboard.writeText(text);
+      copied = true;
+    } catch {
+      if (attempt !== copyAttempt) return;
+      // Embedded views and some browsers refuse the Clipboard API.
+      copied = legacyCopy(text);
+    }
+    if (attempt !== copyAttempt) return;
+    clearTimeout(copyTimer);
+    copyStatus = copied ? 'copied' : 'failed';
+    let message = copied
+      ? 'Answer copied as Markdown.'
+      : 'Copy failed. Select the answer text to copy it instead.';
+    // VoiceOver skips a message identical to the last one; a no-break space differs.
+    if (message === lastCopyMessage) message += '\u00A0';
+    lastCopyMessage = message;
+    copyMessage = message;
+    copyTimer = setTimeout(() => {
+      copyStatus = undefined;
+      copyMessage = '';
+    }, copied ? 4000 : 8000);
+  }
+
+  let lastCopyMessage = '';
+
+  function legacyCopy(text: string) {
+    const previousFocus = document.activeElement as HTMLElement | null;
+    const field = Object.assign(document.createElement('textarea'), { value: text });
+    field.setAttribute('readonly', '');
+    field.style.cssText = 'position:fixed;inset-block-start:0;opacity:0';
+    document.body.append(field);
+    field.select();
+    try {
+      return document.execCommand('copy');
+    } catch {
+      return false;
+    } finally {
+      field.remove();
+      previousFocus?.focus({ preventScroll: true });
+    }
   }
 
   function isPdf(file: File) {
@@ -665,6 +749,7 @@
       if (current !== request || controller.signal.aborted) return;
       claims = result;
       answerEngine = engine;
+      answerModel = engine === 'Ollama' ? ollamaModel : undefined;
       if (engine === 'Ollama') ollamaSetupFailed = false;
       pending = undefined;
       if (engine === 'Chrome AI') chromeState = 'available';
@@ -692,6 +777,8 @@
     const current = ++request;
     const sourcePage = scope === 'page' ? page : null;
     const askedQuestion = question.trim();
+    answeredQuestion = askedQuestion;
+    resetCopyFeedback();
     askedPage = sourcePage ?? undefined;
     searching = true;
     stopped = false;
@@ -755,7 +842,7 @@
   {/if}
 {/snippet}
 
-{#snippet icon(name: 'library' | 'settings' | 'back' | 'prev' | 'next' | 'external' | 'trash' | 'upload' | 'stop' | 'close')}
+{#snippet icon(name: 'library' | 'settings' | 'back' | 'prev' | 'next' | 'external' | 'trash' | 'upload' | 'stop' | 'copy' | 'check' | 'close')}
   <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
     {#if name === 'library'}<path d="M4 5h4v14H4zM10 5h4v14h-4zM16.5 5.5l3.5 1-3.5 13-3.4-1z" />
     {:else if name === 'settings'}<circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1" />
@@ -766,6 +853,8 @@
     {:else if name === 'trash'}<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
     {:else if name === 'upload'}<path d="M12 16V4M7 9l5-5 5 5M5 20h14" />
     {:else if name === 'stop'}<rect x="7" y="7" width="10" height="10" rx="1" />
+    {:else if name === 'copy'}<rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" />
+    {:else if name === 'check'}<path d="m5 12 5 5 9-10" />
     {:else}<path d="M6 6l12 12M18 6 6 18" />{/if}
   </svg>
 {/snippet}
@@ -1005,7 +1094,7 @@
                   <h3 id="answer-title" tabindex="-1" bind:this={answerHeading}>
                     {askedPage ? `Answer about ${pageName(askedPage)}` : 'Answer'}
                   </h3>
-                  {#if question}<p class="asked">{question}</p>{/if}
+                  {#if answeredQuestion}<p class="asked">{answeredQuestion}</p>{/if}
                   {#each claims as claim (claim)}
                     <p class="answer-claim">
                       {claim.text}
@@ -1030,7 +1119,15 @@
                     </ol>
                   {/if}
                   {#if answerEngine && claims.length}
-                    <p class="hint">{answerEngine === 'PDF' ? 'Answered from the PDF' : `Answered with ${answerEngine}${answerEngine === 'Ollama' && ollamaModel ? ` (${ollamaModel})` : ''}`}</p>
+                    <p class="hint">{engineNote()}</p>
+                  {/if}
+                  {#if claims.length}
+                    <div class="answer-actions">
+                      <button type="button" onclick={copyAnswer}>
+                        {@render icon(copyStatus === 'copied' ? 'check' : 'copy')}{copyStatus === 'copied' ? 'Copied' : 'Copy as Markdown'}
+                      </button>
+                      <p class={['hint', { 'copy-failed': copyStatus === 'failed' }]} role="status">{copyMessage}</p>
+                    </div>
                   {/if}
                 </article>
               {/if}

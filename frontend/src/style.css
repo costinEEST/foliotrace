@@ -361,6 +361,9 @@ main:focus { outline: none; }
   vertical-align: 0.1em;
 }
 a.cite:hover { outline: 1px solid var(--accent); }
+.answer-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; margin-block-start: 0.5rem; }
+.answer-actions .hint { margin: 0; }
+.answer-actions .copy-failed { color: var(--danger); }
 .sources { list-style: none; padding: 0; margin: 0 0 0.75rem; display: grid; gap: 0.35rem; }
 .sources li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; }
 .sources .cite { margin: 0; }
