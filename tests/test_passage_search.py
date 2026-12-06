@@ -1,8 +1,16 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
+from unittest.mock import patch
 
-from backend.library import Library, page_passages, passage_table_name
+from backend import library as library_module
+from backend.library import (
+    Library,
+    book_passage_table,
+    book_query,
+    page_passages,
+    passage_table_name,
+)
 
 
 class PassageSearchTests(TestCase):
@@ -126,3 +134,72 @@ class PassageSearchTests(TestCase):
             with library.connect() as db:
                 exists = "SELECT 1 FROM sqlite_schema WHERE name = ?"
                 self.assertIsNone(db.execute(exists, (old,)).fetchone())
+
+
+class AccidentalPhraseTests(TestCase):
+    QUESTION = "Removing items from the front of a long list is slow."
+
+    def library_with(self, pages: list[str]) -> tuple[Library, str]:
+        library = Library(Path(self.enterContext(TemporaryDirectory())))
+        book_id = "8" * 64
+        with library.connect() as db, db:
+            db.execute(
+                "INSERT INTO books VALUES (?, 'Synthetic', ?)", (book_id, len(pages))
+            )
+            db.executemany(
+                "INSERT INTO passages VALUES (?, ?, '', ?)",
+                [(book_id, page, body) for page, body in enumerate(pages, start=1)],
+            )
+        return library, book_id
+
+    def test_a_word_pair_the_book_uses_once_does_not_outrank_the_answer(self):
+        library, book_id = self.library_with(
+            [
+                # "long list" appears once, next to nothing the question asks.
+                "Build a long list.",
+                "Use a deque when removing items from the front of a queue.",
+                *["A list holds items in order."] * 6,
+            ]
+        )
+        # Keeping every pair, as before, ranks the accidental match first.
+        with patch.object(library_module, "MIN_PHRASE_PASSAGES", 1):
+            self.assertEqual(library.ranked_pages(book_id, self.QUESTION)[0], 1)
+        self.assertEqual(library.ranked_pages(book_id, self.QUESTION)[0], 2)
+        self.assertEqual(
+            [hit["page"] for hit in library.search(book_id, self.QUESTION)][:2],
+            [2, 1],
+        )
+
+    def test_word_pairs_the_book_repeats_stay_in_the_query(self):
+        library, book_id = self.library_with(
+            [
+                "Removing items from a list shifts the rest.",
+                "Removing items from the front is slow.",
+                "Build a long list.",
+            ]
+        )
+        with library.connect() as db:
+            table = book_passage_table(db, book_id)
+            assert table is not None
+            query = book_query(db, table, self.QUESTION)
+        # Single words stay; of the two pairs only the repeated one is kept.
+        self.assertEqual(
+            query,
+            '"removing" OR "items" OR "front" OR "long" OR "list" OR "slow" '
+            'OR "removing items"',
+        )
+
+    def test_repeated_section_titles_do_not_make_a_pair_frequent(self):
+        library, book_id = self.library_with(
+            ["Build a long list.", "Each entry contains a name."]
+        )
+        with library.connect() as db, db:
+            db.execute(
+                "UPDATE passages SET section = 'Long List' WHERE book_id = ?",
+                (book_id,),
+            )
+        with library.connect() as db:
+            table = book_passage_table(db, book_id)
+            assert table is not None
+            query = book_query(db, table, "long list")
+        self.assertEqual(query, '"long" OR "list"')

@@ -4,7 +4,7 @@ import logging
 import os
 import re
 import sqlite3
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import ExitStack, closing, contextmanager
 from itertools import pairwise
 from pathlib import Path
@@ -148,7 +148,9 @@ def question_terms(question: str) -> list[str]:
     return list(dict.fromkeys(word for word in words if word not in STOP_WORDS))[:32]
 
 
-def passage_query(question: str) -> str:
+def passage_query(
+    question: str, keep_phrase: Callable[[str], bool] | None = None
+) -> str:
     words = re.findall(r"[^\W_]+", question.lower())
     terms = question_terms(question)
     if not terms:
@@ -163,7 +165,30 @@ def passage_query(question: str) -> str:
             if left in term_set and right in term_set and left != right
         )
     )[:32]
+    if keep_phrase is not None:
+        phrases = [phrase for phrase in phrases if keep_phrase(phrase)]
     return " OR ".join(f'"{term}"' for term in [*terms, *phrases])
+
+
+# A rare phrase can dominate BM25 even when the words are only incidentally
+# adjacent in the question. Count occurrences in passage bodies because
+# the same section title is copied onto multiple passages.
+MIN_PHRASE_PASSAGES = 2
+
+
+def book_query(db: sqlite3.Connection, table: str, question: str) -> str:
+    """Build a whole-book query, keeping phrases the book uses repeatedly."""
+
+    def repeated(phrase: str) -> bool:
+        return (
+            db.execute(
+                f"SELECT 1 FROM {table} WHERE {table} MATCH ? LIMIT 1 OFFSET ?",
+                (f'body : "{phrase}"', MIN_PHRASE_PASSAGES - 1),
+            ).fetchone()
+            is not None
+        )
+
+    return passage_query(question, repeated)
 
 
 FIND_LIMIT = 100
@@ -685,13 +710,13 @@ class Library:
                         "AND length(trim(body)) >= 80 ORDER BY page, ordinal LIMIT 5"
                     )
                 ]
-        query = passage_query(question)
-        if not query:
+        if not question_terms(question):
             return []
         with self.connect() as db:
             table = book_passage_table(db, book_id)
             if table is None:
                 return []
+            query = book_query(db, table, question)
             ranking = passage_ranking(table)
             hits = {}
             for row in ranked_passages(db, table, query):
@@ -731,13 +756,13 @@ class Library:
 
     def ranked_pages(self, book_id: str, question: str) -> list[int]:
         """Return the full BM25 page ranking used by ordinary keyword queries."""
-        query = passage_query(question)
-        if not query:
+        if not question_terms(question):
             return []
         with self.connect() as db:
             table = book_passage_table(db, book_id)
             if table is None:
                 return []
+            query = book_query(db, table, question)
             pages = (row["page"] for row in ranked_passages(db, table, query))
             return list(dict.fromkeys(pages))
 

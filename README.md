@@ -241,6 +241,12 @@ Each book gets its own paragraph and code search index on the first search.
 Foliotrace builds it from the stored page text, so existing PDFs can be searched
 without re-importing them.
 
+Whole-book questions rank passages with BM25 over the question's words and
+over pairs of adjacent question words. A pair is included as a phrase only
+when it occurs in the body of at least two passages. This limits the influence
+of rare incidental phrases such as "object after", while each individual
+search term can still match.
+
 To keep the database and PDFs in another directory, set `FOLIOTRACE_DATA`
 when starting the app.
 
@@ -415,12 +421,19 @@ and any distinctive shared words. The index matches section headings as well
 as passage text. Pass `--json run.json` to save the case-by-case results and
 benchmark settings. These cases are measurements and do not affect the exit status.
 
-The first measurement with BM25 keyword search:
+Measurements with BM25 keyword search, before and after ignoring word pairs
+the book uses only once:
 
-| Wording | Found first | In top five | Mean reciprocal rank | Ranking misses | Vocabulary gaps |
-| --- | --- | --- | --- | --- | --- |
-| Book | 23/28 | 28/28 | 0.899 | 0 | 0 |
-| Reader | 7/28 | 15/28 | 0.415 | 4 | 9 |
+| Run | Wording | Found first | In top five | Mean reciprocal rank | Ranking misses | Vocabulary gaps |
+| --- | --- | --- | --- | --- | --- | --- |
+| Before | Book | 23/28 | 28/28 | 0.899 | 0 | 0 |
+| Before | Reader | 7/28 | 15/28 | 0.415 | 4 | 9 |
+| After | Book | 23/28 | 28/28 | 0.899 | 0 | 0 |
+| After | Reader | 9/28 | 16/28 | 0.460 | 3 | 9 |
+
+The best matching item page moved up for 8 of the 56 queries, including one
+ranking miss that entered the top five. None moved down. The six original
+checks returned the same pages. Three ranking misses remain.
 
 The reader questions deliberately avoid the book's terms, so this is a stress
 test on one book. A hit means an item page was retrieved. It does not measure
