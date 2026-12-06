@@ -21,6 +21,7 @@ and search run locally.
 - [Ask questions](#ask-questions)
 - [Develop and check](#develop-and-check)
   - [Evaluate retrieval](#evaluate-retrieval)
+    - [Compare keyword, embedding, and hybrid retrieval](#compare-keyword-embedding-and-hybrid-retrieval)
 - [Inspiration](#inspiration)
 
 ## Run locally
@@ -438,6 +439,31 @@ checks returned the same pages. Three ranking misses remain.
 The reader questions deliberately avoid the book's terms, so this is a stress
 test on one book. A hit means an item page was retrieved. It does not measure
 whether the answer engine used the right passage or gave a correct answer.
+
+#### Compare keyword, embedding, and hybrid retrieval
+
+The optional experiment compares the app's BM25 ranking with cosine similarity
+from an Ollama embedding model and reciprocal rank fusion of the two page
+rankings (`k=60`). It covers the 56 wording queries, 16 held-out reader
+questions, and the six original evidence checks. It does not call an answer
+model or change how the app searches.
+
+```sh
+# Pull the additional model once. Keep the report and index outside the app library.
+ollama pull qwen3-embedding:0.6b
+uv run --locked python -m backend.evaluate_embeddings "/path/to/Effective Python.pdf" \
+  --data-dir /tmp/foliotrace-embedding-index \
+  --json-dir /tmp/foliotrace-embedding-report
+```
+
+The first run embeds the book's indexed passages. Later runs reuse the vector
+index when the model digest and indexed passages match. The reports
+(`bm25.json`, `embeddings.json`, and `hybrid.json`) include per-query evidence,
+rank, top-five hits, changes from BM25, and timing. For the six original
+checks, a hit requires all evidence groups to be present in the top five.
+Query latency includes scoring the full page ranking and, where applicable,
+embedding the query via Ollama. Hybrid latency adds the measured times for
+both ranks and fusion, as if run serially.
 
 ## Inspiration
 
