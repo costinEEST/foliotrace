@@ -21,11 +21,17 @@
       scroller.scrollTo({ left: scroller.offsetWidth, behavior: 'instant' });
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     }
-    scroller.scrollTo({ left: 0, behavior: 'auto' });
+    if (open && dialog.open) scroller.scrollTo({ left: 0, behavior: 'auto' });
   }
 
   function hide() {
     if (!dialog.open) return;
+    // A close can arrive before the opening transition makes the sheet visible.
+    // In that case there may be no new intersection to observe.
+    if (sheet.getBoundingClientRect().right <= dialog.getBoundingClientRect().left) {
+      dialog.close();
+      return;
+    }
     // The observer closes the dialog once the sheet has left the screen,
     // so the slide-out stays visible.
     scroller.scrollTo({ left: scroller.offsetWidth, behavior: 'auto' });
@@ -41,13 +47,13 @@
     const observer = new IntersectionObserver((entries) => {
       const entry = entries.at(-1);
       if (!entry || !dialog.open) return;
-      if (entry.intersectionRatio === 1) shown = true;
-      if (entry.intersectionRatio < threshold && shown) {
+      if (entry.intersectionRatio >= 0.99) shown = true;
+      if (entry.intersectionRatio < threshold && (shown || !open)) {
         shown = false;
         dialog.close();
         open = false;
       }
-    }, { root: dialog, threshold: [threshold, 1] });
+    }, { root: dialog, threshold: [threshold, 0.99] });
     observer.observe(sheet);
 
     let fade: (() => void) | undefined;
