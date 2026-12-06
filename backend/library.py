@@ -142,9 +142,15 @@ def page_passages(body: str) -> list[str]:
     return passages
 
 
+def question_terms(question: str) -> list[str]:
+    """The distinct words of a question that keyword search looks for."""
+    words = re.findall(r"[^\W_]+", question.lower())
+    return list(dict.fromkeys(word for word in words if word not in STOP_WORDS))[:32]
+
+
 def passage_query(question: str) -> str:
     words = re.findall(r"[^\W_]+", question.lower())
-    terms = list(dict.fromkeys(word for word in words if word not in STOP_WORDS))[:32]
+    terms = question_terms(question)
     if not terms:
         return ""
     term_set = set(terms)
@@ -194,6 +200,19 @@ logger = logging.getLogger(__name__)
 def passage_table_name(book_id: str, version: int = PASSAGE_TABLE_VERSION) -> str:
     digest = hashlib.sha256(book_id.encode()).hexdigest()
     return f"book_passages_v{version}_{digest}"
+
+
+def passage_ranking(table: str) -> str:
+    # Section titles count, but less than the passage text itself.
+    return f"ORDER BY bm25({table}, 0, 0, 0.25, 1), page, ordinal"
+
+
+def ranked_passages(db: sqlite3.Connection, table: str, query: str) -> sqlite3.Cursor:
+    return db.execute(
+        f"SELECT ordinal, page, section, body AS excerpt FROM {table} "
+        f"WHERE {table} MATCH ? {passage_ranking(table)}",
+        (query,),
+    )
 
 
 def with_context(db: sqlite3.Connection, table: str, hit: dict, ordinal: int) -> dict:
@@ -673,14 +692,9 @@ class Library:
             table = book_passage_table(db, book_id)
             if table is None:
                 return []
-            ranking = f"ORDER BY bm25({table}, 0, 0, 0.25, 1), page, ordinal"
-            rows = db.execute(
-                f"SELECT ordinal, page, section, body AS excerpt FROM {table} "
-                f"WHERE {table} MATCH ? {ranking}",
-                (query,),
-            )
+            ranking = passage_ranking(table)
             hits = {}
-            for row in rows:
+            for row in ranked_passages(db, table, query):
                 if row["page"] not in hits:
                     hit = {
                         "page": row["page"],
@@ -714,6 +728,55 @@ class Library:
                         ]
                         passage["excerpt"] += "\n\n" + example
             return list(hits.values())
+
+    def ranked_pages(self, book_id: str, question: str) -> list[int]:
+        """Return the full BM25 page ranking used by ordinary keyword queries."""
+        query = passage_query(question)
+        if not query:
+            return []
+        with self.connect() as db:
+            table = book_passage_table(db, book_id)
+            if table is None:
+                return []
+            pages = (row["page"] for row in ranked_passages(db, table, query))
+            return list(dict.fromkeys(pages))
+
+    def pages_with_terms(
+        self, book_id: str, terms: list[str], first: int, last: int
+    ) -> list[str]:
+        """Return terms matched by the index across the selected page range."""
+        with self.connect() as db:
+            table = book_passage_table(db, book_id)
+            if table is None:
+                return []
+            return [
+                term
+                for term in terms
+                if db.execute(
+                    f"SELECT 1 FROM {table} WHERE {table} MATCH ? "
+                    "AND page BETWEEN ? AND ? LIMIT 1",
+                    (f'"{term}"', first, last),
+                ).fetchone()
+            ]
+
+    def page_frequencies(
+        self, book_id: str, terms: list[str]
+    ) -> tuple[int, dict[str, int]]:
+        """Count the indexed pages, and the pages each term occurs on."""
+        with self.connect() as db:
+            table = book_passage_table(db, book_id)
+            if table is None:
+                return 0, dict.fromkeys(terms, 0)
+            total = db.execute(f"SELECT count(DISTINCT page) FROM {table}").fetchone()[
+                0
+            ]
+            return total, {
+                term: db.execute(
+                    f"SELECT count(DISTINCT page) FROM {table} WHERE {table} MATCH ?",
+                    (f'"{term}"',),
+                ).fetchone()[0]
+                for term in terms
+            }
 
     def find(self, book_id: str, text: str) -> dict:
         """List passages containing the words in reading order."""

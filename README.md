@@ -399,6 +399,33 @@ case misses required evidence. The unsupported question is reported separately
 so unrelated keyword matches are visible. Pass `--data-dir /path/to/eval-index`
 to reuse the evaluation index across runs.
 
+The same run then measures retrieval misses. It asks about 28 items twice: once
+in the book's wording and once in a reader's own words, which avoid the item's
+key terms. A question is found when a page of its item is among the five pages
+search returns. Each miss gets one of two causes:
+
+- **Ranking miss:** the item's pages share a distinctive question word, one on
+  at most 5% of the book's indexed pages, yet keyword search ranks them below
+  the top five. These are candidates for testing ranking changes.
+- **Vocabulary gap:** the item's pages share no distinctive indexed word with
+  the question. These are candidates for testing query expansion or embeddings.
+
+The report lists each miss, the best matching PDF page in the item, its rank,
+and any distinctive shared words. The index matches section headings as well
+as passage text. Pass `--json run.json` to save the case-by-case results and
+benchmark settings. These cases are measurements and do not affect the exit status.
+
+The first measurement with BM25 keyword search:
+
+| Wording | Found first | In top five | Mean reciprocal rank | Ranking misses | Vocabulary gaps |
+| --- | --- | --- | --- | --- | --- |
+| Book | 23/28 | 28/28 | 0.899 | 0 | 0 |
+| Reader | 7/28 | 15/28 | 0.415 | 4 | 9 |
+
+The reader questions deliberately avoid the book's terms, so this is a stress
+test on one book. A hit means an item page was retrieved. It does not measure
+whether the answer engine used the right passage or gave a correct answer.
+
 ## Inspiration
 
 Foliotrace was inspired by Book Brain’s approach to building a local, searchable
