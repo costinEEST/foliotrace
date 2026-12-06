@@ -1,6 +1,8 @@
 import asyncio
 import os
 from collections.abc import AsyncIterator
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -218,6 +220,47 @@ class SettingsTests(TestCase):
                     response = request(main.app, "POST", url, files=files)
                     self.assertEqual(response.status_code, 413)
                     self.assertIn("1 MB import limit", response.json()["detail"])
+
+    def test_every_response_forbids_framing_and_sniffing(self):
+        app = small_app()
+        for response in (
+            request(app, "GET", "/read"),
+            request(app, "GET", "/read", headers={"Host": "evil.example"}),
+            request(
+                app, "DELETE", "/thing", headers={"Origin": "https://evil.example"}
+            ),
+        ):
+            with self.subTest(status=response.status_code):
+                self.assertEqual(response.headers["x-frame-options"], "DENY")
+                self.assertEqual(
+                    response.headers["content-security-policy"],
+                    "frame-ancestors 'none'",
+                )
+                self.assertEqual(response.headers["x-content-type-options"], "nosniff")
+
+    def test_pdf_range_response_keeps_security_headers(self):
+        book_id = "a" * 64
+        directory = Path(self.enterContext(TemporaryDirectory()))
+        pdf = directory / f"{book_id}.pdf"
+        pdf.write_bytes(b"%PDF-1.7")
+        with (
+            patch.object(main.library, "book", return_value={"id": book_id}),
+            patch.object(main.library, "pdf_path", return_value=pdf),
+        ):
+            response = request(
+                main.app,
+                "GET",
+                f"/api/books/{book_id}/pdf",
+                headers={"Range": "bytes=0-4"},
+            )
+        self.assertEqual(response.status_code, 206)
+        self.assertEqual(response.content, b"%PDF-")
+        self.assertEqual(response.headers["content-type"], "application/pdf")
+        self.assertEqual(response.headers["x-frame-options"], "DENY")
+        self.assertEqual(response.headers["x-content-type-options"], "nosniff")
+        self.assertEqual(
+            response.headers["content-security-policy"], "frame-ancestors 'none'"
+        )
 
     def test_duplicate_origin_is_refused(self):
         response = request(

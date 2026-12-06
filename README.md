@@ -338,6 +338,10 @@ also checks the destination host and the browser origin.
   send no `Origin` header and are allowed.
 - Questions, answer requests and history writes have a 1 MB body limit.
   PDF imports use `FOLIOTRACE_MAX_UPLOAD_MB`.
+- App pages, PDFs, and local-access errors forbid framing (`X-Frame-Options: DENY` and
+  `frame-ancestors 'none'`), so another website cannot load Foliotrace in a
+  hidden frame and trick a click. Responses also send
+  `X-Content-Type-Options: nosniff`.
 
 To reach the app through another host name, such as a name in `/etc/hosts`,
 list it in `FOLIOTRACE_ALLOWED_HOSTS`, separated by commas.

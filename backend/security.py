@@ -1,6 +1,6 @@
 """Keep the local server reachable only from Foliotrace's own pages.
 
-Foliotrace listens on loopback and has no accounts, so two browser attacks
+Foliotrace listens on loopback and has no accounts, so several browser attacks
 remain possible without these checks:
 
 * DNS rebinding: a hostile domain resolves to 127.0.0.1, which makes the
@@ -9,6 +9,9 @@ remain possible without these checks:
 * Cross-site requests: any website can send a form POST to
   ``http://127.0.0.1:8000``. That request carries a valid ``Host``, so
   state-changing requests must also come from the same origin.
+* Clickjacking: any website can load the app in a hidden frame and trick
+  a click on Delete. Those clicks are same-origin, so every response also
+  forbids framing.
 """
 
 import ipaddress
@@ -31,6 +34,13 @@ DEFAULT_MAX_UPLOAD_MB = 512
 MAX_JSON_BYTES = MEGABYTE
 # Multipart boundaries and part headers add a little to the PDF itself.
 MULTIPART_OVERHEAD = 64 * 1024
+# Added to every response. Foliotrace never frames its own pages, and
+# uploaded PDFs must never be sniffed as another type.
+SECURITY_HEADERS = (
+    (b"x-frame-options", b"DENY"),
+    (b"content-security-policy", b"frame-ancestors 'none'"),
+    (b"x-content-type-options", b"nosniff"),
+)
 
 
 def max_upload_mb() -> int:
@@ -91,10 +101,24 @@ class LocalOnlyMiddleware:
         self.app = app
         self.allowed_hosts = allowed_hosts
 
-    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+    async def __call__(self, scope: Scope, receive: Receive, reply: Send) -> None:
         if scope["type"] != "http":
-            await self.app(scope, receive, send)
+            await self.app(scope, receive, reply)
             return
+
+        async def send_with_headers(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                # Preserve existing CSP policies. Browsers enforce each policy.
+                headers = [
+                    (name, value)
+                    for name, value in message.get("headers", [])
+                    if name.lower()
+                    not in {b"x-frame-options", b"x-content-type-options"}
+                ]
+                message["headers"] = [*headers, *SECURITY_HEADERS]
+            await reply(message)
+
+        send = send_with_headers
         headers = {}
         for key, value in scope["headers"]:
             header = key.decode("latin-1").lower()
