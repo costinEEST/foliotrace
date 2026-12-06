@@ -346,7 +346,7 @@ Open the address Vite prints for live frontend updates.
 | --- | --- |
 | `npx -y pnpm@12.26.0 --dir frontend lint` | Lint the frontend with Oxlint. Warnings fail the command. |
 | `npx -y pnpm@12.26.0 --dir frontend test` | Test frontend helpers, such as the Markdown answer format, with Node's test runner. |
-| `npx -y pnpm@12.26.0 --dir frontend check` | Check Svelte components and TypeScript with `svelte-check`. |
+| `npx -y pnpm@12.26.0 --dir frontend check` | Check the Svelte app and type-check the Node-based frontend tests. |
 | `uv run --locked ruff check backend` | Lint the Python backend. |
 | `uv run --locked ruff format --check backend` | Verify backend formatting without writing changes. |
 | `uv run --locked ruff format backend` | Apply Ruff formatting to the backend. |

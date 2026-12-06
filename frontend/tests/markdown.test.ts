@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { answerMarkdown, escapeMarkdown, type MarkdownAnswer } from './markdown.ts';
+import { answerMarkdown, escapeMarkdown, type MarkdownAnswer } from '../src/markdown.ts';
 
 const labels: Record<number, string> = { 14: '12', 40: '38' };
 const base: MarkdownAnswer = {
