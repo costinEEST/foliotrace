@@ -14,11 +14,22 @@ from backend.library import Library
 from backend.main import (
     HistoryEntry,
     Question,
-    ask,
     delete_history,
     get_history,
     save_history,
 )
+
+
+class Connected:
+    """A request whose browser stays connected."""
+
+    async def receive(self) -> dict:
+        await asyncio.Event().wait()
+        return {"type": "http.disconnect"}
+
+
+def ask(book_id: str, query: Question, *, browser: bool = False) -> dict:
+    return asyncio.run(main.ask(book_id, query, Connected(), browser))  # ty: ignore[invalid-argument-type]
 
 
 def ollama_stream(content: str) -> httpx.Response:

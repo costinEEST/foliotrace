@@ -311,6 +311,87 @@ def populate_passage_table(db: sqlite3.Connection, table: str, book_id: str) -> 
     )
 
 
+OVERVIEW_QUESTION = re.compile(
+    r"(?:(?:hi|hello|hey) )?(?:(?:what is (?:this|the) (?:book|pdf) about)"
+    r"|(?:summari[sz]e|give me an overview of) (?:this|the) (?:book|pdf))(?: please)?"
+)
+
+
+def is_overview_question(question: str) -> bool:
+    return bool(
+        OVERVIEW_QUESTION.fullmatch(" ".join(re.findall(r"\w+", question.casefold())))
+    )
+
+
+def evidence_hit(row: sqlite3.Row) -> dict:
+    return {"page": row["page"], "section": row["section"], "excerpt": row["excerpt"]}
+
+
+class StaleSemanticIndex(Exception):
+    """The index changed while a query was being embedded or ranked."""
+
+
+def completed_semantic_index(db: sqlite3.Connection, book_id: str) -> tuple | None:
+    job = db.execute(
+        "SELECT id, fingerprint FROM semantic_jobs "
+        "WHERE book_id = ? AND status = 'complete' AND indexed = total",
+        (book_id,),
+    ).fetchone()
+    return tuple(job) if job is not None else None
+
+
+def fused_ranking(
+    db: sqlite3.Connection, table: str, query: str, semantic: list[int]
+) -> tuple[list[int], dict[int, int]]:
+    """Fuse BM25 and semantic page rankings with reciprocal rank fusion.
+
+    Returns the fused pages and, for each page, the rowid of the passage
+    that placed it highest: its BM25 passage when BM25 ranks the page at
+    least as high as the semantic ranking does, else its closest passage.
+    """
+    from backend.embeddings import fuse
+
+    keyword: dict[int, int] = {}
+    if query:
+        for row in db.execute(
+            f"SELECT rowid, page FROM {table} WHERE {table} MATCH ? "
+            f"{passage_ranking(table)}",
+            (query,),
+        ):
+            keyword.setdefault(row["page"], row["rowid"])
+    pages_by_rowid = dict(db.execute(f"SELECT rowid, page FROM {table}").fetchall())
+    meaning: dict[int, int] = {}
+    for rowid in semantic:
+        page = pages_by_rowid.get(rowid)
+        if page is not None:
+            meaning.setdefault(page, rowid)
+    keyword_rank = {page: rank for rank, page in enumerate(keyword)}
+    meaning_rank = {page: rank for rank, page in enumerate(meaning)}
+    anchors = {
+        page: keyword[page]
+        if page in keyword
+        and (page not in meaning or keyword_rank[page] <= meaning_rank[page])
+        else meaning[page]
+        for page in (*keyword, *meaning)
+    }
+    return fuse(list(keyword), list(meaning)), anchors
+
+
+def fused_hits(
+    db: sqlite3.Connection, table: str, query: str, semantic: list[int]
+) -> dict[int, tuple[dict, int]]:
+    pages, anchors = fused_ranking(db, table, query, semantic)
+    hits = {}
+    for page in pages[:5]:
+        row = db.execute(
+            f"SELECT ordinal, page, section, body AS excerpt FROM {table} "
+            "WHERE rowid = ?",
+            (anchors[page],),
+        ).fetchone()
+        hits[page] = (evidence_hit(row), row["ordinal"])
+    return hits
+
+
 class Library:
     def __init__(self, directory: Path) -> None:
         self.directory = directory
@@ -749,14 +830,20 @@ class Library:
             }
 
     def search(
-        self, book_id: str, question: str, *, full_text: bool = False
+        self,
+        book_id: str,
+        question: str,
+        *,
+        full_text: bool = False,
+        semantic: tuple[list[int], tuple[int, str]] | None = None,
     ) -> list[dict]:
-        words = " ".join(re.findall(r"\w+", question.casefold()))
-        if re.fullmatch(
-            r"(?:(?:hi|hello|hey) )?(?:(?:what is (?:this|the) (?:book|pdf) about)"
-            r"|(?:summari[sz]e|give me an overview of) (?:this|the) (?:book|pdf))(?: please)?",
-            words,
-        ):
+        """Up to five evidence pages, each anchored on its best passage.
+
+        With `semantic`, the passage rowid ranking and its index identity,
+        the BM25 and semantic page rankings are fused as in the retrieval
+        evaluator. Each page keeps the passage that ranked it highest.
+        """
+        if is_overview_question(question):
             with self.connect() as db:
                 table = book_passage_table(db, book_id)
                 if table is None:
@@ -773,27 +860,33 @@ class Library:
             return []
         with self.connect() as db:
             table = book_passage_table(db, book_id)
+            if semantic is not None:
+                # Check the job in the same read snapshot as its indexed passages.
+                db.execute("BEGIN")
+                if (
+                    table is None
+                    or completed_semantic_index(db, book_id) != semantic[1]
+                ):
+                    raise StaleSemanticIndex
             if table is None:
                 return []
             query = book_query(db, table, question)
             ranking = passage_ranking(table)
             hits = {}
-            for row in ranked_passages(db, table, query):
-                if row["page"] not in hits:
-                    hit = {
-                        "page": row["page"],
-                        "section": row["section"],
-                        "excerpt": row["excerpt"],
-                    }
-                    hits[row["page"]] = (hit, row["ordinal"])
-                if len(hits) == 5:
-                    break
+            if semantic is None:
+                for row in ranked_passages(db, table, query):
+                    if row["page"] not in hits:
+                        hits[row["page"]] = (evidence_hit(row), row["ordinal"])
+                    if len(hits) == 5:
+                        break
+            else:
+                hits = fused_hits(db, table, query, semantic[0])
             hits = {
                 page: with_context(db, table, hit, ordinal)
                 for page, (hit, ordinal) in hits.items()
             }
 
-            if full_text and hits and EXCEPTION_QUESTION.search(question):
+            if full_text and hits and query and EXCEPTION_QUESTION.search(question):
                 placeholders = ", ".join("?" for _ in hits)
                 seen = set()
                 for page, example in db.execute(

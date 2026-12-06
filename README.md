@@ -283,8 +283,8 @@ index name uses a SHA-256 hash of the book ID, and the index is built from
 ### Semantic index (experimental)
 
 Foliotrace can embed each book's search passages with a local Ollama model in
-the background. This is a prototype: the vectors are stored, but search and
-answers still use BM25. It is off by default.
+the background. A finished index can then be used for whole-book answers.
+Both settings are off by default, and BM25 stays the default retrieval.
 
 1. Pull the embedding model once: `ollama pull qwen3-embedding:0.6b`. Set
    `FOLIOTRACE_EMBEDDING_MODEL` when starting the app to use another one.
@@ -311,8 +311,19 @@ answers still use BM25. It is off by default.
   batch that finishes later is discarded.
 
 On the 16 GB Intel MacBook Pro, with Ollama on CPU, a 670-page book took
-about 53 minutes. See [Semantic indexing](docs/semantic-indexing.md) for the
-API, measurements and limits.
+about 53 minutes.
+
+To use the index, open **Settings** and select **Use hybrid search for
+answers**. Whole-book questions then embed the question (with a 3-second
+limit) and merge the BM25 and semantic page rankings. **Find in book**,
+**This page** questions and answers taken from the PDF's metadata are
+unchanged. When the book has no finished, current index, Ollama is
+unavailable or busy indexing, or the question takes too long to embed, the
+question uses keyword search and the answer panel says why. On the benchmark
+book, hybrid search found the evidence for 16 more of 44 reader-worded
+questions, with no losses, and added about 0.9 s to each question. See
+[Semantic indexing](docs/semantic-indexing.md) for the API, measurements and
+limits.
 
 ### Local-only access
 
@@ -364,6 +375,13 @@ model's raw JSON output, then the stream ends with one
 `{"type": "answer", "claims": […]}` or `{"type": "error", "message": …}`
 event. Unknown books and pages outside the book fail with 404 or 422 before the
 stream starts.
+
+A whole-book question retrieves its evidence once. `POST /api/books/{id}/ask`
+returns the passages, a `retrieval` object (`method`, `fallback`, `message`)
+and a signed `evidence_token`. The app sends both back as `evidence` with
+`/answer`, so Chrome, Ollama and every retry cite the same passages with the
+same IDs. Evidence that was changed or signed by an earlier server run gets
+status 409. Requests without `evidence` retrieve it again.
 
 Choose **This page** to ask about the physical PDF page shown next to the
 option. The question uses the indexed text from that page, including OCR text

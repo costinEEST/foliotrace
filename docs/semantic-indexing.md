@@ -1,15 +1,15 @@
-# Semantic indexing (prototype)
+# Semantic indexing and hybrid answers (experimental)
 
 Foliotrace can embed every search passage of a book with a local Ollama
-embedding model, in the background, while you keep reading. The vectors are
-stored for a later hybrid search. In this prototype, **Find in book**, search
-and answers still use BM25 only.
+embedding model, in the background, while you keep reading. A finished index
+can then be used for whole-book answers, with a hybrid of BM25 and semantic
+search. Both are opt-in. **Find in book**, **This page** questions and
+answers taken from the PDF's metadata always use the original methods.
 
-The [retrieval evaluation](retrieval-evaluation.md) explains why: on the
-benchmark book, a hybrid of BM25 and `qwen3-embedding:0.6b` found more
+The [retrieval evaluation](retrieval-evaluation.md) explains the tradeoff: on
+the benchmark book, a hybrid of BM25 and `qwen3-embedding:0.6b` found more
 reader-worded answers, but building the vectors took 53 minutes on a CPU-only
-Intel Mac. Background, resumable indexing is the first step towards shipping
-it.
+Intel Mac, and each question waits for its own embedding.
 
 ## Turn it on and build an index
 
@@ -69,12 +69,89 @@ ollama pull qwen3-embedding:0.6b
   started from still exists. A batch that finishes after the deletion is
   discarded, even if the same PDF has been imported and queued again.
 
+## Hybrid answers
+
+Select **Use hybrid search for answers** in **Settings**. It is separate from
+**Build semantic indexes with Ollama**, so you can build an index first and
+use it later. It is stored in the library database and is off by default.
+
+For a whole-book question, Foliotrace:
+
+1. Answers questions about the title, author or other PDF metadata directly,
+   as before, without embedding anything.
+2. Checks that the book has a finished index for the configured model, whose
+   fingerprint matches the book's current passages and the installed model's
+   digest.
+3. Embeds the question with the same model and query template the evaluator
+   uses (`Instruct: Given a question about a book, retrieve the passages that
+   answer it`), with a 3-second limit. Set
+   `FOLIOTRACE_QUERY_EMBED_TIMEOUT` to change it. The request keeps the model
+   loaded for 15 minutes.
+4. Ranks every passage by cosine similarity, ranks the book's pages by BM25,
+   and merges the two page rankings with reciprocal rank fusion (k = 60), the
+   evaluator's method. Ties go to the earlier page.
+5. Returns up to five pages. Each page keeps the passage that ranked it
+   highest, with that passage's anchors, so citations highlight the same text
+   they would with BM25. BM25 wins a tie between the two passages.
+
+Overview questions ("what is this book about?") keep their BM25 retrieval.
+A question with no searchable terms still returns no evidence, so the app
+abstains instead of guessing.
+
+### Fallback to BM25
+
+The question uses BM25 instead, and the answer panel shows "Used keyword
+search." with the reason, when:
+
+| Reason | Message |
+| --- | --- |
+| `no_index` | This book has no semantic index yet. |
+| `incomplete` | This book's semantic index isn't finished. |
+| `stale` | This book's semantic index is out of date. Check it under the book in the library. |
+| `other_model` | This book's semantic index was built with another model. |
+| `indexing` | Ollama is busy building a semantic index. |
+| `offline` | Ollama isn't running. |
+| `missing_model` | The embedding model isn't installed in Ollama. |
+| `timeout` | Embedding the question took too long. |
+| `error` | Ollama couldn't embed the question. |
+
+While this server is building any book's index, questions fall back at once
+instead of queueing behind a batch. Before that rule, 8 of 10 questions asked
+during a build waited the full 3 seconds and then fell back. Another program
+using the same Ollama server can still make a question wait up to the limit.
+
+A long answer from `qwen3.5:4b` can push the embedding model out of memory.
+On the test Mac, which was using 17 GB of swap, the first query embedding
+after a two-minute answer took 1.8–2.9 s instead of 0.3 s, so 4 of 5
+follow-up questions fell back on timeout. When hybrid search is on and no
+index is being built, Foliotrace now embeds a throwaway query in the
+background as soon as an Ollama answer ends, with a 60-second limit, so the
+model is back in memory by the time the reader asks again. A question asked
+within a few seconds of the previous answer can still fall back.
+
+### Cancellation
+
+**Stop searching** is shown while the question is being embedded. Stopping,
+or closing the page, closes the `/ask` request. The server cancels the
+embedding request and answers with status 499.
+
+### One set of evidence per question
+
+`/ask` returns the passages with a `retrieval` object and an `evidence_token`
+(HMAC-SHA256 over the book, question and passages, with a key made when the
+server starts). The app sends them back as `evidence` with `/answer`. The
+server checks the token and answers from exactly those passages, so Chrome's
+on-device model, Ollama and every retry use the same passages and citation
+IDs, even if the index or Ollama changes in between. Changes to the signed
+evidence or a server restart invalidate the token. The next attempt returns
+status 409 and asks the reader to submit the question again.
+
 ## API
 
 | Method and path | Purpose |
 | --- | --- |
-| `GET /api/semantic-index` | The setting, the configured model and every book's job. |
-| `PUT /api/semantic-index` | `{"enabled": true}` or `false`. |
+| `GET /api/semantic-index` | Both settings (`enabled`, `hybrid`), the configured model and every book's job. |
+| `PUT /api/semantic-index` | `{"enabled": true}`, `{"hybrid": true}`, or both. |
 | `POST /api/books/{id}/semantic-index` | Queue a build, or resume a paused, failed or finished one. Status 409 while the setting is off. |
 | `POST /api/books/{id}/semantic-index/pause` | Pause after the current batch. |
 
@@ -124,11 +201,93 @@ During each answer the build stopped advancing, then continued afterwards.
 The in-app browser reported the page as hidden, so rendered frame times in the
 browser were not measured.
 
+### Hybrid answers
+
+Same Mac and models. The benchmark book is *Effective Python* (670 pages); the
+other books are *The Art of Writing Made Simple* (292 pages) and the STM32U5
+Nucleo-144 user manual UM2861 (52 pages, 271 passages, indexed in about
+7 minutes).
+
+**Retrieval benchmark.** The 78 queries from the
+[retrieval evaluation](retrieval-evaluation.md), run through the app's own
+path (`HybridRetriever` with the real query embedder and 3-second limit).
+In an independent rerun through `/ask` with real Ollama, the app and
+evaluator fusion returned the same ordered top five for all 78 queries
+when they used the same query vectors. None fell back. Compared with the
+saved evaluator run, 63 of 78 ordered lists were identical, and all four
+sets reproduced the top-five hit counts below. The MRR figures are from
+the saved evaluator run.
+
+| Set | BM25 found in top 5 (MRR) | Hybrid found in top 5 (MRR) |
+| --- | --- | --- |
+| Book wording, 28 | 28 (0.899) | 28 (0.982) |
+| Reader wording, 28 | 16 (0.460) | 26 (0.669) |
+| Held-out reader wording, 16 | 7 (0.308) | 13 (0.611) |
+| Exact-term checks, 6 | 6 (0.625) | 6 (0.750) |
+
+Hybrid found 16 answers BM25 missed (reader items 17, 26, 36, 38, 39, 84,
+100, 104, 106, 115; held-out 14, 29, 61, 113, 118, 124) and lost none. It
+still misses reader items 40 and 58 and held-out item 8, which embeddings
+alone find, and held-out items 5 and 81, which no method finds.
+
+**Warm `/ask` latency** over HTTP, 20 questions each, no index building
+(median / 95th percentile / max ms):
+
+| Book | BM25 | Hybrid |
+| --- | ---: | ---: |
+| Effective Python | 16 / 38 / 48 | 955 / 1,060 / 1,119 |
+| Art of Writing | 12 / 20 / 101 | 881 / 945 / 955 |
+| STM32 manual | 12 / 16 / 67 | 854 / 888 / 933 |
+
+None of these 60 hybrid questions fell back. In process, without HTTP,
+hybrid retrieval took a median of 610 ms (BM25: 7 ms). Most of that is the
+query embedding; scoring the book's 2,321 vectors in pure Python is the rest.
+
+**Long stalls.** Two situations made questions wait the full 3 seconds and
+then fall back. Both now fall back or recover without waiting:
+
+- While an index was building (in another server on the same Ollama), 8 of 10
+  questions waited 3 s. A server that is building an index now falls back at
+  once with `indexing`.
+- After a 1–2 minute answer from `qwen3.5:4b`, 4 of 5 follow-up questions
+  timed out, because the embedding model had been paged out. With the
+  warm-up after each answer, 6 of 6 follow-ups asked 10 s after the previous
+  answer took 240–652 ms, with no fallbacks.
+
+**Real answers** from `qwen3.5:4b`, BM25 evidence compared with hybrid
+evidence. Every claim was checked against the passage it cites.
+
+| Book and question | BM25 | Hybrid |
+| --- | --- | --- |
+| EP: pre-fill some parameters of a function | Abstained (wrong pages) | `functools.partial` pinning `base=math.e`, p. 199. Supported. |
+| EP: money amounts give wrong cents | Abstained | IEEE 754 error, p. 550; use `Decimal`, p. 551. Supported. |
+| EP: sanity checks that crash | Abstained | Use `assert` to verify assumptions, p. 435. Supported. |
+| EP: what does `bisect_left` return | Correct, pp. 529–530 | Same answer, p. 529 |
+| EP: Kubernetes ingress (not in the book) | Abstained | Abstained |
+| Art of Writing: plan an essay | Abstained | Abstained |
+| Art of Writing: using adjectives | Sparing but not a blanket rule, p. 106. Supported. | "Use adjectives with economy", p. 111. Supported, but a quoted rule list, a thinner answer. |
+| Art of Writing: letters less stiff | Abstained | Abstained |
+| Art of Writing: boiling point (not in the book) | Abstained | Abstained |
+| STM32: jumper for ST-LINK USB power | Cites 5V_STLK and 5V_CHGR [9-10], pp. 17 and 21; never gives the 5V_STLK setting | JP6 on [1-2], p. 18. Supported, and the correct answer. |
+| STM32: measure current consumption | JP5 with an ammeter, p. 25. Supported. A second claim says "pin 2 of JP5", but the manual says JP4 pin 2. | Same evidence and answer |
+| STM32: what is JP2 for | T_NRST reset link, pp. 7 and 9. Supported. | Same |
+| STM32: retail price (not in the manual) | Abstained | Abstained |
+
+Hybrid evidence gave four answers BM25 couldn't, kept the exact-term answers,
+and abstained on all three out-of-scope questions. One unsupported detail
+(JP5 for JP4) came from the answer model, not from retrieval: both methods
+returned the same passages. Several BM25 abstentions are on reader-worded
+questions, which matches the benchmark. A highlight can be a neighbouring
+sentence of the cited passage: on p. 199 it is the sentence after the
+`base=math.e` example.
+
 ## Limits and next steps
 
-- Nothing reads the vectors yet. Hybrid search needs a query-embedding step
-  (about 0.6 s per question on this Mac) and a faster vector scorer than
-  pure Python.
+- Hybrid search adds about 0.9 s to each whole-book question on this Mac,
+  most of it embedding the question. The vectors of the last book asked
+  about stay in memory (4.7 MB for 1,144 passages).
+- Hybrid search cannot run while this server builds an index, because both
+  need the same Ollama model on a CPU.
 - A batch in flight still competes with an answer for the CPU for up to one
   batch. Smaller batches or a lower Ollama thread count for embeddings would
   shorten that, at the cost of a slower build.

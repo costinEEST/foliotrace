@@ -3,12 +3,12 @@ import json
 import logging
 import os
 import sqlite3
-from collections.abc import AsyncGenerator, Iterator
+from collections.abc import AsyncGenerator, Awaitable, Iterator
 from contextlib import aclosing, asynccontextmanager, suppress
 from pathlib import Path
 from typing import Annotated, Literal
 
-from fastapi import FastAPI, File, HTTPException, Query, UploadFile
+from fastapi import FastAPI, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, StringConstraints
@@ -25,6 +25,7 @@ from backend.answers import (
     stream_book,
     stream_from_passages,
 )
+from backend.hybrid import EvidenceSigner, Retrieval, ollama_retriever
 from backend.library import Library
 from backend.ocr import OcrWord
 from backend.security import (
@@ -46,6 +47,8 @@ UPLOAD_BODY_BYTES = MAX_UPLOAD_MB * MEGABYTE + MULTIPART_OVERHEAD
 # another site is refused as such before its size is checked.
 library = Library(Path(os.environ.get("FOLIOTRACE_DATA", ROOT / ".foliotrace")))
 semantic = ollama_indexer(library)
+retriever = ollama_retriever(semantic.model)
+signer = EvidenceSigner()
 
 
 @asynccontextmanager
@@ -55,6 +58,10 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
     try:
         yield
     finally:
+        tasks = tuple(warming)
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
         semantic.stop()
 
 
@@ -69,9 +76,24 @@ QuestionText = Annotated[
 ]
 
 
+class EvidencePassage(BaseModel):
+    page: Annotated[int, Field(strict=True, ge=1)]
+    section: str
+    excerpt: str
+    anchors: list[str] | None = None
+
+
+class Evidence(BaseModel):
+    """Passages returned by /ask, sent back so every engine cites the same ones."""
+
+    passages: list[EvidencePassage] = Field(max_length=5)
+    token: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
+
+
 class Question(BaseModel):
     text: QuestionText
     page: Annotated[int, Field(strict=True, ge=1)] | None = None
+    evidence: Evidence | None = None
 
 
 class HistoryClaim(BaseModel):
@@ -94,12 +116,14 @@ def settings() -> dict[str, str | int]:
 
 
 class SemanticSetting(BaseModel):
-    enabled: Annotated[bool, Field(strict=True)]
+    enabled: Annotated[bool, Field(strict=True)] | None = None
+    hybrid: Annotated[bool, Field(strict=True)] | None = None
 
 
 def semantic_state() -> dict:
     return {
         "enabled": semantic.enabled(),
+        "hybrid": retriever.enabled(library),
         "model": semantic.model,
         "batch_size": BATCH_SIZE,
         "books": semantic.statuses(),
@@ -113,7 +137,14 @@ def semantic_index() -> dict:
 
 @app.put("/api/semantic-index", max_body_size=MAX_JSON_BYTES)
 def set_semantic_indexing(setting: SemanticSetting) -> dict:
-    semantic.set_enabled(setting.enabled)
+    """Change "Build semantic indexes" (enabled), "Use hybrid search for
+    answers" (hybrid), or both. Each is independent of the other."""
+    if setting.enabled is None and setting.hybrid is None:
+        raise HTTPException(422, "Send enabled, hybrid or both.")
+    if setting.enabled is not None:
+        semantic.set_enabled(setting.enabled)
+    if setting.hybrid is not None:
+        retriever.set_enabled(library, setting.hybrid)
     return semantic_state()
 
 
@@ -296,29 +327,88 @@ def get_ocr_words(book_id: BookId, page: int) -> list[OcrWord]:
     return library.ocr_words(book_id, page)
 
 
+async def unless_disconnected[T](request: Request, work: Awaitable[T]) -> T:
+    """Await work, but cancel it when the browser drops the request."""
+    task = asyncio.ensure_future(work)
+
+    async def disconnected() -> None:
+        while (await request.receive())["type"] != "http.disconnect":
+            pass
+
+    watcher = asyncio.create_task(disconnected())
+    try:
+        await asyncio.wait((task, watcher), return_when=asyncio.FIRST_COMPLETED)
+        if task.done():
+            return task.result()
+        watcher.result()
+        raise HTTPException(499, "The question was cancelled.")
+    finally:
+        task.cancel()
+        watcher.cancel()
+        await asyncio.gather(task, watcher, return_exceptions=True)
+
+
+warming: set[asyncio.Task] = set()
+
+
+def warm_after_answer() -> None:
+    """Reload the embedding model in the background after an Ollama answer,
+    so the reader's next hybrid question doesn't spend its timeout on it."""
+    if warming or semantic.active is not None or semantic.answers > 1:
+        return
+    task = asyncio.create_task(retriever.warm(library))
+    warming.add(task)
+    task.add_done_callback(warming.discard)
+
+
+async def whole_book_evidence(book_id: str, question: str) -> Retrieval:
+    # New indexing batches wait while the question is embedded.
+    with semantic.answering():
+        return await retriever.retrieve(
+            library, book_id, question, busy=semantic.active is not None
+        )
+
+
 @app.post("/api/books/{book_id}/ask", max_body_size=MAX_JSON_BYTES)
-def ask(book_id: BookId, question: Question, browser: bool = False) -> dict:
-    book = get_book(book_id)
+async def ask(
+    book_id: BookId, question: Question, request: Request, browser: bool = False
+) -> dict:
+    """Retrieve the evidence for one question. Whole-book results carry a
+    token so /answer can reuse exactly these passages."""
+    book = await run_in_threadpool(get_book, book_id)
+    result: dict = {}
     if question.page is not None:
         if question.page > book["pages"]:
             raise HTTPException(422, "PDF page is outside this book.")
-        passages = library.search_page(book_id, question.page, question.text)
+        passages = await run_in_threadpool(
+            library.search_page, book_id, question.page, question.text
+        )
     else:
-        direct = answer_document_question(library, book_id, question.text)
+        direct = await run_in_threadpool(
+            answer_document_question, library, book_id, question.text
+        )
         if direct is not None:
             return {"passages": [], "claims": direct}
-        passages = library.search(book_id, question.text, full_text=browser)
+        retrieval = await unless_disconnected(
+            request, whole_book_evidence(book_id, question.text)
+        )
+        passages = retrieval.passages
+        result = {
+            "retrieval": retrieval.info(),
+            "evidence_token": signer.sign(book_id, question.text, passages),
+        }
+    result = {"passages": passages, **result}
     if not browser:
-        return {"passages": passages}
+        return result
     direct = direct_passage_answer(question.text, passages)
     if direct is not None:
-        return {"passages": passages, "claims": direct}
+        return {**result, "claims": direct}
     instructions, payload, schema = prepare_generation(
         question.text, passages, page=question.page
     )
     schema["properties"]["claims"]["items"] = schema.pop("$defs")["CitedClaim"]
     return {
-        "passages": passages,
+        **result,
         "browser_prompt": {
             "instructions": instructions,
             "input": json.dumps(payload, ensure_ascii=False),
@@ -358,6 +448,16 @@ async def answer(book_id: BookId, question: Question) -> StreamingResponse:
     book = await run_in_threadpool(get_book, book_id)
     if question.page is not None and question.page > book["pages"]:
         raise HTTPException(422, "PDF page is outside this book.")
+    evidence = None
+    if question.page is None and question.evidence is not None:
+        evidence = [
+            passage.model_dump(exclude_none=True)
+            for passage in question.evidence.passages
+        ]
+        if not signer.verify(book_id, question.text, evidence, question.evidence.token):
+            raise HTTPException(
+                409, "This question's evidence has expired. Ask the question again."
+            )
 
     async def events() -> AsyncGenerator[str]:
         # Semantic indexing waits between batches while Ollama answers.
@@ -368,8 +468,16 @@ async def answer(book_id: BookId, question: Question) -> StreamingResponse:
 
     async def answer_events() -> AsyncGenerator[str]:
         try:
-            if question.page is None:
-                stream = stream_book(library, book_id, question.text)
+            if evidence is not None:
+                stream = stream_from_passages(question.text, evidence)
+            elif question.page is None:
+                stream = stream_book(
+                    library,
+                    book_id,
+                    question.text,
+                    retriever,
+                    indexing=semantic.active is not None,
+                )
             else:
                 passages = await run_in_threadpool(
                     library.search_page, book_id, question.page, question.text
@@ -377,8 +485,17 @@ async def answer(book_id: BookId, question: Question) -> StreamingResponse:
                 stream = stream_from_passages(
                     question.text, passages, page=question.page
                 )
+            model_used = False
             async with aclosing(stream):
                 async for event in stream:
+                    if event["type"] == "delta":
+                        model_used = True
+                    elif (
+                        event["type"] == "answer"
+                        and model_used
+                        and semantic.active is None
+                    ):
+                        warm_after_answer()
                     yield json.dumps(event) + "\n"
         except AnswerUnavailable as error:
             yield json.dumps({"type": "error", "message": str(error)}) + "\n"

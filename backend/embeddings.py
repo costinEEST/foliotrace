@@ -33,6 +33,9 @@ DOCUMENT_TEMPLATES = {
     "nomic-embed-text": "search_document: {}",
 }
 
+# The usual reciprocal rank fusion constant. It is not tuned on the benchmark.
+RRF_K = 60
+
 Embedder = Callable[[list[str]], list[list[float]]]
 
 
@@ -46,6 +49,23 @@ def passage_text(model: str, section: str, body: str) -> str:
     return template(DOCUMENT_TEMPLATES, model).format(
         f"{section}\n{body}" if section.strip() else body
     )
+
+
+def query_text(model: str, question: str) -> str:
+    """The text embedded for a reader's question."""
+    return template(QUERY_TEMPLATES, model).format(question)
+
+
+def fuse(*rankings: list[int], k: int = RRF_K) -> list[int]:
+    """Reciprocal rank fusion: pages high in either ranking rise.
+
+    Ties keep the lower page number first, so the order is deterministic.
+    """
+    scores: dict[int, float] = {}
+    for ranking in rankings:
+        for rank, page in enumerate(dict.fromkeys(ranking), start=1):
+            scores[page] = scores.get(page, 0.0) + 1 / (k + rank)
+    return sorted(scores, key=lambda page: (-scores[page], page))
 
 
 def book_passages(db: sqlite3.Connection, table: str) -> list[sqlite3.Row]:

@@ -11,6 +11,7 @@ import httpx
 from pydantic import BaseModel, Field, StringConstraints, ValidationError
 from starlette.concurrency import run_in_threadpool
 
+from backend.hybrid import HybridRetriever
 from backend.library import EXCEPTION_QUESTION, STOP_WORDS, Library
 
 CHAT_URL = "http://127.0.0.1:11434/api/chat"
@@ -98,18 +99,31 @@ def answer_document_question(
 
 
 async def stream_book(
-    library: Library, book_id: str, question: str
+    library: Library,
+    book_id: str,
+    question: str,
+    retriever: HybridRetriever | None = None,
+    *,
+    indexing: bool = False,
 ) -> AsyncGenerator[dict]:
-    """Answer from the whole book, yielding model text as it is written."""
+    """Answer from the whole book, yielding model text as it is written.
+
+    With a HybridRetriever, the evidence comes from it (hybrid search when
+    it is on and ready, BM25 otherwise); without one, from BM25.
+    """
     direct = await run_in_threadpool(
         answer_document_question, library, book_id, question
     )
     if direct is not None:
         yield {"type": "answer", "claims": direct}
         return
-    passages = await run_in_threadpool(
-        library.search, book_id, question, full_text=True
-    )
+    if retriever is not None:
+        retrieval = await retriever.retrieve(library, book_id, question, busy=indexing)
+        passages = retrieval.passages
+    else:
+        passages = await run_in_threadpool(
+            library.search, book_id, question, full_text=True
+        )
     async with aclosing(stream_from_passages(question, passages)) as events:
         async for event in events:
             yield event

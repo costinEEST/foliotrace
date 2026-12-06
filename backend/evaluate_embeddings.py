@@ -30,8 +30,10 @@ from backend.embeddings import (
     DEFAULT_MODEL,
     OLLAMA_URL,
     QUERY_TEMPLATES,
+    RRF_K,
     Embedder,
     book_passages,
+    fuse,
     index_fingerprint,
     installed_model,
     ollama_embedder,
@@ -50,8 +52,6 @@ from backend.evaluate_retrieval import (
 from backend.library import PASSAGE_TABLE_VERSION, Library, book_passage_table
 
 BATCH_SIZE = 32
-# The usual reciprocal rank fusion constant. It is not tuned on this benchmark.
-RRF_K = 60
 TOP_K = 5
 METHODS = ("bm25", "embeddings", "hybrid")
 
@@ -266,15 +266,6 @@ class EmbeddingIndex:
             )
         )
         return list(dict.fromkeys(self.pages[position] for _, position in scores))
-
-
-def fuse(*rankings: list[int], k: int = RRF_K) -> list[int]:
-    """Reciprocal rank fusion: pages high in either ranking rise."""
-    scores: dict[int, float] = {}
-    for ranking in rankings:
-        for rank, page in enumerate(dict.fromkeys(ranking), start=1):
-            scores[page] = scores.get(page, 0.0) + 1 / (k + rank)
-    return sorted(scores, key=lambda page: (-scores[page], page))
 
 
 @dataclass

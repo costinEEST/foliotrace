@@ -35,6 +35,7 @@
     evidence: Passage[];
     prompt?: BrowserPrompt;
   };
+  type Retrieval = { method: 'hybrid' | 'bm25'; fallback: string | null; message: string | null };
   type ImportEvent =
     | { type: 'pages'; processed: number; total: number }
     | { type: 'saving' }
@@ -50,7 +51,7 @@
     /** The worker is still handling this book's job. */
     working: boolean;
   };
-  type SemanticState = { enabled: boolean; model: string; batch_size: number; books: Record<string, SemanticJob> };
+  type SemanticState = { enabled: boolean; hybrid: boolean; model: string; batch_size: number; books: Record<string, SemanticJob> };
 
   type AnswerEvent =
     | { type: 'delta'; text: string }
@@ -137,6 +138,8 @@
   let runningEngine = $state<ModelEngine>();
   let failedEngine = $state<ModelEngine>();
   let answerProblem = $state('');
+  /** Why a hybrid search fell back to keyword search, if it did. */
+  let retrievalNote = $state('');
   let tab = $state<'ask' | 'read'>('ask');
   let askTab = $state<HTMLButtonElement>();
   let readTab = $state<HTMLButtonElement>();
@@ -354,6 +357,7 @@
     }
     book = result;
     savedAnswers = entries ?? [];
+    retrievalNote = '';
     historyProblem = entries ? '' : 'Past questions couldn’t be loaded.';
     historyStatus = '';
     deletingAnswer = undefined;
@@ -427,9 +431,9 @@
     return () => clearInterval(timer);
   });
 
-  async function setSemanticIndexing(input: HTMLInputElement) {
+  async function setSemanticIndexing(input: HTMLInputElement, setting: 'enabled' | 'hybrid' = 'enabled') {
     if (semanticBusy) {
-      input.checked = semantic?.enabled ?? false;
+      input.checked = semantic?.[setting] ?? false;
       return;
     }
     semanticBusy = true;
@@ -439,10 +443,10 @@
       semantic = await api<SemanticState>('/api/semantic-index', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ enabled: input.checked }),
+        body: JSON.stringify({ [setting]: input.checked }),
       });
     } catch (problem) {
-      input.checked = semantic?.enabled ?? false;
+      input.checked = semantic?.[setting] ?? false;
       semanticSettingProblem = problem instanceof Error ? problem.message : 'The setting couldn’t be saved.';
     } finally {
       semanticBusy = false;
@@ -1049,23 +1053,41 @@
     answerEngine = undefined;
     failedEngine = undefined;
     answerProblem = '';
+    retrievalNote = '';
     error = '';
     progressText = sourcePage ? `Searching ${pageTitle(sourcePage)}…` : 'Searching the book…';
     const source = `/api/books/${book.id}`;
-    const query = {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: askedQuestion, page: sourcePage }),
-    };
+    const headers = { 'Content-Type': 'application/json' };
+    const controller = new AbortController();
+    answerAbort = controller;
     try {
       const availability = preferredEngine === 'ollama' ? 'unavailable' : await browserAvailability();
       if (current !== request) return;
       chromeState = availability;
-      const result = await api<{ passages: Passage[]; claims?: Claim[]; browser_prompt?: BrowserPrompt }>(
-        `${source}/ask${availability === 'unavailable' ? '' : '?browser=true'}`, query,
-      );
+      const result = await api<{
+        passages: Passage[];
+        claims?: Claim[];
+        browser_prompt?: BrowserPrompt;
+        retrieval?: Retrieval;
+        evidence_token?: string;
+      }>(`${source}/ask${availability === 'unavailable' ? '' : '?browser=true'}`, {
+        method: 'POST', headers, signal: controller.signal,
+        body: JSON.stringify({ text: askedQuestion, page: sourcePage }),
+      });
       if (current !== request) return;
       passages = result.passages;
+      if (result.retrieval?.fallback && result.retrieval.message) {
+        retrievalNote = `Used keyword search. ${result.retrieval.message}`;
+      }
+      // Ollama answers from the same passages, with the same IDs, as Chrome AI.
+      const query: RequestInit = {
+        method: 'POST', headers,
+        body: JSON.stringify({
+          text: askedQuestion,
+          page: sourcePage,
+          ...(result.evidence_token ? { evidence: { passages: result.passages, token: result.evidence_token } } : {}),
+        }),
+      };
       if (result.claims || !passages.length) {
         claims = result.claims ?? [];
         answerEngine = 'PDF';
@@ -1079,7 +1101,9 @@
       // right away instead of asking the reader to pick an engine.
       await generate(availability === 'available' && result.browser_prompt ? 'Chrome AI' : 'Ollama');
     } catch (problem) {
-      if (current === request) report(problem);
+      if (current !== request) return;
+      if (controller.signal.aborted) stopped = true;
+      else report(problem);
     } finally {
       if (current === request) searching = false;
     }
@@ -1390,8 +1414,11 @@
                   <span>{downloadPercent}%</span>
                 </div>
               {/if}
-              {#if runningEngine}
-                <button type="button" onclick={stopAnswer}>{@render icon('stop')}Stop answering</button>
+              {#if searching}
+                <button type="button" onclick={stopAnswer}>{@render icon('stop')}{runningEngine ? 'Stop answering' : 'Stop searching'}</button>
+              {/if}
+              {#if retrievalNote && (searching || claims || pending)}
+                <p class="hint retrieval-note">{retrievalNote}</p>
               {/if}
               {#if searching && draft?.length}
                 <article class="answer draft" aria-labelledby="draft-title" aria-busy="true">
@@ -1597,9 +1624,20 @@
       </label>
       <p id="semantic-help">
         Adds a Build semantic index button for each book. It embeds the book’s passages with
-        {semantic?.model ?? 'a local embedding model'} so a later version can find passages by meaning.
-        Answers still use keyword search. One book is indexed at a time, and indexing waits while an answer
-        is being written. A 670-page book took about 53 minutes on a CPU-only Intel Mac.
+        {semantic?.model ?? 'a local embedding model'} so they can be found by meaning. One book is indexed
+        at a time, and indexing waits while an answer is being written. A 670-page book took about
+        53 minutes on a CPU-only Intel Mac.
+      </p>
+      <label class="check">
+        <input type="checkbox" name="hybrid" checked={semantic?.hybrid ?? false} disabled={!semantic}
+          aria-describedby="hybrid-help" onchange={(event) => setSemanticIndexing(event.currentTarget, 'hybrid')} />
+        Use hybrid search for answers
+      </label>
+      <p id="hybrid-help">
+        Whole-book questions combine keyword search with the book’s finished semantic index, which finds
+        passages worded differently from your question. Each question waits up to 3 seconds for Ollama.
+        Without a ready index, or if Ollama is slow or offline, keyword search is used and the answer says so.
+        Find in book and questions about one page always use keyword search.
       </p>
       {#if semanticSettingProblem}<p class="field-error" role="alert">{semanticSettingProblem}</p>{/if}
     </div>
