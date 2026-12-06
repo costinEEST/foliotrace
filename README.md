@@ -442,6 +442,9 @@ whether the answer engine used the right passage or gave a correct answer.
 
 #### Compare keyword, embedding, and hybrid retrieval
 
+See the [retrieval evaluation guide](docs/retrieval-evaluation.md) for the full
+developer workflow, including how to verify rankings across repeat runs.
+
 The optional experiment compares the app's BM25 ranking with cosine similarity
 from an Ollama embedding model and reciprocal rank fusion of the two page
 rankings (`k=60`). It covers the 56 wording queries, 16 held-out reader
