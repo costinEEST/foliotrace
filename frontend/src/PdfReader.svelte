@@ -3,15 +3,17 @@
 </script>
 
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { getDocument, GlobalWorkerOptions, TextLayer, type PDFDocumentProxy, type RenderTask } from 'pdfjs-dist';
   import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
   import { ocrHighlights, passageHighlights, type OcrWord, type PassageHighlight } from './pdf-highlights';
 
-  let { url, page, anchors, onoutline }: {
+  let { url, page, anchors, marks = [], onoutline }: {
     url: string;
     page: number;
     anchors: string[];
+    /** Word starts to mark in the page text, such as find matches. */
+    marks?: string[];
     onoutline?: (items: OutlineItem[]) => void;
   } = $props();
 
@@ -29,6 +31,10 @@
   let pageSize = $state<{ width: number; height: number }>();
   let highlights = $state<PassageHighlight[]>([]);
   let scrolledTerms: string[] | undefined;
+  let scrolledMarks: string[] | undefined;
+  // Bumped after each text layer render so marks are applied to the new text.
+  let textVersion = $state(0);
+  let textLayerPage = $state<number>();
   let width = $state(0);
   let height = $state(0);
   let textOpen = $state(false);
@@ -176,9 +182,12 @@
         baseSize = { width: base.width, height: base.height };
         renderedPage = number;
         highlights = matches;
+        textLayerPage = undefined;
         textLayerHost.replaceChildren();
         textLayerHost.style.setProperty('--total-scale-factor', String(scale));
-        textLayer = new TextLayer({ textContentSource: await content, container: textLayerHost, viewport: view });
+        const text = await content;
+        if (cancelled) return;
+        textLayer = new TextLayer({ textContentSource: text, container: textLayerHost, viewport: view });
         await textLayer.render().catch(() => undefined);
         if (matches.length && terms !== scrolledTerms) {
           await tick();
@@ -188,6 +197,10 @@
           }
         } else if (!matches.length && !cancelled) {
           viewport.scrollTo({ top: 0 });
+        }
+        if (!cancelled) {
+          textLayerPage = number;
+          textVersion++;
         }
       } catch {
         if (!cancelled) error = 'This PDF page could not be displayed.';
@@ -201,6 +214,34 @@
       render?.cancel();
       textLayer?.cancel();
     };
+  });
+
+  // The Custom Highlight API marks text without changing the text layer's
+  // DOM. Without it, the passage highlight still shows where the match is.
+  $effect(() => {
+    void textVersion;
+    if (textLayerPage !== page) return;
+    const words = [...new Set(marks.flatMap(mark => mark.split(/\s+/)).filter(Boolean))];
+    if (!('highlights' in CSS) || !words.length) return;
+    const escaped = words.map(word => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    // Each mark starts a word and runs to its end, so `decorat` marks `decorators`.
+    const pattern = new RegExp(`(?<![\\p{L}\\p{N}])(?:${escaped.join('|')})[\\p{L}\\p{N}]*`, 'giu');
+    const ranges: Range[] = [];
+    const walker = document.createTreeWalker(textLayerHost, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      for (const match of (node.textContent ?? '').matchAll(pattern)) {
+        const range = new Range();
+        range.setStart(node, match.index);
+        range.setEnd(node, match.index + match[0].length);
+        ranges.push(range);
+      }
+    }
+    CSS.highlights.set('find-match', new Highlight(...ranges));
+    if (ranges.length && marks !== scrolledMarks && !untrack(() => highlights.length)) {
+      scrolledMarks = marks;
+      ranges[0].startContainer.parentElement?.scrollIntoView({ block: 'center', inline: 'nearest' });
+    }
+    return () => CSS.highlights.delete('find-match');
   });
 </script>
 

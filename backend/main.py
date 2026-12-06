@@ -6,7 +6,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Annotated, Literal
 
-from fastapi import FastAPI, File, HTTPException, Request, UploadFile
+from fastapi import FastAPI, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, StringConstraints
@@ -133,6 +133,14 @@ def save_position(book_id: BookId, position: ReadingPosition) -> dict:
         raise HTTPException(422, "PDF page not found.")
     library.save_position(book_id, position.page)
     return {"page": position.page}
+
+
+@app.get("/api/books/{book_id}/find")
+def find_in_book(
+    book_id: BookId, q: Annotated[str, Query(min_length=1, max_length=200)]
+) -> dict:
+    get_book(book_id)
+    return library.find(book_id, q)
 
 
 @app.get("/api/books/{book_id}/pdf")

@@ -248,6 +248,43 @@ main:focus { outline: none; }
 .contents a[aria-current="location"] { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; box-shadow: inset 3px 0 0 var(--accent); }
 .contents a .hint { flex: none; }
 
+/* Find in book */
+.find { display: grid; gap: 0.4rem; margin-block-start: 0.5rem; }
+.find h2 { margin-block-end: 0; }
+.find-form { display: flex; gap: 0.4rem; }
+.find-form input { flex: 1; min-inline-size: 0; }
+.find-form button { flex: none; }
+.find-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.15rem;
+  max-block-size: 50dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.find-results a {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.4rem 0.5rem;
+  border-radius: var(--radius);
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 0.9rem;
+  line-height: 1.35;
+}
+.find-results a:hover { background: var(--accent-soft); }
+.find-results a[aria-current="true"] { background: var(--accent-soft); color: var(--accent-ink); box-shadow: inset 3px 0 0 var(--accent); }
+.find-snippet { overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }
+.find-snippet mark { background: rgb(255 200 0 / 45%); color: inherit; font-weight: 600; border-radius: 2px; }
+/* Matches in the PDF. The page text is transparent, so the underline keeps
+   the mark visible on top of dark page images. */
+::highlight(find-match) {
+  background-color: rgb(255 150 0 / 40%);
+  text-decoration: underline 2px rgb(200 90 0);
+}
+
 /* Mobile tabs */
 .tabs { display: flex; border-block-end: 1px solid var(--border); background: var(--surface); }
 .tabs [role="tab"] {
@@ -447,7 +484,9 @@ select { inline-size: 100%; cursor: pointer; }
   .segmented label > span { padding-inline: 0.5rem; }
 }
 @media (forced-colors: active) {
-  .book-entry[aria-current="true"], .contents a[aria-current="location"] { outline: 2px solid Highlight; }
+  .book-entry[aria-current="true"], .contents a[aria-current="location"], .find-results a[aria-current="true"] { outline: 2px solid Highlight; }
+  .find-snippet mark { background: Mark; color: MarkText; }
+  ::highlight(find-match) { background-color: Highlight; text-decoration: underline 3px Highlight; }
   .segmented input:checked + span { outline: 2px solid Highlight; }
   .cite { border: 1px solid LinkText; }
   .tabs [role="tab"][aria-selected="true"]::after { border-color: Highlight; }

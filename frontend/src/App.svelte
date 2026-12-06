@@ -9,6 +9,8 @@
   type Book = { id: string; title: string; pages: number; last_page: number | null };
   type OpenBook = Book & { labels: (string | null)[] };
   type Passage = { page: number; section: string; excerpt: string; anchors?: string[] };
+  // `snippet` marks matched words with U+0002 and U+0003.
+  type FindResult = { page: number; section: string; passage: string; snippet: string };
   type Claim = {
     text: string;
     pages: number[];
@@ -51,6 +53,13 @@
   let pendingPosition: { id: string; page: number } | undefined;
   let positionTimer: ReturnType<typeof setTimeout> | undefined;
   let anchors = $state<string[]>([]);
+  let findQuery = $state('');
+  let findResults = $state<FindResult[]>();
+  let findStatus = $state('');
+  let findMarks = $state<string[]>([]);
+  let activeFind = $state<FindResult>();
+  let foundQuery = '';
+  let finding = 0;
   let outline = $state<OutlineItem[]>([]);
   let numbering = $state(localStorage.getItem('foliotrace-numbering') === 'pdf' ? 'pdf' : 'label');
   let preferredEngine = $state(localStorage.getItem('foliotrace-answer-engine') === 'ollama' ? 'ollama' : 'auto');
@@ -115,6 +124,8 @@
     // Keep the current section visible in the contents list as pages turn.
     void currentSection;
     void tick().then(() => {
+      // Leave the find results in view while the reader steps through them.
+      if (document.activeElement?.closest('.find')) return;
       document.querySelector('.contents [aria-current="location"]')
         ?.scrollIntoView({ block: 'nearest', container: 'nearest' } as ScrollIntoViewOptions);
     });
@@ -207,6 +218,8 @@
       } else if (book) {
         page = Math.min(book.pages, number ?? savedPositions.get(book.id) ?? book.last_page ?? 1);
         anchors = [];
+        findMarks = [];
+        activeFind = undefined;
       }
     };
     addEventListener('popstate', popState);
@@ -289,7 +302,11 @@
     if (current !== request) return;
     if (navigation === 'restore' && new URLSearchParams(location.search).get('book') !== id) return;
     flushPosition();
-    if (book?.id !== result.id) outline = [];
+    if (book?.id !== result.id) {
+      outline = [];
+      findQuery = '';
+      clearFind();
+    }
     book = result;
     savedAnswers = entries ?? [];
     historyProblem = entries ? '' : 'Past questions couldn’t be loaded.';
@@ -379,6 +396,8 @@
     }
     page = target;
     anchors = [...highlightTerms];
+    findMarks = [];
+    activeFind = undefined;
   }
 
   function pageLink(number: number) {
@@ -387,9 +406,17 @@
 
   async function showReader(focus = true) {
     if (narrow.current) tab = 'read';
+    // The open drawer is modal, so the reader can take focus only once the
+    // drawer has slid away and closed.
+    const drawer = document.getElementById('library-drawer') as HTMLDialogElement | null;
+    const closed = drawer?.open
+      ? new Promise(resolve => drawer.addEventListener('close', resolve, { once: true }))
+      : undefined;
     libraryOpen = false;
     await tick();
-    if (focus) document.getElementById('reader-title')?.focus();
+    await closed;
+    // Leave focus alone if the reader has opened the drawer again meanwhile.
+    if (focus && !drawer?.open) document.getElementById('reader-title')?.focus();
   }
 
   function followCitation(event: MouseEvent, number: number, terms: string[]) {
@@ -397,6 +424,66 @@
     event.preventDefault();
     goTo(number, terms, { remember: true });
     void showReader();
+  }
+
+  async function findInBook(event: SubmitEvent) {
+    event.preventDefault();
+    if (!book) return;
+    const text = findQuery.trim();
+    if (!text) return clearFind();
+    clearFind();
+    const current = finding;
+    const id = book.id;
+    findStatus = 'Searching…';
+    try {
+      const found = await api<{ total: number; results: FindResult[] }>(
+        `/api/books/${id}/find?${new URLSearchParams({ q: text })}`);
+      if (current !== finding || book?.id !== id) return;
+      findResults = found.results;
+      foundQuery = text;
+      activeFind = undefined;
+      const passages = (count: number) => `${count} passage${count === 1 ? '' : 's'}`;
+      findStatus = !found.total
+        ? `No passages contain “${text}”.`
+        : found.total > found.results.length
+          ? `${passages(found.total)} found. Showing the first ${found.results.length}.`
+          : `${passages(found.total)} found.`;
+    } catch (problem) {
+      if (current !== finding) return;
+      findResults = undefined;
+      findStatus = problem instanceof Error ? problem.message : 'The search couldn’t be completed.';
+    }
+  }
+
+  function clearFind() {
+    finding++;
+    findResults = undefined;
+    findStatus = '';
+    findMarks = [];
+    if (activeFind) anchors = [];
+    activeFind = undefined;
+  }
+
+  function snippetParts(snippet: string) {
+    return snippet.split('\u0002').flatMap((chunk, index) => {
+      if (index === 0) return chunk ? [{ text: chunk, mark: false }] : [];
+      const [marked, rest = ''] = chunk.split('\u0003');
+      return [{ text: marked, mark: true }, ...(rest ? [{ text: rest, mark: false }] : [])];
+    });
+  }
+
+  function openFindResult(event: MouseEvent, hit: FindResult) {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    event.preventDefault();
+    // Matched words cover other word forms. The typed words cover PDFs whose
+    // extracted text runs words together while the page text layer doesn't.
+    const typed = foundQuery.split(/[^\p{L}\p{N}]+/u).filter(word => word.length >= 3);
+    const matched = snippetParts(hit.snippet).filter(part => part.mark).map(part => part.text);
+    goTo(hit.page, [hit.passage], { remember: true });
+    activeFind = hit;
+    findMarks = [...new Set([...matched, ...typed])];
+    // Beside the reader, focus stays on the result so the next one is a Tab away.
+    void showReader(!wide.current);
   }
 
   function isPdf(file: File) {
@@ -713,6 +800,32 @@
     {:else}
       <p class="hint">No books yet.</p>
     {/if}
+    {#if book}
+      <search class="find" aria-labelledby="find-title">
+        <h2 id="find-title">Find in book</h2>
+        <form class="find-form" onsubmit={findInBook}>
+          <label for="find-query" class="sr-only">Words to find in {book.title}</label>
+          <input id="find-query" name="q" type="search" maxlength="200" autocomplete="off" enterkeyhint="search"
+            placeholder="Word or phrase" bind:value={findQuery} aria-describedby="find-status"
+            oninput={(event) => { if (!event.currentTarget.value.trim()) clearFind(); }} />
+          <button type="submit">Find</button>
+        </form>
+        <p id="find-status" class="hint" role="status">{findStatus}</p>
+        {#if findResults?.length}
+          <ol class="find-results" aria-label="Passages found">
+            {#each findResults as hit, index (index)}
+              <li>
+                <a href={pageLink(hit.page)} aria-current={hit === activeFind ? 'true' : undefined}
+                  onclick={(event) => openFindResult(event, hit)}>
+                  <span class="hint">{pageName(hit.page)}{hit.section ? ` · ${hit.section}` : ''}</span>
+                  <span class="find-snippet">{#each snippetParts(hit.snippet) as part, partIndex (partIndex)}{#if part.mark}<mark>{part.text}</mark>{:else}{part.text}{/if}{/each}</span>
+                </a>
+              </li>
+            {/each}
+          </ol>
+        {/if}
+      </search>
+    {/if}
     {#if book && outline.length}
       <nav aria-labelledby="contents-title" class="contents">
         <h2 id="contents-title">Contents</h2>
@@ -846,7 +959,7 @@
               </div>
             </div>
             {#key pdfUrl}
-              <PdfReader url={pdfUrl} {page} {anchors} onoutline={(items) => { outline = items; }} />
+              <PdfReader url={pdfUrl} {page} {anchors} marks={findMarks} onoutline={(items) => { outline = items; }} />
             {/key}
           </div>
         </section>

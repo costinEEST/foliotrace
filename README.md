@@ -187,6 +187,13 @@ search index are saved. The reader tracks two stages, getting the page data
 and rendering the page. Both progress bars have accessible labels and stage
 descriptions, and PDF import announces when it completes.
 
+Use **Find in book** in the library panel to search for a word or phrase.
+The first 100 matches appear in page order alongside the total count.
+The last word can be unfinished, so `decorat`
+finds `decorated`, and related word forms match, so `decorator` also finds
+`decorators`. Section titles alone don't count as matches. Choose a result to
+open its page with the passage highlighted and the matching words marked.
+
 Each book reopens at the page you last read, and the library lists that page.
 A link with a `page` parameter, a reload, Back and Forward, and citations
 always open the page they name instead.

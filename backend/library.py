@@ -159,6 +159,22 @@ def passage_query(question: str) -> str:
     return " OR ".join(f'"{term}"' for term in [*terms, *phrases])
 
 
+FIND_LIMIT = 100
+# Snippet markers: control characters never occur in extracted page text.
+MATCH_START, MATCH_END = "\x02", "\x03"
+
+
+def find_query(text: str) -> str:
+    """Turn typed words into an FTS5 phrase whose last word may be unfinished."""
+    words = re.findall(r"[^\W_]+", text.lower())
+    if not words:
+        return ""
+    phrase = f'"{" ".join(words)}"'
+    # The tokenizer stems whole words but not always prefixes, so match both:
+    # "decorator" finds "decorators", and "decorat" finds "decorated".
+    return f"body : ({phrase} OR {phrase} *)"
+
+
 PASSAGE_TABLE_VERSION = 2
 
 
@@ -592,6 +608,35 @@ class Library:
                         ]
                         passage["excerpt"] += "\n\n" + example
             return list(hits.values())
+
+    def find(self, book_id: str, text: str) -> dict:
+        """List passages containing the words in reading order."""
+        query = find_query(text)
+        if not query:
+            return {"total": 0, "results": []}
+        with self.connect() as db:
+            table = book_passage_table(db, book_id)
+            total = db.execute(
+                f"SELECT count(*) FROM {table} WHERE {table} MATCH ?", (query,)
+            ).fetchone()[0]
+            rows = db.execute(
+                f"SELECT page, section, body, snippet({table}, 3, ?, ?, '…', 24) "
+                f"AS snippet FROM {table} WHERE {table} MATCH ? "
+                "ORDER BY page, ordinal LIMIT ?",
+                (MATCH_START, MATCH_END, query, FIND_LIMIT),
+            )
+            return {
+                "total": total,
+                "results": [
+                    {
+                        "page": row["page"],
+                        "section": row["section"],
+                        "passage": row["body"],
+                        "snippet": row["snippet"],
+                    }
+                    for row in rows
+                ],
+            }
 
     def search_page(self, book_id: str, page: int, question: str) -> list[dict]:
         query = passage_query(question)
