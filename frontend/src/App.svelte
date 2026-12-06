@@ -96,6 +96,14 @@
   let answerEngine = $state<HistoryEntry['engine']>();
   let answerModel = $state<string>();
   let savedAnswers = $state.raw<HistoryEntry[]>([]);
+  let renaming = $state(false);
+  let renameTitle = $state('');
+  let renameProblem = $state('');
+  let savingTitle = $state(false);
+  let deleting = $state(false);
+  let libraryStatus = $state('');
+  let deleteDialog: HTMLDialogElement;
+  let deleteTarget = $state<{ id: string; title: string; answerCount: number }>();
   let historyProblem = $state('');
   let historyStatus = $state('');
   let deletingAnswer = $state<number>();
@@ -315,6 +323,8 @@
       outline = [];
       findQuery = '';
       clearFind();
+      renaming = false;
+      renameProblem = '';
     }
     book = result;
     savedAnswers = entries ?? [];
@@ -336,6 +346,126 @@
     anchors = [];
     if (navigation === 'push') history.pushState(null, '', pageLink(page));
     else if (navigation === 'replace') history.replaceState(null, '', pageLink(page));
+  }
+
+  async function startRename() {
+    if (!book) return;
+    renameTitle = book.title;
+    renameProblem = '';
+    renaming = true;
+    await tick();
+    const input = document.getElementById('book-title-input') as HTMLInputElement | null;
+    input?.focus();
+    input?.select();
+  }
+
+  async function finishRename() {
+    renaming = false;
+    renameProblem = '';
+    await tick();
+    document.getElementById('rename-book')?.focus();
+  }
+
+  async function saveTitle(event: SubmitEvent) {
+    event.preventDefault();
+    if (!book || savingTitle) return;
+    const title = renameTitle.trim();
+    if (!title) {
+      renameProblem = 'Enter a title for this book.';
+      return;
+    }
+    if (title === book.title) return finishRename();
+    const id = book.id;
+    savingTitle = true;
+    renameProblem = '';
+    try {
+      const updated = await api<OpenBook>(`/api/books/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title }),
+      });
+      // Keep the server's order: titles sorted by their code points.
+      books = books.map(entry => entry.id === id ? { ...entry, title: updated.title } : entry)
+        .sort((a, b) => a.title < b.title ? -1 : a.title > b.title ? 1 : 0);
+      libraryStatus = `Renamed to “${updated.title}”.`;
+      if (book?.id === id) {
+        book = { ...book, title: updated.title };
+        await finishRename();
+      }
+    } catch (problem) {
+      if (book?.id === id) {
+        renameProblem = problem instanceof Error ? problem.message : 'The title couldn’t be saved.';
+      }
+    } finally {
+      savingTitle = false;
+    }
+  }
+
+  function removalList(count: number) {
+    const parts = ['the PDF', 'its search index', 'your reading position'];
+    if (count) parts.push(`${count} saved ${count === 1 ? 'answer' : 'answers'}`);
+    return new Intl.ListFormat('en', { type: 'conjunction' }).format(parts);
+  }
+
+  async function confirmDelete() {
+    if (!book || deleting) return;
+    deleteTarget = { id: book.id, title: book.title, answerCount: savedAnswers.length };
+    await tick();
+    deleteDialog.showModal();
+  }
+
+  function deleteConfirmedBook() {
+    const target = deleteTarget;
+    if (!target) return;
+    deleteDialog.close();
+    void deleteBook(target);
+  }
+
+  async function deleteBook(removed: { id: string; title: string }) {
+    if (deleting) return;
+    deleting = true;
+    error = '';
+    try {
+      await api(`/api/books/${removed.id}`, { method: 'DELETE' });
+    } catch (problem) {
+      report(problem);
+      return;
+    } finally {
+      deleting = false;
+    }
+    if (pendingPosition?.id === removed.id) {
+      clearTimeout(positionTimer);
+      pendingPosition = undefined;
+    }
+    savedPositions.delete(removed.id);
+    books = books.filter(entry => entry.id !== removed.id);
+    libraryStatus = `Deleted “${removed.title}”.`;
+    if (book?.id === removed.id) {
+      const next = books[0];
+      closeBook();
+      if (next) await openBook(next.id).catch(report);
+    }
+    await tick();
+    // The Delete button that had focus is gone.
+    (document.querySelector<HTMLElement>('.book-entry[aria-current="true"]')
+      ?? document.querySelector<HTMLElement>('.import-button'))?.focus();
+  }
+
+  function closeBook() {
+    ++request;
+    answerAbort?.abort();
+    book = undefined;
+    pending = undefined;
+    claims = undefined;
+    passages = undefined;
+    savedAnswers = [];
+    outline = [];
+    findQuery = '';
+    clearFind();
+    question = '';
+    answeredQuestion = '';
+    returnPage = undefined;
+    history.replaceState(null, '', location.pathname);
   }
 
   async function chooseBook(id: string) {
@@ -876,13 +1006,42 @@
       <ul class="book-list" aria-labelledby="library-title">
         {#each books as entry (entry.id)}
           <li>
-            <button type="button" class="book-entry" aria-current={entry.id === book?.id ? 'true' : undefined}
-              onclick={() => chooseBook(entry.id)}>
-              <span class="book-title">{entry.title}</span>
-              <span class="hint">{entry.last_page && entry.last_page > 1
-                ? `PDF page ${entry.last_page} of ${entry.pages}`
-                : `${entry.pages} pages`}</span>
-            </button>
+            {#if renaming && entry.id === book?.id}
+              <form class="rename-form" onsubmit={saveTitle}>
+                <label for="book-title-input">Book title</label>
+                <input id="book-title-input" name="title" type="text" bind:value={renameTitle} maxlength="200"
+                  autocomplete="off" aria-invalid={renameProblem ? 'true' : undefined}
+                  onkeydown={(event) => {
+                    // Escape cancels the edit; inside the library drawer it would otherwise close the drawer.
+                    if (event.key === 'Escape') { event.preventDefault(); void finishRename(); }
+                  }}
+                  aria-describedby={renameProblem ? 'rename-problem' : undefined} />
+                {#if renameProblem}<p id="rename-problem" class="field-error" role="alert">{renameProblem}</p>{/if}
+                <div class="button-row">
+                  <button type="submit" class="primary" disabled={savingTitle}>{savingTitle ? 'Saving…' : 'Save title'}</button>
+                  <button type="button" onclick={() => finishRename()}>Cancel</button>
+                </div>
+              </form>
+            {:else}
+              <button type="button" class="book-entry" aria-current={entry.id === book?.id ? 'true' : undefined}
+                onclick={() => chooseBook(entry.id)}>
+                <span class="book-title">{entry.title}</span>
+                <span class="hint">{entry.last_page && entry.last_page > 1
+                  ? `PDF page ${entry.last_page} of ${entry.pages}`
+                  : `${entry.pages} pages`}</span>
+              </button>
+              {#if entry.id === book?.id}
+                <div class="book-actions">
+                  <button type="button" id="rename-book" onclick={startRename}>
+                    Rename<span class="sr-only">{` ${entry.title}`}</span>
+                  </button>
+                  <button type="button" class="danger" disabled={deleting} aria-haspopup="dialog"
+                    onclick={confirmDelete}>
+                    {@render icon('trash')}{deleting ? 'Deleting…' : 'Delete'}<span class="sr-only">{` ${entry.title}`}</span>
+                  </button>
+                </div>
+              {/if}
+            {/if}
           </li>
         {/each}
       </ul>
@@ -963,6 +1122,7 @@
 
   <div class="notices">
     <span class="sr-only" role="status">{importStatus}</span>
+    <span class="sr-only" role="status">{libraryStatus}</span>
     {#if importing}
       <div class="loading-progress">
         <label for="import-progress">PDF import</label>
@@ -1214,6 +1374,23 @@
     {@render library()}
   </LibraryDrawer>
 {/if}
+
+<dialog id="delete-book" class="confirm-dialog" bind:this={deleteDialog}
+  aria-labelledby="delete-title" aria-describedby="delete-description"
+  onclose={() => { deleteTarget = undefined; }}>
+  {#if deleteTarget}
+    <h1 id="delete-title">Delete “{deleteTarget.title}”?</h1>
+    <p id="delete-description">
+      This removes {removalList(deleteTarget.answerCount)} from this computer.
+      {deleteTarget.answerCount ? 'You can import the PDF again, but saved answers can’t be recovered.' : 'You can import the PDF again.'}
+    </p>
+    <form method="dialog" class="button-row confirm-actions">
+      <button type="button" class="danger-strong" onclick={deleteConfirmedBook}>Delete book</button>
+      <!-- svelte-ignore a11y_autofocus (Focus starts on the safe choice when the confirmation opens.) -->
+      <button type="submit" value="cancel" autofocus>Cancel</button>
+    </form>
+  {/if}
+</dialog>
 
 <dialog id="settings-drawer" class="settings-drawer" bind:this={settingsDrawer}
   aria-labelledby="settings-title" closedby="any" onclose={() => { settingsOpen = false; }}

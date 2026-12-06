@@ -2,7 +2,9 @@ import asyncio
 import json
 import logging
 import os
-from collections.abc import Iterator
+import sqlite3
+from collections.abc import AsyncGenerator, Iterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -40,9 +42,17 @@ UPLOAD_BODY_BYTES = MAX_UPLOAD_MB * MEGABYTE + MULTIPART_OVERHEAD
 
 # Limits sit on each route, inside LocalOnlyMiddleware, so a request from
 # another site is refused as such before its size is checked.
-app = FastAPI(title="Foliotrace")
-app.add_middleware(LocalOnlyMiddleware, allowed_hosts=extra_hosts())
 library = Library(Path(os.environ.get("FOLIOTRACE_DATA", ROOT / ".foliotrace")))
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
+    library.remove_deleted_files()
+    yield
+
+
+app = FastAPI(title="Foliotrace", lifespan=lifespan)
+app.add_middleware(LocalOnlyMiddleware, allowed_hosts=extra_hosts())
 BookId = Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{64}$")]
 logger = logging.getLogger(__name__)
 
@@ -123,6 +133,46 @@ def get_book(book_id: BookId) -> dict:
     raise HTTPException(404, "Book not found.")
 
 
+class BookChange(BaseModel):
+    title: Annotated[
+        str,
+        StringConstraints(
+            strip_whitespace=True,
+            min_length=1,
+            max_length=200,
+            pattern=r"^[^\x00-\x1f\x7f]+$",
+        ),
+    ]
+
+
+@app.patch("/api/books/{book_id}", max_body_size=MAX_JSON_BYTES)
+def rename_book(book_id: BookId, change: BookChange) -> dict:
+    if not library.rename_book(book_id, change.title):
+        raise HTTPException(404, "Book not found.")
+    return get_book(book_id)
+
+
+@app.delete("/api/books/{book_id}")
+def delete_book(book_id: BookId) -> dict:
+    try:
+        deleted = library.delete_book(book_id)
+    except OSError as error:
+        logger.warning("Could not delete book %s: %s", book_id, error)
+        raise HTTPException(
+            409,
+            "The PDF could not be removed because another program is using it. "
+            "Close it and try again.",
+        ) from error
+    except sqlite3.OperationalError as error:
+        logger.warning("Could not delete book %s: %s", book_id, error)
+        raise HTTPException(
+            503, "The library is busy. Wait for the import to finish and try again."
+        ) from error
+    if not deleted:
+        raise HTTPException(404, "Book not found.")
+    return {"deleted": book_id}
+
+
 class ReadingPosition(BaseModel):
     page: Annotated[int, Field(strict=True, ge=1, le=2**31 - 1)]
 
@@ -131,7 +181,8 @@ class ReadingPosition(BaseModel):
 def save_position(book_id: BookId, position: ReadingPosition) -> dict:
     if position.page > get_book(book_id)["pages"]:
         raise HTTPException(422, "PDF page not found.")
-    library.save_position(book_id, position.page)
+    if not library.save_position(book_id, position.page):
+        raise HTTPException(404, "Book not found.")
     return {"page": position.page}
 
 
@@ -172,7 +223,10 @@ def save_history(book_id: BookId, entry: HistoryEntry) -> dict:
         "engine": entry.engine,
         "claims": [claim.model_dump(exclude_none=True) for claim in entry.claims],
     }
-    return {"id": library.save_question(book_id, saved), **saved}
+    entry_id = library.save_question(book_id, saved)
+    if entry_id is None:
+        raise HTTPException(404, "Book not found.")
+    return {"id": entry_id, **saved}
 
 
 @app.delete("/api/books/{book_id}/history/{entry_id}")

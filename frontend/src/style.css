@@ -83,7 +83,7 @@ a { color: var(--accent); text-underline-offset: 0.18em; }
 :focus-visible { outline: 0.18rem solid var(--accent); outline-offset: 0.15rem; }
 [hidden]:not([hidden="until-found"]) { display: none !important; }
 button, select, input, textarea { font: inherit; color: inherit; }
-button, .button-link, input[type="number"], textarea, select {
+button, .button-link, input[type="number"], input[type="text"], input[type="search"], textarea, select {
   min-block-size: var(--touch);
   padding: 0.4rem 0.75rem;
   border: 1px solid var(--control-border);
@@ -247,6 +247,32 @@ main:focus { outline: none; }
 .contents a:hover { background: var(--accent-soft); }
 .contents a[aria-current="location"] { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; box-shadow: inset 3px 0 0 var(--accent); }
 .contents a .hint { flex: none; }
+
+/* Rename and delete */
+.book-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; padding: 0.35rem 0 0.25rem 0.5rem; }
+.danger { color: var(--danger); border-color: var(--danger); }
+.danger:enabled:hover { background: color-mix(in srgb, var(--danger) 12%, var(--surface)); }
+.danger-strong { border-color: var(--danger); background: var(--danger); color: var(--surface); font-weight: 600; }
+.danger-strong:enabled:hover { background: color-mix(in srgb, var(--danger) 85%, var(--ink)); }
+.rename-form { display: grid; gap: 0.4rem; padding: 0.5rem; border: 1px solid var(--accent); border-radius: var(--radius); background: var(--accent-soft); }
+.rename-form label { font-weight: 600; }
+.rename-form input { inline-size: 100%; min-inline-size: 0; }
+.field-error { margin: 0; color: var(--danger); }
+.confirm-dialog {
+  inline-size: min(28rem, 100% - 2rem);
+  padding: 1.25rem 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+.confirm-dialog h1 { margin: 0 0 0.5rem; font-size: 1.2rem; overflow-wrap: anywhere; }
+.confirm-dialog p { margin: 0 0 1rem; }
+.confirm-actions { justify-content: flex-end; }
+.confirm-dialog::backdrop { background: rgb(0 0 0 / 45%); }
+dialog:modal { overscroll-behavior: contain; }
+dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 
 /* Find in book */
 .find { display: grid; gap: 0.4rem; margin-block-start: 0.5rem; }
@@ -489,6 +515,7 @@ select { inline-size: 100%; cursor: pointer; }
 @media (forced-colors: active) {
   .book-entry[aria-current="true"], .contents a[aria-current="location"], .find-results a[aria-current="true"] { outline: 2px solid Highlight; }
   .find-snippet mark { background: Mark; color: MarkText; }
+  .danger, .danger-strong { border: 2px solid ButtonText; }
   ::highlight(find-match) { background-color: Highlight; text-decoration: underline 3px Highlight; }
   .segmented input:checked + span { outline: 2px solid Highlight; }
   .cite { border: 1px solid LinkText; }

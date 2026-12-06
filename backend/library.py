@@ -1,5 +1,6 @@
 import hashlib
 import json
+import logging
 import os
 import re
 import sqlite3
@@ -176,6 +177,18 @@ def find_query(text: str) -> str:
 
 
 PASSAGE_TABLE_VERSION = 2
+# A PDF being deleted is renamed to this first, so it can be put back.
+DELETED_SUFFIX = ".pdf.deleted"
+# Tables with one or more rows per book, keyed by book_id.
+BOOK_TABLES = (
+    "pages",
+    "book_ocr",
+    "ocr_pages",
+    "question_history",
+    "reading_positions",
+    "passages",
+)
+logger = logging.getLogger(__name__)
 
 
 def passage_table_name(book_id: str, version: int = PASSAGE_TABLE_VERSION) -> str:
@@ -212,7 +225,7 @@ def with_context(db: sqlite3.Connection, table: str, hit: dict, ordinal: int) ->
     }
 
 
-def book_passage_table(db: sqlite3.Connection, book_id: str) -> str:
+def book_passage_table(db: sqlite3.Connection, book_id: str) -> str | None:
     # A separate FTS corpus keeps BM25 statistics local to the selected book.
     # Both the identifier and the rebuild version are controlled here.
     table = passage_table_name(book_id)
@@ -221,6 +234,10 @@ def book_passage_table(db: sqlite3.Connection, book_id: str) -> str:
         with db:
             db.execute("BEGIN IMMEDIATE")
             if not db.execute(existing, (table,)).fetchone():
+                if not db.execute(
+                    "SELECT 1 FROM passages WHERE book_id = ? LIMIT 1", (book_id,)
+                ).fetchone():
+                    return None
                 db.execute(
                     f"CREATE VIRTUAL TABLE {table} USING fts5("
                     "page UNINDEXED, ordinal UNINDEXED, section, body, tokenize='porter unicode61')"
@@ -313,17 +330,18 @@ class Library:
 
     def save_question(self, book_id: str, entry: dict) -> int | None:
         with self.connect() as db, db:
-            return db.execute(
+            inserted = db.execute(
                 "INSERT INTO question_history (book_id, question, page, engine, claims) "
-                "VALUES (?, ?, ?, ?, ?)",
+                "SELECT id, ?, ?, ?, ? FROM books WHERE id = ?",
                 (
-                    book_id,
                     entry["question"],
                     entry["page"],
                     entry["engine"],
                     json.dumps(entry["claims"], ensure_ascii=False),
+                    book_id,
                 ),
-            ).lastrowid
+            )
+            return inserted.lastrowid if inserted.rowcount else None
 
     def delete_question(self, book_id: str, entry_id: int) -> bool:
         with self.connect() as db, db:
@@ -383,13 +401,97 @@ class Library:
                 for row in db.execute(f"{self.BOOK_COLUMNS} ORDER BY books.title")
             ]
 
-    def save_position(self, book_id: str, page: int) -> None:
+    def save_position(self, book_id: str, page: int) -> bool:
         with self.connect() as db, db:
-            db.execute(
-                "INSERT INTO reading_positions (book_id, page) VALUES (?, ?) "
+            saved = db.execute(
+                "INSERT INTO reading_positions (book_id, page) "
+                "SELECT id, ? FROM books WHERE id = ? "
                 "ON CONFLICT (book_id) DO UPDATE SET page = excluded.page",
-                (book_id, page),
+                (page, book_id),
             )
+            return saved.rowcount > 0
+
+    def rename_book(self, book_id: str, title: str) -> bool:
+        with self.connect() as db, db:
+            return (
+                db.execute(
+                    "UPDATE books SET title = ? WHERE id = ?", (title, book_id)
+                ).rowcount
+                > 0
+            )
+
+    def delete_book(self, book_id: str) -> bool:
+        """Remove a book, its PDF and everything derived from it.
+
+        The PDF is renamed aside inside the database transaction. If anything
+        fails before the commit, it is renamed back and the book stays whole.
+        If only the final removal of the renamed file fails, the book is gone
+        and remove_deleted_files() clears the file on the next start.
+        """
+        pdf = self.pdf_path(book_id)
+        aside = self.directory / f"{book_id}{DELETED_SUFFIX}"
+        moved = False
+        with self.connect() as db:
+            with db:
+                db.execute("BEGIN IMMEDIATE")
+                try:
+                    if not db.execute(
+                        "SELECT 1 FROM books WHERE id = ?", (book_id,)
+                    ).fetchone():
+                        return False
+                    # Fails while another program holds the file open on
+                    # Windows, before any row has been removed.
+                    if pdf.exists():
+                        pdf.replace(aside)
+                        moved = True
+                    for table in BOOK_TABLES:
+                        db.execute(f"DELETE FROM {table} WHERE book_id = ?", (book_id,))
+                    for version in range(1, PASSAGE_TABLE_VERSION + 1):
+                        db.execute(
+                            f"DROP TABLE IF EXISTS {passage_table_name(book_id, version)}"
+                        )
+                    db.execute("DELETE FROM books WHERE id = ?", (book_id,))
+                    db.commit()
+                except BaseException:
+                    if moved:
+                        try:
+                            aside.replace(pdf)
+                        except OSError:
+                            logger.exception(
+                                "Could not restore %s; recovery will retry.", aside
+                            )
+                    raise
+            self.recover_deleted_file(db, aside, book_id)
+        return True
+
+    def recover_deleted_file(
+        self, db: sqlite3.Connection, aside: Path, book_id: str
+    ) -> None:
+        try:
+            with db:
+                db.execute("BEGIN IMMEDIATE")
+                pdf = self.pdf_path(book_id)
+                present = db.execute(
+                    "SELECT 1 FROM books WHERE id = ?", (book_id,)
+                ).fetchone()
+                if present and not pdf.exists() and aside.exists():
+                    aside.replace(pdf)
+                else:
+                    aside.unlink(missing_ok=True)
+        except OSError, sqlite3.OperationalError:
+            logger.warning(
+                "Could not clean up %s; recovery will retry on restart.", aside
+            )
+
+    def remove_deleted_files(self) -> None:
+        """Finish deletions that were interrupted after renaming the PDF aside."""
+        if not self.directory.is_dir():
+            return
+        for aside in self.directory.glob(f"*{DELETED_SUFFIX}"):
+            book_id = aside.name.removesuffix(DELETED_SUFFIX)
+            if aside.is_file() and re.fullmatch(r"[a-f0-9]{64}", book_id):
+                with self.connect() as db:
+                    self.recover_deleted_file(db, aside, book_id)
 
     def book(self, book_id: str) -> dict | None:
         with self.connect() as db:
@@ -554,6 +656,8 @@ class Library:
         ):
             with self.connect() as db:
                 table = book_passage_table(db, book_id)
+                if table is None:
+                    return []
                 return [
                     dict(row)
                     for row in db.execute(
@@ -567,6 +671,8 @@ class Library:
             return []
         with self.connect() as db:
             table = book_passage_table(db, book_id)
+            if table is None:
+                return []
             ranking = f"ORDER BY bm25({table}, 0, 0, 0.25, 1), page, ordinal"
             rows = db.execute(
                 f"SELECT ordinal, page, section, body AS excerpt FROM {table} "
@@ -616,6 +722,8 @@ class Library:
             return {"total": 0, "results": []}
         with self.connect() as db:
             table = book_passage_table(db, book_id)
+            if table is None:
+                return {"total": 0, "results": []}
             total = db.execute(
                 f"SELECT count(*) FROM {table} WHERE {table} MATCH ?", (query,)
             ).fetchone()[0]
@@ -642,6 +750,8 @@ class Library:
         query = passage_query(question)
         with self.connect() as db:
             table = book_passage_table(db, book_id)
+            if table is None:
+                return []
             select = f"SELECT ordinal, page, section, body AS excerpt FROM {table}"
             ranked = (
                 db.execute(

@@ -225,6 +225,18 @@ settings.
   book catalog, page labels, extracted page text, and search indexes.
 - `.foliotrace/<sha256>.pdf` stores each original PDF alongside the database.
 
+Use **Rename** and **Delete** under the open book in the library. A new
+title is kept when the same PDF is imported again. Deleting asks for
+confirmation, then removes the library's PDF copy. A single database
+transaction removes its pages, OCR words, search indexes, reading position
+and saved answers:
+
+- The PDF is first renamed to `<sha256>.pdf.deleted`. If another program has
+  it open, nothing is removed and the app asks you to close it and try again.
+- If the database step fails, the PDF is renamed back and the book stays whole.
+- If removing the renamed file fails after the book is gone, FastAPI removes
+  the file the next time it starts.
+
 Each book gets its own paragraph and code search index on the first search.
 Foliotrace builds it from the stored page text, so existing PDFs can be searched
 without re-importing them.
