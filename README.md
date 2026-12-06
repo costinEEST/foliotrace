@@ -465,6 +465,30 @@ Query latency includes scoring the full page ranking and, where applicable,
 embedding the query via Ollama. Hybrid latency adds the measured times for
 both ranks and fusion, as if run serially.
 
+On a 16 GB Intel MacBook Pro using Ollama on CPU with
+`qwen3-embedding:0.6b`, the first full run produced these top-five hits and
+mean reciprocal ranks:
+
+| Method | Book wording | Reader wording | Held-out reader | Original checks |
+| --- | ---: | ---: | ---: | ---: |
+| BM25 | 28/28 · 0.899 | 16/28 · 0.460 | 7/16 · 0.308 | 6/6 · 0.625 |
+| Embeddings | 28/28 · 1.000 | 25/28 · 0.685 | 14/16 · 0.812 | 6/6 · 0.625 |
+| Hybrid | 28/28 · 0.982 | 26/28 · 0.669 | 13/16 · 0.611 | 6/6 · 0.750 |
+
+Hybrid recovered ten reader-worded misses and six held-out misses while
+preserving all BM25 top-five hits. Embeddings alone did better on held-out
+questions overall and lost two of BM25's reader-worded hits. These are retrieval
+results on one book.
+
+The model occupied 639 MB on disk. Embedding 2,321 passages took 53 minutes
+and produced a 10.7 MB vector index. In the first warm query run, median/p95 latency was
+6.9/17.6 ms for BM25, 633/1,057 ms for embeddings, and 640/1,076 ms for hybrid.
+The cached rerun matched every query's rank and top-five pages, but 13 embedding
+requests took at least 10 seconds. Hybrid median/p95 was 672 ms/55 seconds in
+that run, so the first run's latency is not a reliable upper bound.
+The retrieval gains justify an opt-in trial. Keep BM25 as the default until
+indexing can run in the background and the gains are confirmed on more books.
+
 ## Inspiration
 
 Foliotrace was inspired by Book Brain’s approach to building a local, searchable
