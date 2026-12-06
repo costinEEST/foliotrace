@@ -35,6 +35,7 @@ from backend.security import (
     extra_hosts,
     max_upload_mb,
 )
+from backend.semantic_index import BATCH_SIZE, ollama_indexer
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -44,12 +45,17 @@ UPLOAD_BODY_BYTES = MAX_UPLOAD_MB * MEGABYTE + MULTIPART_OVERHEAD
 # Limits sit on each route, inside LocalOnlyMiddleware, so a request from
 # another site is refused as such before its size is checked.
 library = Library(Path(os.environ.get("FOLIOTRACE_DATA", ROOT / ".foliotrace")))
+semantic = ollama_indexer(library)
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
     library.remove_deleted_files()
-    yield
+    semantic.start()
+    try:
+        yield
+    finally:
+        semantic.stop()
 
 
 app = FastAPI(title="Foliotrace", lifespan=lifespan)
@@ -85,6 +91,30 @@ class HistoryEntry(BaseModel):
 @app.get("/api/settings")
 def settings() -> dict[str, str | int]:
     return {"ollama_model": ollama_model(), "max_upload_mb": MAX_UPLOAD_MB}
+
+
+class SemanticSetting(BaseModel):
+    enabled: Annotated[bool, Field(strict=True)]
+
+
+def semantic_state() -> dict:
+    return {
+        "enabled": semantic.enabled(),
+        "model": semantic.model,
+        "batch_size": BATCH_SIZE,
+        "books": semantic.statuses(),
+    }
+
+
+@app.get("/api/semantic-index")
+def semantic_index() -> dict:
+    return semantic_state()
+
+
+@app.put("/api/semantic-index", max_body_size=MAX_JSON_BYTES)
+def set_semantic_indexing(setting: SemanticSetting) -> dict:
+    semantic.set_enabled(setting.enabled)
+    return semantic_state()
 
 
 @app.get("/api/books")
@@ -239,6 +269,26 @@ def delete_history(
     return {"deleted": entry_id}
 
 
+@app.post("/api/books/{book_id}/semantic-index", max_body_size=MAX_JSON_BYTES)
+def build_semantic_index(book_id: BookId) -> dict:
+    """Queue the book, or resume its paused, failed or finished job."""
+    if not semantic.enabled():
+        raise HTTPException(409, "Turn on semantic indexing in Settings first.")
+    status = semantic.build(book_id)
+    if status is None:
+        raise HTTPException(404, "Book not found.")
+    return status
+
+
+@app.post("/api/books/{book_id}/semantic-index/pause", max_body_size=MAX_JSON_BYTES)
+def pause_semantic_index(book_id: BookId) -> dict:
+    get_book(book_id)
+    status = semantic.pause(book_id)
+    if status is None:
+        raise HTTPException(404, "This book has no semantic index job.")
+    return status
+
+
 @app.get("/api/books/{book_id}/pdf/ocr/{page}")
 def get_ocr_words(book_id: BookId, page: int) -> list[OcrWord]:
     if not 1 <= page <= get_book(book_id)["pages"]:
@@ -310,6 +360,13 @@ async def answer(book_id: BookId, question: Question) -> StreamingResponse:
         raise HTTPException(422, "PDF page is outside this book.")
 
     async def events() -> AsyncGenerator[str]:
+        # Semantic indexing waits between batches while Ollama answers.
+        with semantic.answering():
+            async with aclosing(answer_events()) as stream:
+                async for event in stream:
+                    yield event
+
+    async def answer_events() -> AsyncGenerator[str]:
         try:
             if question.page is None:
                 stream = stream_book(library, book_id, question.text)

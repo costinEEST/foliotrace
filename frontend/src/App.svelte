@@ -41,6 +41,17 @@
     | { type: 'complete'; book: OpenBook }
     | { type: 'error'; message: string };
 
+  type SemanticJob = {
+    status: 'queued' | 'running' | 'paused' | 'failed' | 'complete';
+    indexed: number;
+    total: number;
+    model: string;
+    error: string | null;
+    /** The worker is still handling this book's job. */
+    working: boolean;
+  };
+  type SemanticState = { enabled: boolean; model: string; batch_size: number; books: Record<string, SemanticJob> };
+
   type AnswerEvent =
     | { type: 'delta'; text: string }
     | { type: 'answer'; claims: Claim[] }
@@ -75,6 +86,12 @@
   let settingsDrawer: HTMLDialogElement;
   let settingsOpen = $state(false);
   let libraryOpen = $state(false);
+  let semantic = $state<SemanticState>();
+  let semanticProblem = $state('');
+  let semanticSettingProblem = $state('');
+  let semanticBusy = $state(false);
+  let semanticRevision = 0;
+  let semanticRefreshing = false;
   let pressedOutside = false;
   let question = $state('');
   let scope = $state<'book' | 'page'>('book');
@@ -226,6 +243,7 @@
       ollamaModel = settings.ollama_model;
       maxUploadMb = settings.max_upload_mb;
     }).catch(() => undefined);
+    void refreshSemantic();
     void (async () => {
       try {
         books = await api('/api/books');
@@ -356,6 +374,101 @@
     else if (navigation === 'replace') history.replaceState(null, '', pageLink(page));
   }
 
+  const passageCount = new Intl.NumberFormat('en');
+
+  function semanticText(job: SemanticJob) {
+    const progress = `${passageCount.format(job.indexed)} / ${passageCount.format(job.total)} passages`;
+    switch (job.status) {
+      case 'complete': return semantic && job.model !== semantic.model
+        ? `Built with ${job.model} · Check to rebuild with ${semantic.model}`
+        : `Ready · ${passageCount.format(job.total)} passages`;
+      case 'running': return `Indexing · ${progress}`;
+      case 'queued': return semantic?.enabled
+        ? `Waiting for another book · ${progress}`
+        : `Waiting until semantic indexing is turned on · ${progress}`;
+      case 'paused': return job.working ? `Pausing after this batch · ${progress}` : `Paused · ${progress}`;
+      case 'failed': return `Stopped · ${progress}`;
+    }
+  }
+
+  function semanticActive(state: SemanticState | undefined) {
+    return Object.values(state?.books ?? {}).some(job =>
+      job.working || (state?.enabled && (job.status === 'queued' || job.status === 'running')));
+  }
+
+  async function refreshSemantic() {
+    if (semanticBusy || semanticRefreshing) return;
+    semanticRefreshing = true;
+    const revision = semanticRevision;
+    try {
+      const previous = semantic?.books;
+      const next = await api<SemanticState>('/api/semantic-index');
+      if (revision !== semanticRevision) return;
+      // Announce when a book's build ends while the page is open.
+      for (const [id, job] of Object.entries(next.books)) {
+        const before = previous?.[id];
+        if (!before || before.status === job.status) continue;
+        const title = books.find(entry => entry.id === id)?.title ?? 'this book';
+        if (job.status === 'complete') libraryStatus = `Semantic index ready for “${title}”.`;
+        else if (job.status === 'failed') libraryStatus = `Semantic indexing stopped for “${title}”.`;
+      }
+      semantic = next;
+    } catch {
+      // Keep the last known state; the next poll or action tries again.
+    } finally {
+      semanticRefreshing = false;
+    }
+  }
+
+  // Poll while a build is queued, running or finishing its last batch.
+  $effect(() => {
+    if (semantic && !semanticActive(semantic)) return;
+    const timer = setInterval(() => void refreshSemantic(), 2000);
+    return () => clearInterval(timer);
+  });
+
+  async function setSemanticIndexing(input: HTMLInputElement) {
+    if (semanticBusy) {
+      input.checked = semantic?.enabled ?? false;
+      return;
+    }
+    semanticBusy = true;
+    semanticRevision++;
+    semanticSettingProblem = '';
+    try {
+      semantic = await api<SemanticState>('/api/semantic-index', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled: input.checked }),
+      });
+    } catch (problem) {
+      input.checked = semantic?.enabled ?? false;
+      semanticSettingProblem = problem instanceof Error ? problem.message : 'The setting couldn’t be saved.';
+    } finally {
+      semanticBusy = false;
+    }
+  }
+
+  async function semanticAction(entry: Book, action: 'build' | 'pause') {
+    if (semanticBusy) return;
+    semanticBusy = true;
+    semanticRevision++;
+    semanticProblem = '';
+    try {
+      const job = await api<SemanticJob>(
+        `/api/books/${entry.id}/semantic-index${action === 'pause' ? '/pause' : ''}`, { method: 'POST' });
+      if (semantic) semantic = { ...semantic, books: { ...semantic.books, [entry.id]: job } };
+      libraryStatus = action === 'pause'
+        ? `Semantic indexing paused for “${entry.title}”.`
+        : `Semantic indexing queued for “${entry.title}”.`;
+    } catch (problem) {
+      semanticProblem = problem instanceof Error ? problem.message : 'Semantic indexing couldn’t be changed.';
+    } finally {
+      semanticBusy = false;
+      await refreshSemantic();
+    }
+  }
+
   async function startRename() {
     if (!book) return;
     renameTitle = book.title;
@@ -410,7 +523,7 @@
   }
 
   function removalList(count: number) {
-    const parts = ['the PDF', 'its search index', 'your reading position'];
+    const parts = ['the PDF', 'its search indexes', 'your reading position'];
     if (count) parts.push(`${count} saved ${count === 1 ? 'answer' : 'answers'}`);
     return new Intl.ListFormat('en', { type: 'conjunction' }).format(parts);
   }
@@ -791,6 +904,7 @@
       const result = await streamImport(data);
       books = await api('/api/books');
       await openBook(result.id);
+      void refreshSemantic();
       importStatus = 'PDF import complete.';
     } catch (problem) {
       importStatus = '';
@@ -1057,6 +1171,32 @@
                     {@render icon('trash')}{deleting ? 'Deleting…' : 'Delete'}<span class="sr-only">{` ${entry.title}`}</span>
                   </button>
                 </div>
+                {@const job = semantic?.books[entry.id]}
+                {#if semantic && (semantic.enabled || job)}
+                  <div class="semantic-index">
+                    {#if job}
+                      <label for="semantic-progress">Semantic index</label>
+                      <progress id="semantic-progress" max={Math.max(job.total, 1)} value={job.indexed}
+                        aria-describedby="semantic-state"></progress>
+                      <p id="semantic-state" class="hint">{semanticText(job)}</p>
+                      {#if job.status === 'failed' && job.error}
+                        <p class="field-error">{job.error}</p>
+                      {/if}
+                    {/if}
+                    {#if semanticProblem}<p class="field-error" role="alert">{semanticProblem}</p>{/if}
+                    {#if semantic.enabled}
+                      {@const pausable = job?.status === 'queued' || job?.status === 'running'}
+                      <div class="button-row">
+                        <button type="button" aria-disabled={semanticBusy}
+                          onclick={() => semanticAction(entry, pausable ? 'pause' : 'build')}>
+                          {pausable ? 'Pause indexing' : job?.status === 'paused' || job?.status === 'failed'
+                            ? 'Resume indexing' : job ? 'Check semantic index' : 'Build semantic index'}
+                          <span class="sr-only">{` ${entry.title}`}</span>
+                        </button>
+                      </div>
+                    {/if}
+                  </div>
+                {/if}
               {/if}
             {/if}
           </li>
@@ -1447,6 +1587,21 @@
         <option value="ollama">Ollama{ollamaModel ? ` (${ollamaModel})` : ''}</option>
       </select>
       <p id="answer-engine-help">Automatic uses the <a href="https://developer.chrome.com/docs/ai/prompt-api" target="_blank" rel="noopener">Chrome Prompt API<span class="sr-only"> (opens in a new tab)</span></a> (Gemini Nano) when its model is ready, and Ollama otherwise.</p>
+    </div>
+    <div class="setting">
+      <h3 id="semantic-title">Semantic index <span class="tag">Experimental</span></h3>
+      <label class="check">
+        <input type="checkbox" name="semantic" checked={semantic?.enabled ?? false} disabled={!semantic}
+          aria-describedby="semantic-help" onchange={(event) => setSemanticIndexing(event.currentTarget)} />
+        Build semantic indexes with Ollama
+      </label>
+      <p id="semantic-help">
+        Adds a Build semantic index button for each book. It embeds the book’s passages with
+        {semantic?.model ?? 'a local embedding model'} so a later version can find passages by meaning.
+        Answers still use keyword search. One book is indexed at a time, and indexing waits while an answer
+        is being written. A 670-page book took about 53 minutes on a CPU-only Intel Mac.
+      </p>
+      {#if semanticSettingProblem}<p class="field-error" role="alert">{semanticSettingProblem}</p>{/if}
     </div>
     <div class="setting">
       <h3>Keyboard</h3>

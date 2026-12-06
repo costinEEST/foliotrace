@@ -258,6 +258,24 @@ main:focus { outline: none; }
 .rename-form label { font-weight: 600; }
 .rename-form input { inline-size: 100%; min-inline-size: 0; }
 .field-error { margin: 0; color: var(--danger); }
+
+/* Semantic index */
+.semantic-index { display: grid; gap: 0.3rem; padding: 0.35rem 0 0.5rem 0.5rem; }
+.semantic-index label { font-size: 0.9rem; font-weight: 600; }
+.semantic-index progress { inline-size: 100%; }
+.semantic-index .field-error { font-size: 0.9rem; }
+.setting .check { display: flex; align-items: center; gap: 0.5rem; font-weight: 400; }
+.setting .check input { inline-size: 1.1rem; block-size: 1.1rem; margin: 0; accent-color: var(--accent); }
+.tag {
+  margin-inline-start: 0.35rem;
+  padding: 0.05rem 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+  vertical-align: middle;
+}
 .confirm-dialog {
   inline-size: min(28rem, 100% - 2rem);
   padding: 1.25rem 1.5rem;

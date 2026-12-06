@@ -12,7 +12,6 @@ Production search does not use this experiment. Embeddings are stored in their
 own SQLite file in the evaluation data directory.
 """
 
-import hashlib
 import json
 import math
 import sqlite3
@@ -22,12 +21,24 @@ from collections.abc import Callable
 from contextlib import closing
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from sys import byteorder
 from tempfile import TemporaryDirectory
 from time import perf_counter
 
 import httpx
 
+from backend.embeddings import (
+    DEFAULT_MODEL,
+    OLLAMA_URL,
+    QUERY_TEMPLATES,
+    Embedder,
+    book_passages,
+    index_fingerprint,
+    installed_model,
+    ollama_embedder,
+    passage_text,
+    template,
+    unit,
+)
 from backend.evaluate_retrieval import (
     CASES,
     SAMPLE_SHA256,
@@ -38,21 +49,6 @@ from backend.evaluate_retrieval import (
 )
 from backend.library import PASSAGE_TABLE_VERSION, Library, book_passage_table
 
-OLLAMA_URL = "http://127.0.0.1:11434"
-DEFAULT_MODEL = "qwen3-embedding:0.6b"
-# Models are trained with task prefixes; using the documented ones matters.
-QUERY_TEMPLATES = {
-    "qwen3-embedding": (
-        "Instruct: Given a question about a book, retrieve the passages "
-        "that answer it\nQuery: {}"
-    ),
-    "embeddinggemma": "task: search result | query: {}",
-    "nomic-embed-text": "search_query: {}",
-}
-DOCUMENT_TEMPLATES = {
-    "embeddinggemma": "title: none | text: {}",
-    "nomic-embed-text": "search_document: {}",
-}
 BATCH_SIZE = 32
 # The usual reciprocal rank fusion constant. It is not tuned on this benchmark.
 RRF_K = 60
@@ -160,51 +156,6 @@ HELD_OUT_CASES: tuple[tuple[int, int, int, str], ...] = (
     ),
 )
 
-Embedder = Callable[[list[str]], list[list[float]]]
-
-
-def template(templates: dict[str, str], model: str) -> str:
-    family = model.split(":")[0]
-    return templates.get(family, "{}")
-
-
-def ollama_embedder(client: httpx.Client, model: str) -> Embedder:
-    def embed(texts: list[str]) -> list[list[float]]:
-        response = client.post(
-            "/api/embed", json={"model": model, "input": texts, "truncate": False}
-        )
-        response.raise_for_status()
-        return response.json()["embeddings"]
-
-    return embed
-
-
-def unit(vector: list[float]) -> array:
-    norm = math.sqrt(math.sumprod(vector, vector))
-    if not norm or not math.isfinite(norm):
-        raise ValueError("The embedding model returned a zero or non-finite vector.")
-    return array("f", (value / norm for value in vector))
-
-
-def index_fingerprint(
-    passages: list[sqlite3.Row], book_id: str, model: str, model_digest: str | None
-) -> str:
-    digest = hashlib.sha256()
-    for row in passages:
-        digest.update(json.dumps(tuple(row), ensure_ascii=False).encode("utf-8"))
-        digest.update(b"\n")
-    return json.dumps(
-        [
-            model,
-            model_digest,
-            book_id,
-            PASSAGE_TABLE_VERSION,
-            template(DOCUMENT_TEMPLATES, model),
-            byteorder,
-            digest.hexdigest(),
-        ]
-    )
-
 
 @dataclass
 class IndexStats:
@@ -237,10 +188,7 @@ class EmbeddingIndex:
             table = book_passage_table(db, book_id)
             if table is None:
                 raise ValueError("The book has no indexed passages.")
-            passages = db.execute(
-                f"SELECT rowid, page, section, body FROM {table} ORDER BY rowid"
-            ).fetchall()
-        document = template(DOCUMENT_TEMPLATES, model)
+            passages = book_passages(db, table)
         fingerprint = index_fingerprint(passages, book_id, model, model_digest)
         started = None
         with closing(sqlite3.connect(path)) as store, store:
@@ -261,9 +209,7 @@ class EmbeddingIndex:
                 for start in range(0, len(passages), BATCH_SIZE):
                     batch = passages[start : start + BATCH_SIZE]
                     texts = [
-                        document.format(
-                            f"{section}\n{body}" if section.strip() else body
-                        )
+                        passage_text(model, section, body)
                         for _, _, section, body in batch
                     ]
                     for (rowid, page, _, _), vector in zip(
@@ -460,16 +406,6 @@ def run_methods(
                 )
             )
     return results
-
-
-def installed_model(client: httpx.Client, model: str) -> tuple[str, int]:
-    response = client.get("/api/tags", timeout=10)
-    response.raise_for_status()
-    name = model if ":" in model.rsplit("/", 1)[-1] else f"{model}:latest"
-    for entry in response.json().get("models", []):
-        if entry["name"] == name:
-            return entry["digest"], entry["size"]
-    raise ValueError(f"Ollama model {name} is missing. Run: ollama pull {name}")
 
 
 def write_reports(

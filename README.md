@@ -17,6 +17,7 @@ and search run locally.
   - [PDF numbering](#pdf-numbering)
   - [Local storage](#local-storage)
     - [Database schema](#database-schema)
+  - [Semantic index (experimental)](#semantic-index-experimental)
   - [Local-only access](#local-only-access)
 - [Ask questions](#ask-questions)
 - [Develop and check](#develop-and-check)
@@ -229,8 +230,8 @@ settings.
 Use **Rename** and **Delete** under the open book in the library. A new
 title is kept when the same PDF is imported again. Deleting asks for
 confirmation, then removes the library's PDF copy. A single database
-transaction removes its pages, OCR words, search indexes, reading position
-and saved answers:
+transaction removes its pages, OCR words, search indexes, semantic index,
+reading position and saved answers:
 
 - The PDF is first renamed to `<sha256>.pdf.deleted`. If another program has
   it open, nothing is removed and the app asks you to close it and try again.
@@ -270,11 +271,48 @@ Verified printed-page mappings are future work.
 | `reading_positions` | `book_id TEXT PRIMARY KEY`, `page INTEGER NOT NULL` | The last physical page read in each book. It is kept when the same PDF is imported again. |
 | `passages` (FTS5) | `book_id`, `page`, `section`, `body` | Stores embedded or OCR text by physical page for indexing. FTS5 indexes `section` and `body`. |
 | `book_passages_v2_<hash>` (FTS5, one per book) | `page`, `ordinal`, `section`, `body` | Derived paragraph and code passages. Search ranks `section` and `body` within this book. |
+| `app_settings` | `key TEXT PRIMARY KEY`, `value TEXT NOT NULL` | App-wide settings stored on the server. `semantic_indexing` is `on` or `off`; a missing row means off. |
+| `semantic_jobs` | `id INTEGER PRIMARY KEY`, `book_id TEXT NOT NULL UNIQUE`, `status TEXT NOT NULL`, `indexed INTEGER NOT NULL`, `total INTEGER NOT NULL`, `model TEXT NOT NULL`, `fingerprint TEXT`, `error TEXT` | At most one embedding job per book: `queued`, `running`, `paused`, `failed` or `complete`, with the passages saved so far and the cache identity of those vectors. |
+| `semantic_vectors` | `book_id TEXT NOT NULL`, `position INTEGER NOT NULL`, `page INTEGER NOT NULL`, `vector BLOB NOT NULL` | One unit-length float32 vector per passage, in passage order, with a composite primary key of `(book_id, position)`. |
 
-`pages.book_id`, `book_ocr.book_id`, `ocr_pages.book_id`, `question_history.book_id`, `reading_positions.book_id`, and `passages.book_id` reference the book ID in application
+`pages.book_id`, `book_ocr.book_id`, `ocr_pages.book_id`, `question_history.book_id`, `reading_positions.book_id`, `passages.book_id`, `semantic_jobs.book_id`, and `semantic_vectors.book_id` reference the book ID in application
 code. The schema uses 1-based physical page numbers throughout. The per-book
 index name uses a SHA-256 hash of the book ID, and the index is built from
 `passages` on first search.
+
+### Semantic index (experimental)
+
+Foliotrace can embed each book's search passages with a local Ollama model in
+the background. This is a prototype: the vectors are stored, but search and
+answers still use BM25. It is off by default.
+
+1. Pull the embedding model once: `ollama pull qwen3-embedding:0.6b`. Set
+   `FOLIOTRACE_EMBEDDING_MODEL` when starting the app to use another one.
+2. Open **Settings** and select **Build semantic indexes with Ollama**.
+3. Open a book and choose **Build semantic index** under it in the library.
+   Progress shows indexed passages out of the book's total.
+4. Choose **Pause indexing** to stop after the current batch, and
+   **Resume indexing** to continue from the last saved batch.
+
+- One book is indexed at a time. Further builds wait in a queue.
+- Vectors are saved in batches of 8 passages. If the app stops, the build
+  resumes after the last saved batch when the app starts again.
+- Indexing waits before its next batch while an Ollama answer is being
+  written. Reading, Find in book and keyword search keep running.
+- If Ollama isn't running or the model is missing, the build stops, keeps its
+  progress and shows the command that fixes it. Choose **Resume indexing**
+  afterwards.
+- A change to the book's passages, the model name or the installed model's
+  digest discards the saved vectors and starts again. Choose **Check semantic
+  index** on a finished book after updating the model.
+- Turning the setting off stops after the current batch. Queued books continue
+  when it is turned back on.
+- Deleting a book removes its job and vectors in the same transaction. A
+  batch that finishes later is discarded.
+
+On the 16 GB Intel MacBook Pro, with Ollama on CPU, a 670-page book took
+about 53 minutes. See [Semantic indexing](docs/semantic-indexing.md) for the
+API, measurements and limits.
 
 ### Local-only access
 
@@ -284,7 +322,7 @@ also checks the destination host and the browser origin.
 - The `Host` header must name a loopback address, such as `127.0.0.1`,
   `localhost` or `[::1]`. Other names receive status 400, which blocks DNS
   rebinding attacks.
-- Requests that change data (`POST` and `DELETE`) are refused with status 403
+- Requests that change data (`POST`, `PUT`, `PATCH` and `DELETE`) are refused with status 403
   when the browser reports another origin. Command-line tools such as `curl`
   send no `Origin` header and are allowed.
 - Questions, answer requests and history writes have a 1 MB body limit.

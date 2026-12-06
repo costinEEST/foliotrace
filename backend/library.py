@@ -219,6 +219,8 @@ BOOK_TABLES = (
     "reading_positions",
     "passages",
 )
+# Built only on request, so a book may have no rows in these.
+OPTIONAL_BOOK_TABLES = ("semantic_jobs", "semantic_vectors")
 logger = logging.getLogger(__name__)
 
 
@@ -344,6 +346,20 @@ class Library:
                 );
                 CREATE INDEX IF NOT EXISTS question_history_book
                     ON question_history(book_id, id DESC);
+                CREATE TABLE IF NOT EXISTS app_settings (
+                    key TEXT PRIMARY KEY, value TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS semantic_jobs (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    book_id TEXT NOT NULL UNIQUE, status TEXT NOT NULL,
+                    indexed INTEGER NOT NULL DEFAULT 0, total INTEGER NOT NULL,
+                    model TEXT NOT NULL, fingerprint TEXT, error TEXT
+                );
+                CREATE TABLE IF NOT EXISTS semantic_vectors (
+                    book_id TEXT NOT NULL, position INTEGER NOT NULL,
+                    page INTEGER NOT NULL, vector BLOB NOT NULL,
+                    PRIMARY KEY (book_id, position)
+                ) WITHOUT ROWID;
                 CREATE VIRTUAL TABLE IF NOT EXISTS passages USING fts5(
                     book_id UNINDEXED, page UNINDEXED, section, body,
                     tokenize='porter unicode61'
@@ -488,7 +504,9 @@ class Library:
                     if pdf.exists():
                         pdf.replace(aside)
                         moved = True
-                    for table in BOOK_TABLES:
+                    # Removing the job also stops a running build from saving
+                    # another batch for this book.
+                    for table in BOOK_TABLES + OPTIONAL_BOOK_TABLES:
                         db.execute(f"DELETE FROM {table} WHERE book_id = ?", (book_id,))
                     for version in range(1, PASSAGE_TABLE_VERSION + 1):
                         db.execute(
@@ -660,6 +678,22 @@ class Library:
                 else:
                     title = saved["title"]
                 if not saved or executable:
+                    old_job = db.execute(
+                        "SELECT id, status, model FROM semantic_jobs WHERE book_id = ?",
+                        (book_id,),
+                    ).fetchone()
+                    changed = (
+                        old_job is not None
+                        and [
+                            tuple(row)
+                            for row in db.execute(
+                                "SELECT book_id, page, section, body FROM passages "
+                                "WHERE book_id = ? ORDER BY page",
+                                (book_id,),
+                            )
+                        ]
+                        != passages
+                    )
                     db.execute("DELETE FROM passages WHERE book_id = ?", (book_id,))
                     db.executemany("INSERT INTO passages VALUES (?, ?, ?, ?)", passages)
                     table = passage_table_name(book_id)
@@ -668,6 +702,31 @@ class Library:
                     ).fetchone():
                         db.execute(f"DELETE FROM {table}")
                         populate_passage_table(db, table, book_id)
+                    if changed:
+                        assert old_job is not None
+                        db.execute(
+                            "DELETE FROM semantic_jobs WHERE id = ?", (old_job["id"],)
+                        )
+                        db.execute(
+                            "DELETE FROM semantic_vectors WHERE book_id = ?", (book_id,)
+                        )
+                        total = (
+                            db.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
+                            if db.execute(
+                                "SELECT 1 FROM sqlite_schema WHERE name = ?", (table,)
+                            ).fetchone()
+                            else 0
+                        )
+                        status = (
+                            "queued"
+                            if old_job["status"] in ("running", "queued")
+                            else "paused"
+                        )
+                        db.execute(
+                            "INSERT INTO semantic_jobs (book_id, status, total, model) "
+                            "VALUES (?, ?, ?, ?)",
+                            (book_id, status, total, old_job["model"]),
+                        )
                     if executable:
                         db.execute(
                             "DELETE FROM ocr_pages WHERE book_id = ?", (book_id,)
