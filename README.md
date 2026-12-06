@@ -369,9 +369,10 @@ and can guide you to Chrome setup. Citations link to the original PDF pages.
 Answers stream as they are written. The panel first reports that the model is
 reading the evidence, which takes the longest on a cold model, then shows a
 **Draft answer** with the text so far. Sources and citation links appear once
-the answer is complete and every citation has been checked against the
-retrieved passages. Only that checked answer is saved. Stopping discards the
-draft. Stopping or closing the page closes the request to Ollama.
+the answer is complete and its citation IDs match retrieved passages. Only the
+completed answer is saved. Open the cited page to check whether the passage
+supports the claim. Stopping discards the draft and closes the request to
+Ollama, as does closing the page.
 
 `POST /api/books/{id}/answer` returns newline-delimited JSON
 (`application/x-ndjson`): `{"type": "delta", "text": …}` events carry the
