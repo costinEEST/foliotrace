@@ -1,7 +1,9 @@
 import hashlib
 import sqlite3
+from contextlib import contextmanager
 from io import BytesIO
 from pathlib import Path
+from shutil import copyfileobj
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
@@ -66,3 +68,100 @@ class OcrImportTests(TestCase):
                 library.ocr_words(book_id, 1), [["ADA", 0.1, 0.2, 0.3, 0.4]]
             )
             self.assertEqual(library.pdf_path(book_id).read_bytes(), original)
+
+
+class FailedImportTests(TestCase):
+    """A save that fails must not leave a PDF without its book."""
+
+    def setUp(self):
+        pdf = BytesIO()
+        writer = PdfWriter()
+        writer.add_blank_page(width=400, height=600)
+        writer.write(pdf)
+        self.original = pdf.getvalue()
+        self.book_id = hashlib.sha256(self.original).hexdigest()
+        self.directory = Path(self.enterContext(TemporaryDirectory()))
+        self.library = Library(self.directory)
+        self.enterContext(patch("backend.library.which", return_value="/bin/tesseract"))
+        ocr = self.enterContext(patch("backend.library.PdfOcr"))
+        ocr.return_value.read_page.return_value = OcrPage(
+            "The sundial", [("The", 0.1, 0.2, 0.3, 0.4)]
+        )
+
+    def assert_nothing_saved(self):
+        self.assertIsNone(self.library.book(self.book_id))
+        self.assertEqual(list(self.directory.glob("*.pdf")), [])
+
+    def test_a_failed_pdf_copy_leaves_no_partial_file(self):
+        real_copy = copyfileobj
+
+        def copy(source, target):
+            if Path(target.name) != self.library.pdf_path(self.book_id):
+                return real_copy(source, target)
+            target.write(source.read(10))
+            raise OSError(28, "No space left on device")
+
+        with (
+            patch("backend.library.copyfileobj", copy),
+            self.assertRaises(OSError),
+        ):
+            self.library.import_pdf(BytesIO(self.original), "upload.pdf")
+        self.assert_nothing_saved()
+
+    def test_a_failed_save_after_the_copy_removes_the_pdf(self):
+        with self.library.connect() as db, db:
+            db.execute(
+                "CREATE TRIGGER refuse BEFORE INSERT ON ocr_pages "
+                "BEGIN SELECT RAISE(ABORT, 'disk I/O error'); END"
+            )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.library.import_pdf(BytesIO(self.original), "upload.pdf")
+        self.assert_nothing_saved()
+
+    def test_failed_import_cleanup_preserves_a_concurrent_success(self):
+        connect = self.library.connect
+        with connect() as db, db:
+            db.execute(
+                "CREATE TRIGGER refuse BEFORE INSERT ON ocr_pages "
+                "BEGIN SELECT RAISE(ABORT, 'first import fails'); END"
+            )
+
+        @contextmanager
+        def interleave_imports():
+            try:
+                with connect() as db:
+                    yield db
+            except sqlite3.IntegrityError:
+                # Model a second writer taking the lock just after rollback.
+                with connect() as db, db:
+                    db.execute("DROP TRIGGER refuse")
+                Library(self.directory).import_pdf(BytesIO(self.original), "retry.pdf")
+                raise
+
+        with (
+            patch.object(self.library, "connect", interleave_imports),
+            self.assertRaises(sqlite3.IntegrityError),
+        ):
+            self.library.import_pdf(BytesIO(self.original), "upload.pdf")
+        self.assertIsNotNone(self.library.book(self.book_id))
+        self.assertEqual(
+            self.library.pdf_path(self.book_id).read_bytes(), self.original
+        )
+
+    def test_a_failed_reimport_keeps_the_saved_pdf(self):
+        self.library.import_pdf(BytesIO(self.original), "upload.pdf")
+        with self.library.connect() as db, db:
+            db.execute(
+                "CREATE TRIGGER refuse BEFORE INSERT ON ocr_pages "
+                "BEGIN SELECT RAISE(ABORT, 'disk I/O error'); END"
+            )
+        # A new OCR language makes the re-import save again.
+        with (
+            patch.dict("os.environ", {"FOLIOTRACE_OCR_LANGUAGE": "deu"}),
+            self.assertRaises(sqlite3.IntegrityError),
+        ):
+            self.library.import_pdf(BytesIO(self.original), "upload.pdf")
+        self.assertIsNotNone(self.library.book(self.book_id))
+        self.assertEqual(
+            self.library.pdf_path(self.book_id).read_bytes(), self.original
+        )

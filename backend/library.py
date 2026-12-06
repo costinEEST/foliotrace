@@ -736,89 +736,114 @@ class Library:
 
             yield {"type": "saving"}
             destination = self.pdf_path(book_id)
-            with self.connect() as db, db:
-                db.execute("BEGIN IMMEDIATE")
-                saved = db.execute(
-                    "SELECT title FROM books WHERE id = ?", (book_id,)
-                ).fetchone()
-                if not saved:
-                    db.execute(
-                        "INSERT INTO books VALUES (?, ?, ?)",
-                        (book_id, title, page_count),
-                    )
-                    db.executemany(
-                        "INSERT INTO pages VALUES (?, ?, ?)",
-                        (
-                            (book_id, number, label)
-                            for number, label in enumerate(labels, start=1)
-                        ),
-                    )
-                    upload.seek(0)
-                    with destination.open("wb") as output:
-                        copyfileobj(upload, output)
-                else:
-                    title = saved["title"]
-                if not saved or executable:
-                    old_job = db.execute(
-                        "SELECT id, status, model FROM semantic_jobs WHERE book_id = ?",
-                        (book_id,),
+            copied = False
+            try:
+                with self.connect() as db, db:
+                    db.execute("BEGIN IMMEDIATE")
+                    saved = db.execute(
+                        "SELECT title FROM books WHERE id = ?", (book_id,)
                     ).fetchone()
-                    changed = (
-                        old_job is not None
-                        and [
-                            tuple(row)
-                            for row in db.execute(
-                                "SELECT book_id, page, section, body FROM passages "
-                                "WHERE book_id = ? ORDER BY page",
-                                (book_id,),
-                            )
-                        ]
-                        != passages
-                    )
-                    db.execute("DELETE FROM passages WHERE book_id = ?", (book_id,))
-                    db.executemany("INSERT INTO passages VALUES (?, ?, ?, ?)", passages)
-                    table = passage_table_name(book_id)
-                    if db.execute(
-                        "SELECT 1 FROM sqlite_schema WHERE name = ?", (table,)
-                    ).fetchone():
-                        db.execute(f"DELETE FROM {table}")
-                        populate_passage_table(db, table, book_id)
-                    if changed:
-                        assert old_job is not None
+                    if not saved:
                         db.execute(
-                            "DELETE FROM semantic_jobs WHERE id = ?", (old_job["id"],)
-                        )
-                        db.execute(
-                            "DELETE FROM semantic_vectors WHERE book_id = ?", (book_id,)
-                        )
-                        total = (
-                            db.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
-                            if db.execute(
-                                "SELECT 1 FROM sqlite_schema WHERE name = ?", (table,)
-                            ).fetchone()
-                            else 0
-                        )
-                        status = (
-                            "queued"
-                            if old_job["status"] in ("running", "queued")
-                            else "paused"
-                        )
-                        db.execute(
-                            "INSERT INTO semantic_jobs (book_id, status, total, model) "
-                            "VALUES (?, ?, ?, ?)",
-                            (book_id, status, total, old_job["model"]),
-                        )
-                    if executable:
-                        db.execute(
-                            "DELETE FROM ocr_pages WHERE book_id = ?", (book_id,)
+                            "INSERT INTO books VALUES (?, ?, ?)",
+                            (book_id, title, page_count),
                         )
                         db.executemany(
-                            "INSERT INTO ocr_pages VALUES (?, ?, ?)", ocr_pages
+                            "INSERT INTO pages VALUES (?, ?, ?)",
+                            (
+                                (book_id, number, label)
+                                for number, label in enumerate(labels, start=1)
+                            ),
                         )
-                        db.execute(
-                            "INSERT OR REPLACE INTO book_ocr VALUES (?, ?, ?)",
-                            (book_id, language, OCR_LAYOUT_VERSION),
+                        upload.seek(0)
+                        # Written inside the transaction, so a failed save
+                        # must not leave a PDF without its book row.
+                        copied = True
+                        with destination.open("wb") as output:
+                            copyfileobj(upload, output)
+                    else:
+                        title = saved["title"]
+                    if not saved or executable:
+                        old_job = db.execute(
+                            "SELECT id, status, model FROM semantic_jobs WHERE book_id = ?",
+                            (book_id,),
+                        ).fetchone()
+                        changed = (
+                            old_job is not None
+                            and [
+                                tuple(row)
+                                for row in db.execute(
+                                    "SELECT book_id, page, section, body FROM passages "
+                                    "WHERE book_id = ? ORDER BY page",
+                                    (book_id,),
+                                )
+                            ]
+                            != passages
                         )
+                        db.execute("DELETE FROM passages WHERE book_id = ?", (book_id,))
+                        db.executemany(
+                            "INSERT INTO passages VALUES (?, ?, ?, ?)", passages
+                        )
+                        table = passage_table_name(book_id)
+                        if db.execute(
+                            "SELECT 1 FROM sqlite_schema WHERE name = ?", (table,)
+                        ).fetchone():
+                            db.execute(f"DELETE FROM {table}")
+                            populate_passage_table(db, table, book_id)
+                        if changed:
+                            assert old_job is not None
+                            db.execute(
+                                "DELETE FROM semantic_jobs WHERE id = ?",
+                                (old_job["id"],),
+                            )
+                            db.execute(
+                                "DELETE FROM semantic_vectors WHERE book_id = ?",
+                                (book_id,),
+                            )
+                            total = (
+                                db.execute(f"SELECT count(*) FROM {table}").fetchone()[
+                                    0
+                                ]
+                                if db.execute(
+                                    "SELECT 1 FROM sqlite_schema WHERE name = ?",
+                                    (table,),
+                                ).fetchone()
+                                else 0
+                            )
+                            status = (
+                                "queued"
+                                if old_job["status"] in ("running", "queued")
+                                else "paused"
+                            )
+                            db.execute(
+                                "INSERT INTO semantic_jobs (book_id, status, total, model) "
+                                "VALUES (?, ?, ?, ?)",
+                                (book_id, status, total, old_job["model"]),
+                            )
+                        if executable:
+                            db.execute(
+                                "DELETE FROM ocr_pages WHERE book_id = ?", (book_id,)
+                            )
+                            db.executemany(
+                                "INSERT INTO ocr_pages VALUES (?, ?, ?)", ocr_pages
+                            )
+                            db.execute(
+                                "INSERT OR REPLACE INTO book_ocr VALUES (?, ?, ?)",
+                                (book_id, language, OCR_LAYOUT_VERSION),
+                            )
+            except BaseException:
+                if copied:
+                    try:
+                        # Another import may have committed after our rollback.
+                        with self.connect() as db, db:
+                            db.execute("BEGIN IMMEDIATE")
+                            if not db.execute(
+                                "SELECT 1 FROM books WHERE id = ?", (book_id,)
+                            ).fetchone():
+                                destination.unlink(missing_ok=True)
+                    except OSError, sqlite3.Error:
+                        logger.exception("Could not clean up the failed PDF import.")
+                raise
             yield {
                 "type": "complete",
                 "book": {
