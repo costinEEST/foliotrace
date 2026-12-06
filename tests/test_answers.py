@@ -12,7 +12,9 @@ from backend.answers import (
     answer_book,
     answer_document_question,
     answer_from_passages,
+    final_claims,
     focus_exception_evidence,
+    stream_from_passages,
     traceback_examples,
 )
 from backend.evaluate_answers import score
@@ -24,12 +26,26 @@ PASSAGES = [
 ]
 
 
-def model_response(claims: list[dict]) -> httpx.Response:
+def ollama_stream(content: str, size: int = 7) -> httpx.Response:
+    """Ollama's streamed chat reply: one JSON line per token, then a final line."""
+    lines = [
+        json.dumps({"message": {"content": content[start : start + size]}})
+        for start in range(0, len(content), size)
+    ]
+    lines.append(json.dumps({"message": {"content": ""}, "done": True}))
     return httpx.Response(
         200,
         request=httpx.Request("POST", "http://localhost/api/chat"),
-        json={"message": {"content": json.dumps({"claims": claims})}},
+        content="\n".join(lines).encode(),
     )
+
+
+def model_response(claims: list[dict]) -> httpx.Response:
+    return ollama_stream(json.dumps({"claims": claims}))
+
+
+async def collect(events) -> list[dict]:
+    return [event async for event in events]
 
 
 class GroundedAnswerTests(TestCase):
@@ -37,7 +53,7 @@ class GroundedAnswerTests(TestCase):
         reply = model_response(
             [{"text": "It raises ValueError.", "passage_ids": [2, 2]}]
         )
-        with patch("backend.answers.httpx.AsyncClient.post", return_value=reply):
+        with patch("backend.answers.httpx.AsyncClient.send", return_value=reply):
             self.assertEqual(
                 asyncio.run(answer_from_passages("What happens?", PASSAGES)),
                 [
@@ -52,21 +68,21 @@ class GroundedAnswerTests(TestCase):
     def test_out_of_range_citation_is_rejected(self):
         reply = model_response([{"text": "It raises ValueError.", "passage_ids": [3]}])
         with (
-            patch("backend.answers.httpx.AsyncClient.post", return_value=reply),
+            patch("backend.answers.httpx.AsyncClient.send", return_value=reply),
             self.assertRaises(AnswerUnavailable),
         ):
             asyncio.run(answer_from_passages("What happens?", PASSAGES))
 
     def test_model_can_abstain(self):
         with patch(
-            "backend.answers.httpx.AsyncClient.post", return_value=model_response([])
+            "backend.answers.httpx.AsyncClient.send", return_value=model_response([])
         ):
             self.assertEqual(
                 asyncio.run(answer_from_passages("Which web framework?", PASSAGES)), []
             )
 
     def test_empty_evidence_skips_ollama(self):
-        with patch("backend.answers.httpx.AsyncClient.post") as chat:
+        with patch("backend.answers.httpx.AsyncClient.send") as chat:
             self.assertEqual(
                 asyncio.run(answer_from_passages("Which web framework?", [])), []
             )
@@ -75,12 +91,85 @@ class GroundedAnswerTests(TestCase):
     def test_unavailable_model_returns_actionable_error(self):
         with (
             patch(
-                "backend.answers.httpx.AsyncClient.post",
+                "backend.answers.httpx.AsyncClient.send",
                 side_effect=httpx.ConnectError("Connection refused"),
             ),
             self.assertRaisesRegex(AnswerUnavailable, "Check that Ollama is running"),
         ):
             asyncio.run(answer_from_passages("What happens?", PASSAGES))
+
+
+class StreamedAnswerTests(TestCase):
+    def test_text_streams_before_the_validated_answer(self):
+        content = json.dumps(
+            {"claims": [{"text": "It raises ValueError.", "passage_ids": [2]}]}
+        )
+        with patch(
+            "backend.answers.httpx.AsyncClient.send",
+            return_value=ollama_stream(content),
+        ) as chat:
+            events = asyncio.run(collect(stream_from_passages("Why?", PASSAGES)))
+        self.assertTrue(json.loads(chat.call_args.kwargs["request"].content)["stream"])
+        deltas = [event for event in events if event["type"] == "delta"]
+        self.assertGreater(len(deltas), 1)
+        self.assertEqual("".join(event["text"] for event in deltas), content)
+        self.assertEqual(
+            events[-1],
+            {
+                "type": "answer",
+                "claims": [
+                    {
+                        "text": "It raises ValueError.",
+                        "pages": [108],
+                        "page_highlights": {108: [PASSAGES[1]["excerpt"]]},
+                    }
+                ],
+            },
+        )
+        self.assertEqual([event["type"] for event in events].count("answer"), 1)
+
+    def test_direct_answers_arrive_as_one_event(self):
+        with patch("backend.answers.httpx.AsyncClient.send") as chat:
+            events = asyncio.run(collect(stream_from_passages("Why?", [])))
+        chat.assert_not_called()
+        self.assertEqual(events, [{"type": "answer", "claims": []}])
+
+    def test_unusable_streams_are_refused_after_their_drafts(self):
+        cases = {
+            "cut off mid-answer": ollama_stream('{"claims": [{"text": "It rai'),
+            "valid JSON without a completion event": httpx.Response(
+                200,
+                request=httpx.Request("POST", "http://localhost/api/chat"),
+                content=json.dumps({"message": {"content": '{"claims":[]}'}}),
+            ),
+            "an Ollama error": httpx.Response(
+                200,
+                request=httpx.Request("POST", "http://localhost/api/chat"),
+                content=b'{"message": {"content": "{"}}\n{"error": "out of memory"}',
+            ),
+            "a line that is not JSON": httpx.Response(
+                200,
+                request=httpx.Request("POST", "http://localhost/api/chat"),
+                content=b"not json",
+            ),
+            "an HTTP error": httpx.Response(
+                404, request=httpx.Request("POST", "http://localhost/api/chat")
+            ),
+        }
+        for name, reply in cases.items():
+            with (
+                self.subTest(name),
+                patch("backend.answers.httpx.AsyncClient.send", return_value=reply),
+                self.assertRaises(AnswerUnavailable),
+            ):
+                asyncio.run(collect(stream_from_passages("Why?", PASSAGES)))
+
+    def test_a_stream_without_an_answer_is_unavailable(self):
+        async def drafts_only():
+            yield {"type": "delta", "text": "{"}
+
+        with self.assertRaises(AnswerUnavailable):
+            asyncio.run(final_claims(drafts_only()))
 
 
 class AnswerEvaluationTests(TestCase):
@@ -131,7 +220,7 @@ class AnswerEvaluationTests(TestCase):
                 "ValueError: length mismatch"
             ),
         }
-        with patch("backend.answers.httpx.AsyncClient.post") as chat:
+        with patch("backend.answers.httpx.AsyncClient.send") as chat:
             answer = asyncio.run(answer_from_passages(question, [passage]))
             self.assertEqual(score(answer, 108, (r"strict=True", r"ValueError")), "")
             chat.assert_not_called()
@@ -154,7 +243,7 @@ class DocumentAnswerTests(TestCase):
         with (
             patch.object(library, "book", return_value={"pages": 332}),
             patch.object(library, "search") as search,
-            patch("backend.answers.httpx.AsyncClient.post") as chat,
+            patch("backend.answers.httpx.AsyncClient.send") as chat,
         ):
             expected = [{"text": "This PDF has 332 physical pages.", "pages": []}]
             for question in (

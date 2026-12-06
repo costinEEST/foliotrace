@@ -371,6 +371,9 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .answer h3:focus { outline-offset: 0.3rem; }
 .asked { color: var(--muted); font-style: italic; }
 .answer-claim { max-inline-size: 66ch; overflow-wrap: anywhere; }
+/* Unchecked text: set apart until its citations are verified. */
+.answer.draft { padding-inline-start: 0.75rem; border-inline-start: 3px dashed var(--border); }
+.answer.draft .answer-claim { color: var(--muted); }
 .cite {
   display: inline-grid;
   place-items: center;

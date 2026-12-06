@@ -306,6 +306,20 @@ with `qwen3.5:4b` by default. If Ollama is offline, start it and use
 visible. If the launcher’s model check fails, the PDF library still opens
 and can guide you to Chrome setup. Citations link to the original PDF pages.
 
+Answers stream as they are written. The panel first reports that the model is
+reading the evidence, which takes the longest on a cold model, then shows a
+**Draft answer** with the text so far. Sources and citation links appear once
+the answer is complete and every citation has been checked against the
+retrieved passages. Only that checked answer is saved. Stopping discards the
+draft. Stopping or closing the page closes the request to Ollama.
+
+`POST /api/books/{id}/answer` returns newline-delimited JSON
+(`application/x-ndjson`): `{"type": "delta", "text": …}` events carry the
+model's raw JSON output, then the stream ends with one
+`{"type": "answer", "claims": […]}` or `{"type": "error", "message": …}`
+event. Unknown books and pages outside the book fail with 404 or 422 before the
+stream starts.
+
 Choose **This page** to ask about the physical PDF page shown next to the
 option. The question uses the indexed text from that page, including OCR text
 when available. The submitted page stays fixed if you navigate while the answer
@@ -357,7 +371,7 @@ Open the address Vite prints for live frontend updates.
 | Command | Purpose |
 | --- | --- |
 | `npx -y pnpm@12.26.0 --dir frontend lint` | Lint the frontend with Oxlint. Warnings fail the command. |
-| `npx -y pnpm@12.26.0 --dir frontend test` | Test frontend helpers, such as the Markdown answer format, with Node's test runner. |
+| `npx -y pnpm@12.26.0 --dir frontend test` | Test frontend helpers, such as the Markdown answer format and streamed answer drafts, with Node's test runner. |
 | `npx -y pnpm@12.26.0 --dir frontend check` | Check the Svelte app and type-check the Node-based frontend tests. |
 | `uv run --locked ruff check backend` | Lint the Python backend. |
 | `uv run --locked ruff format --check backend` | Verify backend formatting without writing changes. |

@@ -3,6 +3,7 @@
   import { MediaQuery } from 'svelte/reactivity';
   import { answerInChrome, browserAvailability, isGoogleChrome, type BrowserPrompt, type ModelAvailability } from './browser-ai';
   import LibraryDrawer from './LibraryDrawer.svelte';
+  import { draftClaims, ndjson } from './answer-stream';
   import { answerMarkdown } from './markdown';
   import PdfReader, { type OutlineItem } from './PdfReader.svelte';
   import QuestionDictation from './QuestionDictation.svelte';
@@ -40,6 +41,11 @@
     | { type: 'complete'; book: OpenBook }
     | { type: 'error'; message: string };
 
+  type AnswerEvent =
+    | { type: 'delta'; text: string }
+    | { type: 'answer'; claims: Claim[] }
+    | { type: 'error'; message: string };
+
   // Three columns from 75rem, reader + answers from 48rem, tabs below that.
   const wide = new MediaQuery('min-width: 75rem', true);
   const narrow = new MediaQuery('max-width: 47.99rem', false);
@@ -75,6 +81,8 @@
   let askedPage = $state<number>();
   let passages = $state<Passage[]>();
   let claims = $state<Claim[]>();
+  /** Claim texts the model has written so far, before citations are checked. */
+  let draft = $state<string[]>();
   // The question the shown answer belongs to; the text box may hold a new one.
   let answeredQuestion = $state('');
   let copyStatus = $state<'copied' | 'failed'>();
@@ -797,37 +805,36 @@
     if (!response.ok) throw await failure(response, 'The PDF import couldn’t start.');
     if (!response.body) throw new Error('The PDF import couldn’t start.');
 
-    const stream = response.body.pipeThrough(new TextDecoderStream()).getReader();
-    let buffered = '';
-    try {
-      while (true) {
-        const { value, done } = await stream.read();
-        if (done) break;
-        const lines = (buffered + value).split('\n');
-        buffered = lines.pop() ?? '';
-        for (const line of lines) {
-          if (!line) continue;
-          const event: ImportEvent = JSON.parse(line);
-          if (event.type === 'error') throw new Error(event.message);
-          if (event.type === 'complete') {
-            importPercent = 100;
-            importStatus = 'Opening imported book';
-            return event.book;
-          }
-          if (event.type === 'pages') {
-            importStatus = 'Processing PDF pages';
-            importPercent = Math.min(99, Math.floor(100 * event.processed / event.total));
-            pagesProcessed = `${event.processed} of ${event.total} pages`;
-          } else {
-            importStatus = 'Saving the book and its search index';
-          }
-        }
+    for await (const event of ndjson<ImportEvent>(response.body)) {
+      if (event.type === 'error') throw new Error(event.message);
+      if (event.type === 'complete') {
+        importPercent = 100;
+        importStatus = 'Opening imported book';
+        return event.book;
       }
-      throw new Error('The PDF import connection ended before completion.');
-    } finally {
-      await stream.cancel().catch(() => undefined);
-      stream.releaseLock();
+      if (event.type === 'pages') {
+        importStatus = 'Processing PDF pages';
+        importPercent = Math.min(99, Math.floor(100 * event.processed / event.total));
+        pagesProcessed = `${event.processed} of ${event.total} pages`;
+      } else {
+        importStatus = 'Saving the book and its search index';
+      }
     }
+    throw new Error('The PDF import connection ended before completion.');
+  }
+
+  async function answerWithOllama(url: string, init: RequestInit, written: (text: string) => void): Promise<Claim[]> {
+    const response = await fetch(url, init);
+    if (!response.ok) throw await failure(response, 'Ollama couldn’t answer. Start Ollama and retry.');
+    if (!response.body) throw new Error('Ollama couldn’t answer. Start Ollama and retry.');
+    let text = '';
+    for await (const event of ndjson<AnswerEvent>(response.body)) {
+      if (event.type === 'error') throw new Error(event.message);
+      if (event.type === 'answer') return event.claims;
+      text += event.text;
+      written(text);
+    }
+    throw new Error('The answer connection ended before the answer was complete.');
   }
 
   function chromeClaims(response: unknown, evidence: Passage[]): Claim[] {
@@ -866,17 +873,25 @@
     failedEngine = undefined;
     answerProblem = '';
     downloadPercent = undefined;
+    draft = undefined;
     progressText = engine === 'Chrome AI' && chromeState !== 'available'
-      ? 'Preparing Chrome AI…' : `Writing an answer with ${engine}…`;
+      ? 'Preparing Chrome AI…' : `Reading the evidence with ${engine}…`;
+    const written = (text: string) => {
+      if (current !== request || controller.signal.aborted) return;
+      progressText = `Writing an answer with ${engine}…`;
+      draft = draftClaims(text) ?? draft;
+    };
     try {
       const result = engine === 'Chrome AI' && selected.prompt
         ? chromeClaims(await answerInChrome(selected.prompt, controller.signal, fraction => {
             if (current !== request || controller.signal.aborted) return;
             downloadPercent = Math.floor(fraction * 100);
-            progressText = fraction < 1 ? 'Downloading the Chrome AI model…' : 'Writing an answer with Chrome AI…';
-          }), selected.evidence)
-        : (await api<{ claims: Claim[] }>(`${selected.source}/answer`, { ...selected.query, signal: controller.signal })).claims;
+            progressText = fraction < 1 ? 'Downloading the Chrome AI model…' : 'Reading the evidence with Chrome AI…';
+          }, written), selected.evidence)
+        : await answerWithOllama(`${selected.source}/answer`, { ...selected.query, signal: controller.signal }, written);
       if (current !== request || controller.signal.aborted) return;
+      draft = undefined;
+      runningEngine = undefined;
       claims = result;
       answerEngine = engine;
       answerModel = engine === 'Ollama' ? ollamaModel : undefined;
@@ -897,6 +912,7 @@
         searching = false;
         runningEngine = undefined;
         downloadPercent = undefined;
+        draft = undefined;
       }
     }
   }
@@ -915,6 +931,7 @@
     pending = undefined;
     passages = undefined;
     claims = undefined;
+    draft = undefined;
     answerEngine = undefined;
     failedEngine = undefined;
     answerProblem = '';
@@ -1235,6 +1252,15 @@
               {/if}
               {#if runningEngine}
                 <button type="button" onclick={stopAnswer}>{@render icon('stop')}Stop answering</button>
+              {/if}
+              {#if searching && draft?.length}
+                <article class="answer draft" aria-labelledby="draft-title" aria-busy="true">
+                  <h3 id="draft-title">Draft answer</h3>
+                  {#each draft as text, index (index)}
+                    <p class="answer-claim">{text}</p>
+                  {/each}
+                  <p class="hint">Sources appear when the answer is complete and its citations are checked.</p>
+                </article>
               {/if}
               {#if pending && !searching}
                 <div class="recovery">

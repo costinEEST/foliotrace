@@ -6,19 +6,61 @@ from unittest import TestCase
 from unittest.mock import patch
 
 import httpx
-from fastapi import HTTPException, Request
+from fastapi import HTTPException
 
+from backend import main
+from backend.answers import CHAT_URL
 from backend.library import Library
 from backend.main import (
     HistoryEntry,
     Question,
-    answer,
     ask,
     delete_history,
-    generate_answer,
     get_history,
     save_history,
 )
+
+
+def ollama_stream(content: str) -> httpx.Response:
+    lines = [json.dumps({"message": {"content": token}}) for token in content.split()]
+    lines.append(json.dumps({"message": {"content": ""}, "done": True}))
+    return httpx.Response(
+        200,
+        request=httpx.Request("POST", "http://localhost/api/chat"),
+        content="\n".join(lines).encode(),
+    )
+
+
+def answer_events(
+    book_id: str, body: dict, ollama: httpx.Response | Exception | None = None
+) -> tuple[int, list[dict], list[dict]]:
+    """Post a question and return the status, the NDJSON events and the
+    requests that reached Ollama, which replies with `ollama`."""
+    sent_to_ollama = []
+    original = httpx.AsyncClient.send
+
+    async def send(client: httpx.AsyncClient, request: httpx.Request, **kwargs):
+        if request.url != CHAT_URL:
+            return await original(client, request, **kwargs)
+        sent_to_ollama.append(json.loads(request.content))
+        if isinstance(ollama, Exception):
+            raise ollama
+        assert ollama is not None, "Ollama was not expected to be called."
+        return ollama
+
+    async def post() -> httpx.Response:
+        transport = httpx.ASGITransport(app=main.app)
+        async with httpx.AsyncClient(
+            transport=transport, base_url="http://127.0.0.1:8000"
+        ) as client:
+            return await client.post(f"/api/books/{book_id}/answer", json=body)
+
+    with patch.object(httpx.AsyncClient, "send", send):
+        response = asyncio.run(post())
+    if response.headers["content-type"] != "application/x-ndjson":
+        return response.status_code, [response.json()], sent_to_ollama
+    events = [json.loads(line) for line in response.text.splitlines() if line]
+    return response.status_code, events, sent_to_ollama
 
 
 class PageScopeTests(TestCase):
@@ -46,21 +88,22 @@ class PageScopeTests(TestCase):
         self.assertEqual({p["page"] for p in whole_book["passages"]}, {1, 2})
 
         model_claim = {"text": "The sundial has Roman numerals.", "passage_ids": [1]}
-        reply = httpx.Response(
-            200,
-            request=httpx.Request("POST", "http://localhost/api/chat"),
-            json={"message": {"content": json.dumps({"claims": [model_claim]})}},
+        reply = ollama_stream(json.dumps({"claims": [model_claim]}))
+        status, events, (request,) = answer_events(
+            self.book_id, query.model_dump(), reply
         )
-        with patch(
-            "backend.answers.httpx.AsyncClient.post", return_value=reply
-        ) as chat:
-            result = asyncio.run(generate_answer(self.book_id, query))
-        request = chat.call_args.kwargs["json"]
+        self.assertEqual(status, 200)
         evidence = json.loads(request["messages"][1]["content"])["passages"]
         self.assertEqual(
             [p["text"] for p in evidence], ["This sundial has Roman numerals."]
         )
-        self.assertEqual(result["claims"][0]["pages"], [2])
+        self.assertEqual({event["type"] for event in events[:-1]}, {"delta"})
+        self.assertEqual(events[-1]["type"], "answer")
+        self.assertEqual(events[-1]["claims"][0]["pages"], [2])
+        self.assertEqual(
+            events[-1]["claims"][0]["page_highlights"],
+            {"2": ["This sundial has Roman numerals."]},
+        )
 
     def test_scoped_question_falls_back_to_page_text_without_matching_terms(self):
         query = Question(text="Explain this example", page=2)
@@ -71,7 +114,7 @@ class PageScopeTests(TestCase):
 
     def test_browser_prompt_uses_scoped_evidence_without_calling_ollama(self):
         query = Question(text="Explain this sundial", page=2)
-        with patch("backend.answers.httpx.AsyncClient.post") as chat:
+        with patch("backend.answers.httpx.AsyncClient.send") as chat:
             result = ask(self.book_id, query, browser=True)
         chat.assert_not_called()
         self.assertEqual([p["page"] for p in result["passages"]], [2])
@@ -90,54 +133,111 @@ class PageScopeTests(TestCase):
     def test_blank_page_does_not_use_document_metadata_or_call_ollama(self):
         query = Question(text="How many pages does the PDF have?", page=3)
         self.assertEqual(ask(self.book_id, query), {"passages": []})
-        with patch("backend.answers.httpx.AsyncClient.post") as chat:
-            self.assertEqual(
-                asyncio.run(generate_answer(self.book_id, query)), {"claims": []}
-            )
-        chat.assert_not_called()
+        self.assertEqual(
+            answer_events(self.book_id, query.model_dump()),
+            (200, [{"type": "answer", "claims": []}], []),
+        )
 
     def test_page_outside_book_is_rejected_by_both_routes(self):
         query = Question(text="Explain this example", page=4)
         with self.assertRaises(HTTPException) as error:
             ask(self.book_id, query)
         self.assertEqual(error.exception.status_code, 422)
-        with self.assertRaises(HTTPException) as error:
-            asyncio.run(generate_answer(self.book_id, query))
-        self.assertEqual(error.exception.status_code, 422)
+        self.assertEqual(answer_events(self.book_id, query.model_dump())[0], 422)
+
+    def test_unknown_book_fails_before_the_stream_starts(self):
+        self.assertEqual(answer_events("b" * 64, {"text": "Explain this"})[0], 404)
+
+    def test_unavailable_ollama_ends_the_stream_with_an_error(self):
+        status, events, _ = answer_events(
+            self.book_id,
+            {"text": "Explain this sundial", "page": 2},
+            httpx.ConnectError("Connection refused"),
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(events[-1]["type"], "error")
+        self.assertIn("Check that Ollama is running", events[-1]["message"])
+
+    def test_unexpected_failures_end_the_stream_without_details(self):
+        with (
+            patch.object(main.library, "search_page", side_effect=RuntimeError("x")),
+            self.assertLogs("backend.main", "ERROR"),
+        ):
+            status, events, _ = answer_events(
+                self.book_id, {"text": "Explain this sundial", "page": 2}
+            )
+        self.assertEqual(
+            (status, events), (200, [{"type": "error", "message": "Answer failed."}])
+        )
 
     def test_disconnect_cancels_the_in_flight_ollama_request(self):
-        async def run():
-            started = asyncio.Event()
-            cancelled = asyncio.Event()
+        async def run(disconnect_before_token: bool):
+            upstream_started = asyncio.Event()
+            first_token = asyncio.Event()
+            closed = asyncio.Event()
 
-            async def post(*args, **kwargs):
-                started.set()
-                try:
-                    await asyncio.Future()
-                finally:
-                    cancelled.set()
+            class Tokens(httpx.AsyncByteStream):
+                async def __aiter__(self):
+                    upstream_started.set()
+                    if disconnect_before_token:
+                        await asyncio.Future()
+                    yield b'{"message": {"content": "{"}}\n'
+                    await asyncio.Future()  # Ollama is still writing.
+
+                async def aclose(self):
+                    closed.set()
+
+            reply = httpx.Response(
+                200,
+                request=httpx.Request("POST", "http://localhost/api/chat"),
+                stream=Tokens(),
+            )
+            body = json.dumps({"text": "Explain this sundial", "page": 2}).encode()
+            requested = False
 
             async def receive():
-                await started.wait()
+                nonlocal requested
+                if not requested:
+                    requested = True
+                    return {"type": "http.request", "body": body}
+                await (
+                    upstream_started if disconnect_before_token else first_token
+                ).wait()
                 return {"type": "http.disconnect"}
 
-            request = Request({"type": "http"}, receive)
-            with (
-                patch("backend.answers.httpx.AsyncClient.post", side_effect=post),
-                self.assertRaises(HTTPException) as error,
-            ):
-                await asyncio.wait_for(
-                    answer(
-                        self.book_id,
-                        Question(text="Explain this sundial", page=2),
-                        request,
-                    ),
-                    timeout=2,
-                )
-            self.assertEqual(error.exception.status_code, 499)
-            self.assertTrue(cancelled.is_set())
+            async def send(message):
+                if message["type"] == "http.response.body" and b"delta" in message.get(
+                    "body", b""
+                ):
+                    first_token.set()
+                    await asyncio.Future()  # The network write is still pending.
 
-        asyncio.run(run())
+            scope = {
+                "type": "http",
+                "asgi": {"version": "3.0", "spec_version": "2.4"},
+                "http_version": "1.1",
+                "method": "POST",
+                "scheme": "http",
+                "path": f"/api/books/{self.book_id}/answer",
+                "raw_path": f"/api/books/{self.book_id}/answer".encode(),
+                "query_string": b"",
+                "root_path": "",
+                "headers": [
+                    (b"host", b"127.0.0.1:8000"),
+                    (b"content-type", b"application/json"),
+                    (b"content-length", str(len(body)).encode()),
+                ],
+                "client": ("127.0.0.1", 50000),
+                "server": ("127.0.0.1", 8000),
+            }
+            with patch("backend.answers.httpx.AsyncClient.send", return_value=reply):
+                await asyncio.wait_for(main.app(scope, receive, send), timeout=2)
+            self.assertEqual(first_token.is_set(), not disconnect_before_token)
+            self.assertTrue(closed.is_set())
+
+        for disconnect_before_token in (True, False):
+            with self.subTest(disconnect_before_token=disconnect_before_token):
+                asyncio.run(run(disconnect_before_token))
 
     def test_history_preserves_original_evidence_and_scopes_deletion_to_the_book(self):
         question = HistoryEntry.model_validate(

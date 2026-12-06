@@ -6,8 +6,12 @@ export type BrowserPrompt = {
   schema: Record<string, unknown>;
 };
 
+type PromptOptions = { responseConstraint: Record<string, unknown>; signal: AbortSignal };
+
 type BrowserSession = {
-  prompt(input: string, options: { responseConstraint: Record<string, unknown>; signal: AbortSignal }): Promise<string>;
+  prompt(input: string, options: PromptOptions): Promise<string>;
+  /** Streams the response in chunks, each continuing the text before it. */
+  promptStreaming?(input: string, options: PromptOptions): ReadableStream<string>;
   destroy(): void;
 };
 
@@ -41,7 +45,10 @@ export async function browserAvailability(): Promise<ModelAvailability> {
 }
 
 export async function answerInChrome(
-  prompt: BrowserPrompt, signal: AbortSignal, progress: (fraction: number) => void,
+  prompt: BrowserPrompt,
+  signal: AbortSignal,
+  progress: (fraction: number) => void,
+  written: (text: string) => void,
 ): Promise<unknown> {
   const model = chromeModel();
   if (!model) throw new Error('Chrome AI is unavailable.');
@@ -56,8 +63,22 @@ export async function answerInChrome(
       });
     },
   });
+  const options = { responseConstraint: prompt.schema, signal };
   try {
-    return JSON.parse(await session.prompt(prompt.input, { responseConstraint: prompt.schema, signal }));
+    if (!session.promptStreaming) return JSON.parse(await session.prompt(prompt.input, options));
+    const reader = session.promptStreaming(prompt.input, options).getReader();
+    let text = '';
+    try {
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        text += value;
+        written(text);
+      }
+    } finally {
+      reader.releaseLock();
+    }
+    return JSON.parse(text);
   } finally {
     session.destroy();
   }

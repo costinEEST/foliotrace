@@ -3,6 +3,8 @@
 import json
 import os
 import re
+from collections.abc import AsyncGenerator
+from contextlib import aclosing
 from typing import Annotated
 
 import httpx
@@ -95,16 +97,34 @@ def answer_document_question(
     return answer_author_question(library, book_id, question)
 
 
-async def answer_book(library: Library, book_id: str, question: str) -> list[dict]:
+async def stream_book(
+    library: Library, book_id: str, question: str
+) -> AsyncGenerator[dict]:
+    """Answer from the whole book, yielding model text as it is written."""
     direct = await run_in_threadpool(
         answer_document_question, library, book_id, question
     )
     if direct is not None:
-        return direct
+        yield {"type": "answer", "claims": direct}
+        return
     passages = await run_in_threadpool(
         library.search, book_id, question, full_text=True
     )
-    return await answer_from_passages(question, passages)
+    async with aclosing(stream_from_passages(question, passages)) as events:
+        async for event in events:
+            yield event
+
+
+async def final_claims(events: AsyncGenerator[dict]) -> list[dict]:
+    async with aclosing(events):
+        async for event in events:
+            if event["type"] == "answer":
+                return event["claims"]
+    raise AnswerUnavailable("Ollama did not return a usable cited answer.")
+
+
+async def answer_book(library: Library, book_id: str, question: str) -> list[dict]:
+    return await final_claims(stream_book(library, book_id, question))
 
 
 def traceback_examples(text: str) -> list[dict[str, str]]:
@@ -196,14 +216,26 @@ def prepare_generation(
 async def answer_from_passages(
     question: str, passages: list[dict], *, page: int | None = None
 ) -> list[dict]:
+    return await final_claims(stream_from_passages(question, passages, page=page))
+
+
+async def stream_from_passages(
+    question: str, passages: list[dict], *, page: int | None = None
+) -> AsyncGenerator[dict]:
+    """Yield the model's JSON as text deltas, then the validated, cited claims.
+
+    Deltas are drafts for display only: a claim is trusted once the final
+    "answer" event has checked its structure and passage IDs.
+    """
     direct = direct_passage_answer(question, passages)
     if direct is not None:
-        return direct
+        yield {"type": "answer", "claims": direct}
+        return
     instructions, payload, schema = prepare_generation(question, passages, page=page)
     model = ollama_model()
     request = {
         "model": model,
-        "stream": False,
+        "stream": True,
         "think": False,
         "format": schema,
         "options": {
@@ -216,21 +248,41 @@ async def answer_from_passages(
             {"role": "user", "content": json.dumps(payload)},
         ],
     }
+    content = []
     try:
-        async with httpx.AsyncClient(timeout=120, trust_env=False) as client:
-            response = await client.post(CHAT_URL, json=request)
+        async with (
+            httpx.AsyncClient(timeout=120, trust_env=False) as client,
+            client.stream("POST", CHAT_URL, json=request) as response,
+        ):
             response.raise_for_status()
-            result = response.json()
+            async for line in response.aiter_lines():
+                if not line.strip():
+                    continue
+                chunk = json.loads(line)
+                if "error" in chunk:
+                    raise AnswerUnavailable(f"Ollama failed: {chunk['error']}")
+                delta = chunk.get("message", {}).get("content", "")
+                if not isinstance(delta, str):
+                    raise ValueError("Non-text Ollama content")
+                if delta:
+                    content.append(delta)
+                    yield {"type": "delta", "text": delta}
+                if chunk.get("done") is True:
+                    break
+            else:
+                raise AnswerUnavailable(
+                    "The connection to Ollama ended before the answer was complete."
+                )
     except httpx.HTTPError as error:
         raise AnswerUnavailable(
             f"Local answers are unavailable. Check that Ollama is running and {model} is installed."
         ) from error
-    except ValueError as error:
+    except (ValueError, AttributeError, TypeError) as error:
         raise AnswerUnavailable("Ollama returned an unreadable response.") from error
 
     try:
-        answer = ModelAnswer.model_validate_json(result["message"]["content"])
-    except (KeyError, TypeError, ValidationError) as error:
+        answer = ModelAnswer.model_validate_json("".join(content))
+    except ValidationError as error:
         raise AnswerUnavailable(
             "Ollama did not return a usable cited answer."
         ) from error
@@ -259,4 +311,4 @@ async def answer_from_passages(
                 "page_highlights": page_highlights,
             }
         )
-    return claims
+    yield {"type": "answer", "claims": claims}

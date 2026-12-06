@@ -4,25 +4,26 @@ import logging
 import os
 import sqlite3
 from collections.abc import AsyncGenerator, Iterator
-from contextlib import asynccontextmanager
+from contextlib import aclosing, asynccontextmanager, suppress
 from pathlib import Path
 from typing import Annotated, Literal
 
-from fastapi import FastAPI, File, HTTPException, Query, Request, UploadFile
+from fastapi import FastAPI, File, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, StringConstraints
 from pypdf.errors import PdfReadError
 from starlette.concurrency import run_in_threadpool
+from starlette.types import Receive, Scope, Send
 
 from backend.answers import (
     AnswerUnavailable,
-    answer_book,
     answer_document_question,
-    answer_from_passages,
     direct_passage_answer,
     ollama_model,
     prepare_generation,
+    stream_book,
+    stream_from_passages,
 )
 from backend.library import Library
 from backend.ocr import OcrWord
@@ -276,44 +277,59 @@ def ask(book_id: BookId, question: Question, browser: bool = False) -> dict:
     }
 
 
-async def generate_answer(book_id: BookId, question: Question) -> dict:
-    book = await run_in_threadpool(get_book, book_id)
-    if question.page is not None and question.page > book["pages"]:
-        raise HTTPException(422, "PDF page is outside this book.")
-    try:
-        if question.page is None:
-            return {"claims": await answer_book(library, book_id, question.text)}
-        passages = await run_in_threadpool(
-            library.search_page, book_id, question.page, question.text
-        )
-        return {
-            "claims": await answer_from_passages(
-                question.text, passages, page=question.page
-            )
-        }
-    except AnswerUnavailable as error:
-        raise HTTPException(503, str(error)) from error
+class AnswerStreamResponse(StreamingResponse):
+    def __init__(self, events: AsyncGenerator[str]) -> None:
+        super().__init__(events, media_type="application/x-ndjson")
+        self.events = events
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        # Watch receive as well as send: before the first token there may be
+        # nothing to write when the browser disconnects.
+        async with aclosing(self.events):
+            output = asyncio.create_task(self.stream_response(send))
+            disconnected = asyncio.create_task(self.listen_for_disconnect(receive))
+            try:
+                await asyncio.wait(
+                    (output, disconnected), return_when=asyncio.FIRST_COMPLETED
+                )
+                if output.done():
+                    with suppress(OSError):
+                        output.result()
+            finally:
+                output.cancel()
+                disconnected.cancel()
+                await asyncio.gather(output, disconnected, return_exceptions=True)
 
 
 @app.post("/api/books/{book_id}/answer", max_body_size=MAX_JSON_BYTES)
-async def answer(book_id: BookId, question: Question, request: Request) -> dict:
-    async def wait_for_disconnect() -> None:
-        while (await request.receive())["type"] != "http.disconnect":
-            pass
+async def answer(book_id: BookId, question: Question) -> StreamingResponse:
+    """Stream the model's text as NDJSON "delta" events, then one "answer" or
+    "error" event. A disconnecting client cancels generation in Ollama too."""
+    book = await run_in_threadpool(get_book, book_id)
+    if question.page is not None and question.page > book["pages"]:
+        raise HTTPException(422, "PDF page is outside this book.")
 
-    generation = asyncio.create_task(generate_answer(book_id, question))
-    disconnect = asyncio.create_task(wait_for_disconnect())
-    try:
-        await asyncio.wait(
-            (generation, disconnect), return_when=asyncio.FIRST_COMPLETED
-        )
-        if generation.done():
-            return generation.result()
-        raise HTTPException(499, "The client disconnected.")
-    finally:
-        generation.cancel()
-        disconnect.cancel()
-        await asyncio.gather(generation, disconnect, return_exceptions=True)
+    async def events() -> AsyncGenerator[str]:
+        try:
+            if question.page is None:
+                stream = stream_book(library, book_id, question.text)
+            else:
+                passages = await run_in_threadpool(
+                    library.search_page, book_id, question.page, question.text
+                )
+                stream = stream_from_passages(
+                    question.text, passages, page=question.page
+                )
+            async with aclosing(stream):
+                async for event in stream:
+                    yield json.dumps(event) + "\n"
+        except AnswerUnavailable as error:
+            yield json.dumps({"type": "error", "message": str(error)}) + "\n"
+        except Exception:
+            logger.exception("Answer generation failed")
+            yield json.dumps({"type": "error", "message": "Answer failed."}) + "\n"
+
+    return AnswerStreamResponse(events())
 
 
 dist = ROOT / "frontend" / "dist"
