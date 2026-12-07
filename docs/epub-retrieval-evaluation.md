@@ -52,6 +52,12 @@ both.
 | Held out | 8 | Reader-worded questions about 7 sections no other whole-book question covers, plus the daylight-saving part of the scheduled-jobs section |
 | One location | 6 | Questions asked with the "This location" scope, each with the phrase that answers it |
 | Unsupported | 6 | Questions the book cannot answer, each listing sections that look related (decoys) |
+| Partly answerable | 6 | Questions with one part the book answers and one it doesn't, such as "How often should we run restore drills, and which backup software should we buy?" Each records the supported part, its section, and the part a good answer leaves out |
+
+The partly answerable set was added on 7 December 2026, after the first
+answer run had shown off-topic answers and before the whole-book prompt was
+changed to address them. The parts it expects to stay unanswered were
+checked against the book: none of them is covered anywhere.
 
 The held-out set was written, with its expected evidence, in the same edit as
 the other questions and before the first benchmark run. Don't tune ranking
@@ -129,8 +135,9 @@ hybrid query still falls back, the benchmark exits with the reason so
 its ranking cannot be counted as a hybrid result.
 
 To also measure the answer model (`FOLIOTRACE_OLLAMA_MODEL`, by default
-`qwen3.5:4b`), add `--answers`. A full comparison makes 70 generation
-calls and took 52 minutes on the machine below. The JSON report includes the
+`qwen3.5:4b`), add `--answers`. The original comparison made 70 generation calls and took 52 minutes
+on the machine below. Including the partly answerable set brings a full run
+to 82 calls. The JSON report includes the
 retrieved passages and the generated claims for review.
 
 ```sh
@@ -294,15 +301,138 @@ uv run --locked python -I "$results_dir/recheck.py" "$PWD" \
   "$foliotrace_epub_eval/library" "$foliotrace_epub_eval/recheck.json"
 ```
 
+### Whole-book prompt change
+
+The answer run above pointed at answers to a nearby question. A change to the
+whole-book prompt in `backend/answers.py` (`INSTRUCTIONS`) was then tested
+against the old prompt on the same evidence. Its last rule changed from:
+
+> Every claim needs passage IDs that directly support it. If the evidence does
+> not establish an answer, return {"claims": []}. Related topics alone are
+> insufficient.
+
+to:
+
+> Answer the reader's specific question, not a related one. Every claim must
+> answer part of that question and needs passage IDs that directly support it.
+> If the passages answer only part of the question, give claims for that part
+> and leave the rest out. If they answer none of it, even when they discuss a
+> related topic, return {"claims": []}.
+
+Retrieval, citation validation and the "This location" prompt are unchanged.
+The experiment used Ollama. Shipping the candidate as the shared prompt would
+also affect Chrome's built-in AI, which was outside this evaluation.
+
+**Method.** Both prompts used the same fixture and retrieval configuration.
+The script recomputes evidence and checks the location or section summaries
+against the historical results where available. The saved summaries establish
+which locations were retrieved. They do not establish that the passages were
+byte-identical across runs. Old-prompt answers for the supported and unsupported
+questions come from the rescored answer run above, which the recheck showed
+to be reproducible; the partly answerable questions were answered with the
+old prompt, read from commit `6f96857`, before the prompt was edited.
+Both tested prompt texts are archived in the result JSON. The
+change was tested in two steps: first the two off-topic BM25 answers, the
+unsupported questions and the partly answerable ones, then, because those
+improved, the full supported set. The two off-topic answers came out the same
+in both new-prompt runs.
+
+**Citation coverage**, as scored by `score_answer`:
+
+| Set | Method | Old prompt | New prompt |
+| --- | --- | --- | --- |
+| Supported (26): all evidence groups cited | BM25 | 22 | 22 |
+| | Hybrid | 25 | 25 |
+| Unsupported (6): abstained | BM25 | 6 | 6 |
+| | Hybrid | 6 | 6 |
+| Partly answerable (6): supported part answered | BM25 | 2 | 5 |
+| | Hybrid | 2 | 5 |
+| Off-topic BM25 answers (2) | BM25 | 2 off-topic | 1 off-topic, 1 abstained |
+
+Median time per supported answer: BM25 47 s before and 46 s after, hybrid 43 s
+before and 48 s after. That difference is within the run-to-run variation
+seen on this machine.
+
+**Relevance and support.** Every answer that changed was read against the
+text its claims cite; [`prompt-review.md`](../benchmarks/epub-retrieval/results/2026-12-07-prompt/prompt-review.md)
+has them all side by side. Citation coverage did not move, but what the
+answers say did:
+
+- **Fixed: answering a different question.** With BM25 evidence, the
+  certificate warning question (`s07-reader`) now abstains instead of giving
+  advice about logging secrets. Its evidence does not contain the certificate
+  section, so abstaining is correct.
+- **Not fixed.** With BM25 evidence, "How can I be confident that my saved
+  copies of the data will actually work" (`s04-reader`) still answers with
+  read-replica promotion. The model treats a related passage about data
+  copies as an answer.
+- **Fixed: abstaining on a partly answerable question.** The old prompt
+  abstained on four of six, even though the supported part was in the
+  evidence each time. The new prompt answered the supported
+  part of `pa1`, `pa4` and `pa5` with both methods, and no claim in any
+  partly answerable answer addressed the part the book doesn't cover.
+- **Still abstains:** `pa2` ("What should a liveness check avoid calling, and
+  which monitoring vendor…") abstains with both prompts and both methods,
+  although the health check section is the first passage in its evidence.
+- **More relevant:** with hybrid evidence, `s07-reader` now gives the
+  passage's main point, that an expired certificate causes the warning,
+  instead of a secondary failure mode. `pa6` with hybrid evidence now also
+  says why to track percentiles.
+- **Regressions in support and relevance** (all still score `cited`):
+  - Hybrid `h4`: "use logrotate with … copytruncate to ensure the process
+    reopens its files after rotation". The passage offers `copytruncate` or
+    reopening as alternatives; the claim merges them into something the
+    passage doesn't say.
+  - BM25 `s06-reader`: "if these exceed what the database accepts, requests
+    wait for a free connection and eventually time out". The passage
+    describes waiting and timeouts for an exhausted pool inside the service,
+    not for a database that refuses connections.
+  - Hybrid `c1`: the claim from the retries section changed from "retry only
+    operations that are safe to repeat", which connects retries to
+    idempotency, to "retry only failures that may succeed next time". It is
+    supported, but less relevant to a question about combining the two.
+
+  The other changed answers reword the same supported claim.
+
+Overall, on these questions the new prompt removes one of the two off-topic
+answers and most of the over-abstention on partly answerable questions,
+without losing an abstention or a citation. It makes two claims less faithful
+to their passages, which the citation score does not catch.
+
+The comparison files are in
+[`benchmarks/epub-retrieval/results/2026-12-07-prompt/`](../benchmarks/epub-retrieval/results/2026-12-07-prompt/):
+`old-partial.json`, `new-targeted.json`, `new-supported.json`,
+`prompt-review.md`, and the scripts `compare_prompts.py` and
+`compare_report.py`. To reproduce, prepare the benchmark library with the
+hybrid retrieval command above, then:
+
+```sh
+prompt_dir=benchmarks/epub-retrieval/results/2026-12-07-prompt
+# Old prompt from commit 6f96857, on the partly answerable questions.
+uv run --locked python -I "$prompt_dir/compare_prompts.py" "$PWD" \
+  "$foliotrace_epub_eval/library" old partial "$foliotrace_epub_eval/old-partial.json"
+# Archived candidate: targeted cases first, then the supported set.
+uv run --locked python -I "$prompt_dir/compare_prompts.py" "$PWD" \
+  "$foliotrace_epub_eval/library" new off-topic,unsupported,partial \
+  "$foliotrace_epub_eval/new-targeted.json"
+uv run --locked python -I "$prompt_dir/compare_prompts.py" "$PWD" \
+  "$foliotrace_epub_eval/library" new supported "$foliotrace_epub_eval/new-supported.json"
+```
+
+`compare_report.py` reads the result files from one directory, so copy them
+next to it, or run it on the saved directory:
+`python3 -I "$prompt_dir/compare_report.py" "$prompt_dir" review.md`.
+
 ### Limits
 
 - One synthetic book, and the same author wrote the book and the questions.
   Real books have longer locations, more sections and less regular wording.
 - The sets are small: one question is about 4 percentage points in the supported set
   and 17 percentage points in the unsupported set.
-- The unsupported questions are clearly outside the book. Questions that the
-  book answers only partly, which are more likely to produce overconfident
-  answers, are not tested.
+- The unsupported questions are clearly outside the book. The six partly
+  answerable questions all join two unrelated asks with "and"; partial
+  support that is harder to separate, such as a question the book answers
+  only in general terms, is not tested.
 - One answer model (`qwen3.5:4b`) at temperature 0, on CPU.
 - Scoring counts cited locations. Whether a claim is supported by its cited
   text was judged by one reviewer reading `answer-review.md`, not
@@ -319,15 +449,15 @@ Keep the current EPUB ranking for this fixture. Hybrid retrieval put the expecte
 evidence in the top five for all 42 questions, and its answers cited that
 evidence for 25 of 26 supported questions.
 
-The next change belongs in answer generation: make whole-book answers abstain
-when the passages are about a related topic but do not answer the question.
-Both wrong answers in this run did that, and both are reproducible. They
-appeared with BM25 evidence in the original run and the recheck. BM25 is the
-default and also serves as the fallback when hybrid search is unavailable. Measure the change with this benchmark's
-`--answers` run: `s04-reader` and `s07-reader` with BM25 evidence should
-abstain, while the 6 unsupported abstentions and the 22 BM25 and 25 hybrid
-fully cited answers stay as they are. Before changing the prompt, add a
-separate set of partly answerable questions and annotate which parts the
-book supports.
+Keep the baseline whole-book prompt in production. The experimental prompt
+improves partial answers and removes one off-topic answer, but introduces
+unsupported details in two previously faithful answers. The test corpus is
+small, and Chrome AI remains unevaluated. Keep the candidate and results for
+a follow-up that checks both coverage and claim fidelity.
+
+`s04-reader` with BM25 evidence and `pa2` are the remaining cases a further
+prompt change would need to fix, alongside keeping `h4` and `s06-reader`
+faithful. Any further change should be tested against new partly answerable
+questions, since this set has now been used to evaluate one prompt.
 
 Evaluate citation highlighting separately in the browser.

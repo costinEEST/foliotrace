@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "notes": "Evidence is annotated by section id from book.md. The evaluator resolves each section to the EPUB locations it spans. The held-out set was written with the rest of this file, before the first benchmark run; do not tune ranking against it.",
+  "notes": "Evidence is annotated by section id from book.md. The evaluator resolves each section to the EPUB locations it spans. The held-out set was written with the rest of this file, before the first benchmark run; do not tune ranking against it. The partial set was written before the whole-book prompt change it tests: each question has a part the book answers (evidence, supported) and a part it does not (unsupported), which a good answer leaves out.",
   "whole_book": [
     {"id": "s01-book", "set": "book", "evidence": [["s01"]], "question": "What is the difference between a liveness check and a readiness check?"},
     {"id": "s01-reader", "set": "reader", "evidence": [["s01"]], "question": "The platform keeps restarting all my app instances whenever the database blips. What am I doing wrong?"},
@@ -60,5 +60,13 @@
     {"id": "u4", "decoys": ["s05", "s32"], "question": "How should I design a GraphQL schema for a public API?"},
     {"id": "u5", "decoys": ["s18", "s22", "s40"], "question": "How long should an on-call rotation be, and how should new engineers be trained for it?"},
     {"id": "u6", "decoys": ["s04", "s06", "s26"], "question": "What is the best way to shard a database across regions?"}
+  ],
+  "partial": [
+    {"id": "pa1", "evidence": [["s04"]], "question": "How often should we run restore drills, and which backup software should we buy?", "supported": "Run a restore drill at least once a quarter.", "unsupported": "Any backup software or product recommendation."},
+    {"id": "pa2", "evidence": [["s01"]], "question": "What should a liveness check avoid calling, and which monitoring vendor should we use for it?", "supported": "Do not call the database, or anything outside the process, from a liveness check.", "unsupported": "Any monitoring vendor or product."},
+    {"id": "pa3", "evidence": [["s10"]], "question": "What status code should our rate limiter return, and how many requests per minute should each customer get?", "supported": "429 Too Many Requests with a Retry-After header.", "unsupported": "A specific number of requests per minute."},
+    {"id": "pa4", "evidence": [["s20"]], "question": "How should we store timestamps, and which JavaScript date library should we use?", "supported": "Store instants in UTC with the time zone name, not a fixed offset.", "unsupported": "Any JavaScript date library."},
+    {"id": "pa5", "evidence": [["s13"]], "question": "How long should we keep idempotency keys, and how should we handle refunds?", "supported": "At least as long as clients may retry, typically a day.", "unsupported": "How to handle refunds."},
+    {"id": "pa6", "evidence": [["s17"]], "question": "Why track p99 latency instead of the average, and what p99 target should our checkout page have?", "supported": "Averages hide the slowest requests; percentiles show them.", "unsupported": "A specific p99 latency target."}
   ]
 }

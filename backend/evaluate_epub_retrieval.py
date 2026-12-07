@@ -749,6 +749,22 @@ def run(args: argparse.Namespace, library: Library) -> dict:
     }
     for name, rows in refusals.items():
         print_unsupported(name, rows)
+    # Partly answerable questions: the book answers one part, not the other.
+    # Retrieval is scored on the supported part; the answer review checks
+    # that the unsupported part was left out.
+    partial_cases = [case | {"set": "partial"} for case in cases.get("partial", [])]
+    partials = {
+        name: measure(partial_cases, layout, retrieve)
+        for name, retrieve in methods.items()
+        if name != "semantic"
+    }
+    for name, rows in partials.items():
+        if rows:
+            found = sum(row.found for row in rows)
+            print(
+                f"\nPartly answerable questions ({name}): supported part in the "
+                f"top five {found}/{len(rows)}"
+            )
 
     answers: dict[str, list[dict]] = {}
     if args.answers:
@@ -781,6 +797,7 @@ def run(args: argparse.Namespace, library: Library) -> dict:
                     f"  {refusal['id']}: {rows[-1]['outcome']} ({seconds:.0f} s)",
                     flush=True,
                 )
+            rows += answer_whole_book(partials[name])
             answers[name] = rows
         print("\nScoped answers (bm25 evidence from the location)…", flush=True)
         scoped_rows = []
@@ -838,6 +855,10 @@ def run(args: argparse.Namespace, library: Library) -> dict:
                 for row in rows
             ]
             for name, rows in refusals.items()
+        },
+        "partial": {
+            name: [asdict(row) | {"found": row.found} for row in rows]
+            for name, rows in partials.items()
         },
         "answers": answers,
     }

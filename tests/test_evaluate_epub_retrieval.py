@@ -83,6 +83,13 @@ class FixtureTests(TestCase):
                 self.assertLessEqual(set(group), sections, case["id"])
         for case in self.cases["unsupported"]:
             self.assertLessEqual(set(case["decoys"]), sections, case["id"])
+        # Each partly answerable question records what a good answer covers
+        # and what it must leave out, and where the supported part is.
+        for case in self.cases["partial"]:
+            for group in case["evidence"]:
+                self.assertLessEqual(set(group), sections, case["id"])
+            self.assertTrue(case["supported"].strip(), case["id"])
+            self.assertTrue(case["unsupported"].strip(), case["id"])
         for case in self.cases["one_location"]:
             hits = [
                 location
@@ -107,7 +114,7 @@ class FixtureTests(TestCase):
         self.assertFalse(held_out & sections({"book", "reader", "multi"}))
         ids = [
             case["id"]
-            for kind in ("whole_book", "one_location", "unsupported")
+            for kind in ("whole_book", "one_location", "unsupported", "partial")
             for case in self.cases[kind]
         ]
         self.assertEqual(len(ids), len(set(ids)))
