@@ -369,6 +369,15 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .page-meta { display: flex; gap: 0.75rem; margin: 0; min-inline-size: 0; flex: 1 1 10rem; color: var(--muted); font-size: 0.9rem; }
 .section-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .reader-actions { display: flex; gap: 0.35rem; margin-inline-start: auto; }
+.publisher-jump input { inline-size: 4.5rem; }
+.page-meta > .publisher-range:first-child,
+.publisher-choice { overflow-wrap: anywhere; white-space: normal; }
+.publisher-choice {
+  padding: 0.6rem 0.75rem;
+  border-block-end: 1px solid var(--border);
+  background: var(--accent-soft);
+}
+.publisher-choice p { margin: 0 0 0.5rem; }
 
 /* EPUB content: the book's structure in the app's typography. The reader
    sets --epub-text-size and --epub-measure for text size and column width. */
@@ -583,7 +592,8 @@ select { inline-size: 100%; cursor: pointer; }
   .brand { font-size: 1.05rem; }
   .current-book { margin-inline-start: 0; padding-inline-start: 0.5rem; }
   .reader-bar { padding: 0.4rem 0.5rem; gap: 0.35rem 0.5rem; }
-  .page-jump label { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+  .page-jump:not(.publisher-jump) label { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+  .publisher-jump { flex-basis: 100%; }
   .page-jump input { inline-size: 4.5rem; }
   .page-meta { order: 5; flex-basis: 100%; }
   .composer-row .ask-button { flex: 1 0 100%; }

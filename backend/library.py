@@ -234,6 +234,7 @@ PASSAGE_TABLE_VERSION = 2
 DELETED_SUFFIX = ".pdf.deleted"
 DELETED_FILE = re.compile(r"([a-f0-9]{64})\.(pdf|epub)\.deleted")
 BOOK_FORMATS = ("pdf", "epub")
+MAX_MARKER_LABEL = 256
 # Tables with one or more rows per book, keyed by book_id.
 BOOK_TABLES = (
     "pages",
@@ -814,6 +815,24 @@ class Library:
                     (book_id, locations),
                 )
                 if entry["title"].strip()
+            ],
+            # Publisher page labels in reading order. Labels are the book's
+            # own text: they may be Roman numerals, skip numbers or repeat.
+            "page_markers": [
+                {
+                    "label": label,
+                    "location": marker["location"],
+                    "block": marker["block"],
+                }
+                for marker in db.execute(
+                    "SELECT label, location, block FROM epub_page_markers "
+                    "WHERE book_id = ? AND location BETWEEN 1 AND ? AND block >= 0 "
+                    "ORDER BY location, block, position",
+                    (book_id, locations),
+                )
+                if 0
+                < len(label := " ".join(marker["label"].split()))
+                <= MAX_MARKER_LABEL
             ],
         }
 

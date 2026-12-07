@@ -1311,3 +1311,47 @@ class EpubRolloutTests(TestCase):
             ["", "", "Figure 1.png shows a cell"],
         )
         self.assertEqual(blocks[3]["content"][:2], [{"image": "r1", "alt": ""}] * 2)
+
+    def test_publisher_page_markers_reach_the_reader_in_reading_order(self):
+        def page(label: str) -> str:
+            return f'<span epub:type="pagebreak" title="{label}"/>'
+
+        data = make_epub(
+            [
+                (
+                    "front.xhtml",
+                    f"{page('xiii')}<h1>Preface</h1><p>{FILLER}</p>"
+                    f"{page('xiv')}<p>More preface. {FILLER}</p>",
+                ),
+                # The body restarts at 1 and skips page 3.
+                (
+                    "ch1.xhtml",
+                    f"{page('1')}<h1>One</h1><p>{FILLER}</p>{page('2')}<p>Two. {FILLER}</p>"
+                    f"{page('4')}<p>Four.</p>",
+                ),
+                ("notes.xhtml", f"{page('1')}<h1>Notes</h1><p>{FILLER}</p>"),
+            ]
+        )
+        book = self.library.import_epub(BytesIO(data), "book.epub")
+        markers = request("GET", f"/api/books/{book['id']}").json()["page_markers"]
+        self.assertEqual(
+            [marker["label"] for marker in markers], ["xiii", "xiv", "1", "2", "4", "1"]
+        )
+        places = [(marker["location"], marker["block"]) for marker in markers]
+        self.assertEqual(places, sorted(places))
+        # Each marker opens on the block that starts its page.
+        for marker in markers:
+            content = request(
+                "GET", f"/api/books/{book['id']}/epub/locations/{marker['location']}"
+            ).json()
+            self.assertIn(marker["block"], content["block_indices"])
+        first = request(
+            "GET", f"/api/books/{book['id']}/epub/locations/{markers[0]['location']}"
+        ).json()
+        index = first["block_indices"].index(markers[0]["block"])
+        self.assertEqual(first["blocks"][index]["content"], [{"text": "Preface"}])
+        # Books without markers send an empty list, so the control stays hidden.
+        plain = self.library.import_epub(BytesIO(make_epub()), "plain.epub")
+        self.assertEqual(
+            request("GET", f"/api/books/{plain['id']}").json()["page_markers"], []
+        )

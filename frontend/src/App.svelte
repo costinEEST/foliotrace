@@ -5,6 +5,7 @@
   import LibraryDrawer from './LibraryDrawer.svelte';
   import { draftClaims, ndjson } from './answer-stream';
   import { answerMarkdown } from './markdown';
+  import { findPublisherPage, pageChoices, publisherPages, type PageLookup, type PageMarker } from './page-markers';
   import EpubReader from './EpubReader.svelte';
   import type { LinkTarget } from './epub-content';
   import PdfReader, { type OutlineItem } from './PdfReader.svelte';
@@ -14,7 +15,13 @@
   // For an EPUB, `pages` counts its locations and `last_page` is a location.
   type Book = { id: string; title: string; pages: number; format: BookFormat; last_page: number | null };
   type ContentsEntry = { title: string; depth: number; location: number; block: number };
-  type OpenBook = Book & { labels: (string | null)[]; contents?: ContentsEntry[]; creators?: string[] };
+  type OpenBook = Book & {
+    labels: (string | null)[];
+    contents?: ContentsEntry[];
+    creators?: string[];
+    /** EPUB publisher page labels, in reading order. */
+    page_markers?: PageMarker[];
+  };
   type Passage = { page: number; section: string; excerpt: string; anchors?: string[] };
   // `snippet` marks matched words with U+0002 and U+0003.
   type FindResult = { page: number; section: string; passage: string; snippet: string };
@@ -81,6 +88,9 @@
   let anchors = $state<string[]>([]);
   /** The EPUB block to scroll to; a new object scrolls again. */
   let epubTarget = $state<{ block: number }>();
+  /** A publisher page that needs a choice: a repeated label or a missing one. */
+  let publisherLookup = $state<{ query: string; result: PageLookup }>();
+  let publisherMessage = $state<HTMLElement>();
   let findQuery = $state('');
   let findResults = $state<FindResult[]>();
   let findStatus = $state('');
@@ -295,6 +305,7 @@
       const id = new URLSearchParams(location.search).get('book');
       const number = pageFromUrl();
       returnPage = undefined;
+      publisherLookup = undefined;
       if (id && id !== book?.id) {
         void openBook(id, number, 'restore', blockFromUrl()).catch(report);
       } else if (book) {
@@ -393,6 +404,7 @@
       clearFind();
       renaming = false;
       renameProblem = '';
+      publisherLookup = undefined;
     }
     book = result;
     if (result.format === 'epub') outline = epubOutline(result.contents);
@@ -710,6 +722,38 @@
     epubTarget = block === undefined ? undefined : { block };
     findMarks = [];
     activeFind = undefined;
+    publisherLookup = undefined;
+  }
+
+  /** Jump to a publisher page label, or ask which one when it isn't unique. */
+  async function jumpToPublisherPage(event: SubmitEvent) {
+    event.preventDefault();
+    const query = String(new FormData(event.currentTarget as HTMLFormElement).get('publisher-page') ?? '').trim();
+    if (!query || !book?.page_markers?.length) {
+      publisherLookup = undefined;
+      return;
+    }
+    const result = findPublisherPage(book.page_markers, query);
+    if (result.kind === 'found' && result.matches.length === 1) {
+      const [marker] = result.matches;
+      openPublisherPage(marker);
+      return;
+    }
+    publisherLookup = { query, result };
+    await tick();
+    publisherMessage?.focus();
+  }
+
+  function openPublisherPage(marker: PageMarker) {
+    goTo(marker.location, [], { remember: true, block: marker.block });
+    void tick().then(() => document.getElementById('reader-title')?.focus());
+  }
+
+  /** "Publisher page 12" or "Publisher pages 12–13" for the current location. */
+  function publisherRange(number: number) {
+    const pages = book?.page_markers?.length ? publisherPages(book.page_markers, number) : undefined;
+    if (!pages) return undefined;
+    return pages.first === pages.last ? `Publisher page ${pages.first}` : `Publisher pages ${pages.first}–${pages.last}`;
   }
 
   /** An internal EPUB link or Contents entry: its location and block. */
@@ -1430,8 +1474,19 @@
                 <button type="button" class="icon-button" aria-label={`Next ${unit}`} aria-keyshortcuts="ArrowRight"
                   disabled={page === book.pages} onclick={() => goTo(page + 1)}>{@render icon('next')}</button>
               </div>
+              {#if isEpub && book.page_markers?.length}
+                <form class="page-jump publisher-jump" aria-labelledby="publisher-page-label" onsubmit={jumpToPublisherPage}>
+                  <label id="publisher-page-label" for="publisher-page">Publisher page</label>
+                  <input id="publisher-page" name="publisher-page" type="text" maxlength="272" autocomplete="off"
+                    enterkeyhint="go" spellcheck="false" aria-describedby="publisher-help" required
+                    oninput={() => { publisherLookup = undefined; }} />
+                  <span id="publisher-help" class="sr-only">Page labels from the book’s publisher, such as 12 or xiv. Citations still use locations.</span>
+                  <button type="submit">Go</button>
+                </form>
+              {/if}
               <p class="page-meta" aria-live="polite">
                 {#if label(page)}<span>Printed {label(page)}</span>{/if}
+                {#if isEpub && publisherRange(page)}<span class="publisher-range">{publisherRange(page)}</span>{/if}
                 {#if currentSection}<span class="section-name" title={currentSection.title}>{currentSection.title}</span>{/if}
               </p>
               <div class="reader-actions">
@@ -1449,6 +1504,32 @@
                 {/if}
               </div>
             </div>
+            {#if isEpub && publisherLookup}
+              {@const lookup = publisherLookup}
+              {@const choices = pageChoices(lookup.result)}
+              <div class="publisher-choice" role="group" aria-labelledby="publisher-choice-message">
+                <p id="publisher-choice-message" tabindex="-1" bind:this={publisherMessage}>
+                  {#if lookup.result.kind === 'found'}
+                    Publisher page {lookup.query} appears {lookup.result.matches.length} times. Choose one:
+                  {:else if choices.length}
+                    This book has no publisher page {lookup.query}. The nearest are:
+                  {:else}
+                    This book has no publisher page {lookup.query}.
+                  {/if}
+                </p>
+                <div class="button-row">
+                  {#each choices as { marker, labels } (`${marker.location}-${marker.block}`)}
+                    {@const section = sectionOf(marker.location, marker.block)?.title}
+                    {@const pages = lookup.result.kind === 'found' ? ''
+                      : `${labels.length > 1 ? 'Pages' : 'Page'} ${labels.join(' and ')} · `}
+                    <button type="button" onclick={() => openPublisherPage(marker)}>
+                      {pages}Location {marker.location}{section ? ` · ${section}` : ''}{choices.some(choice => choice.marker.location === marker.location && choice.marker.block !== marker.block) ? ` · Block ${marker.block + 1}` : ''}
+                    </button>
+                  {/each}
+                  <button type="button" onclick={() => { publisherLookup = undefined; document.getElementById('publisher-page')?.focus(); }}>Cancel</button>
+                </div>
+              </div>
+            {/if}
             {#if isEpub}
               {#key book.id}
                 <EpubReader bookId={book.id} location={page} locations={book.pages} {anchors} marks={findMarks}

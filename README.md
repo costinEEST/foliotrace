@@ -170,8 +170,24 @@ Open <http://127.0.0.1:8000> to verify the app is running.
 Choose, drop, or paste a reflowable EPUB. Contents entries and internal links
 can open specific blocks. Find and answer citations open stable, numbered
 locations. Changing the text size or column width keeps those locations
-and links intact. Publisher page markers are stored for future navigation.
-Use **Download EPUB** to save a copy of the original file.
+and links intact. Use **Download EPUB** to save a copy of the original file.
+
+#### Publisher pages
+
+When an EPUB has publisher page markers, the reader shows which publisher
+pages the current location covers, such as **Publisher pages 63–67**, and adds
+a **Publisher page** field. Type a label as the book prints it, such as `214`,
+`xiv`, or `p. 65`, and press Enter to open the block where that page starts.
+Labels are matched without regard to case or spacing.
+
+The markers come from the book's page list or page-break markup. They can
+stand for a print edition's pages or for boundaries the publisher defined, so
+they can skip numbers or repeat. When a label appears more than once, such as
+front matter and notes that both restart at 1, choose the destination from
+the list. When a label is missing, the nearest pages with the same numbering
+are offered. Locations remain the position Foliotrace saves, cites and links
+to. A jump adds `&block=` to the address, so Back, Forward and shared links
+return to the same place. Books without markers don't show the field.
 
 Foliotrace uses its own typography and supports local raster images.
 Fixed-layout, image-only, and DRM-protected EPUBs are outside the supported
@@ -292,7 +308,7 @@ Verified printed-page mappings are future work.
 | `epub_locations` | `book_id`, `location`, `linear`, `href`, `content` | Structured content by location, with spine source and reading-order flag. |
 | `epub_anchors` | `book_id`, `href`, `fragment`, `location`, `block` | Maps an EPUB source anchor to a reader location and block. |
 | `epub_contents` | `book_id`, `position`, `depth`, `title`, `location`, `block` | Ordered Contents entries and their targets. |
-| `epub_page_markers` | `book_id`, `position`, `label`, `location`, `block` | Publisher page labels and targets. |
+| `epub_page_markers` | `book_id`, `position`, `label`, `location`, `block` | Publisher page labels and the location and block where each page starts, for **Publisher page** navigation. |
 | `epub_resources` | `book_id`, `resource`, `path`, `media_type`, `width`, `height` | Validated local images and dimensions. |
 | `book_passages_v2_<hash>` (FTS5, one per book) | `page`, `ordinal`, `section`, `body` | Derived paragraph and code passages. Search ranks `section` and `body` within this book. |
 | `app_settings` | `key TEXT PRIMARY KEY`, `value TEXT NOT NULL` | App-wide settings stored on the server. `semantic_indexing` is `on` or `off`; a missing row means off. |
