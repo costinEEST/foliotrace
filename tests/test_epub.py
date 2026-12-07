@@ -742,3 +742,167 @@ class EpubRouteTests(TestCase):
         book = self.library.import_epub(BytesIO(make_epub()), "book.epub")
         response = request("GET", f"/api/books/{book['id']}/pdf")
         self.assertEqual(response.status_code, 404)
+
+
+class EpubContentBoundaryTests(TestCase):
+    """Stored rows are rebuilt on the way out; files are checked again."""
+
+    def setUp(self):
+        self.directory = Path(self.enterContext(TemporaryDirectory()))
+        self.library = Library(self.directory)
+        self.enterContext(patch("backend.main.library", self.library))
+        self.data = make_epub(
+            [
+                (
+                    "ch1.xhtml",
+                    '<h1>One</h1><p>See <a href="ch2.xhtml#t">two</a> or '
+                    '<a href="https://example.com/">the web</a>.</p>'
+                    f'<img src="a.png" alt="Diagram"/><p>{FILLER}</p>',
+                ),
+                ("ch2.xhtml", f'<h1 id="t">Two</h1><p>{FILLER}</p>'),
+            ],
+            extra_files={"OEBPS/a.png": png(5, 7)},
+            extra_manifest='<item id="a" href="a.png" media-type="image/png"/>',
+        )
+        self.book = self.library.import_epub(BytesIO(self.data), "book.epub")
+        self.base = f"/api/books/{self.book['id']}/epub"
+
+    def test_a_location_returns_clean_blocks_and_image_sizes(self):
+        response = request("GET", f"{self.base}/locations/1")
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body["location"], 1)
+        self.assertTrue(body["linear"])
+        self.assertEqual(body["resources"], {"r1": {"width": 5, "height": 7}})
+        runs = {run["text"]: run for run in all_runs(body["blocks"]) if "text" in run}
+        self.assertEqual(runs["two"]["link"], {"location": 2, "block": 0})
+        self.assertEqual(runs["the web"]["url"], "https://example.com/")
+        self.assertIn(
+            {"type": "image", "resource": "r1", "alt": "Diagram"}, body["blocks"]
+        )
+
+    def test_missing_locations_and_other_formats_are_not_found(self):
+        for location in (0, 3, -1, 2**64):
+            with self.subTest(location=location):
+                response = request("GET", f"{self.base}/locations/{location}")
+                self.assertEqual(response.status_code, 404)
+        pdf_id = "c" * 64
+        with self.library.connect() as db, db:
+            db.execute(
+                "INSERT INTO books (id, title, pages) VALUES (?, 'A PDF', 1)", (pdf_id,)
+            )
+        for url in (
+            f"/api/books/{pdf_id}/epub/locations/1",
+            f"/api/books/{pdf_id}/epub/resources/r1",
+        ):
+            with self.subTest(url=url):
+                self.assertEqual(request("GET", url).status_code, 404)
+
+    def test_tampered_rows_are_rebuilt_from_the_allowlist(self):
+        hostile = [
+            {"type": ["script"], "text": "alert(1)"},
+            {"type": "html", "content": [{"text": "<img onerror=x>"}]},
+            {
+                "type": "paragraph",
+                "class": "x",
+                "onclick": "steal()",
+                "content": [
+                    {"text": "a", "url": "javascript:alert(1)"},
+                    {"text": "b", "url": "data:text/html,<script>"},
+                    {"text": "c", "link": {"location": 99, "block": 0}},
+                    {"text": "d", "link": {"location": True, "block": 0}},
+                    {"text": "e", "marks": ["em", "blink", "onclick", {}, []]},
+                    {"text": "f", "html": "<b>x</b>", "style": "color:red"},
+                    {"image": "r9"},
+                    {"image": "../../etc/passwd"},
+                    {"break": "yes"},
+                    "loose string",
+                ],
+            },
+            {"type": "image", "resource": "r2"},
+            {"type": "heading", "level": 99, "content": [{"text": "H"}]},
+            {
+                "type": "list",
+                "ordered": True,
+                "start": "1",
+                "labels": ["a."],
+                "items": [[{"type": "paragraph", "content": [{"text": "i"}]}], []],
+            },
+            {"type": "code", "text": 5},
+        ]
+        with self.library.connect() as db, db:
+            db.execute(
+                "UPDATE epub_locations SET content = ? WHERE book_id = ? AND location = 1",
+                (json.dumps(hostile), self.book["id"]),
+            )
+        content = request("GET", f"{self.base}/locations/1").json()
+        self.assertEqual(content["block_indices"], [2, 4, 5])
+        self.assertEqual(
+            content["blocks"],
+            [
+                {
+                    "type": "paragraph",
+                    "content": [
+                        {"text": "a"},
+                        {"text": "b"},
+                        {"text": "c"},
+                        {"text": "d"},
+                        {"text": "e", "marks": ["em"]},
+                        {"text": "f"},
+                    ],
+                },
+                {"type": "heading", "level": 2, "content": [{"text": "H"}]},
+                {
+                    "type": "list",
+                    "ordered": True,
+                    "items": [[{"type": "paragraph", "content": [{"text": "i"}]}], []],
+                    "start": 1,
+                },
+            ],
+        )
+
+    def test_unreadable_rows_serve_an_empty_location(self):
+        with self.library.connect() as db, db:
+            db.execute(
+                "UPDATE epub_locations SET content = '{not json' WHERE book_id = ?",
+                (self.book["id"],),
+            )
+        with self.assertLogs("backend.library", "WARNING"):
+            response = request("GET", f"{self.base}/locations/1")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["blocks"], [])
+
+    def test_images_are_served_with_their_checked_type_and_safe_headers(self):
+        response = request("GET", f"{self.base}/resources/r1")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.content, png(5, 7))
+        self.assertEqual(response.headers["content-type"], "image/png")
+        self.assertEqual(response.headers["cache-control"], "private, no-cache")
+        self.assertEqual(response.headers["x-content-type-options"], "nosniff")
+        self.assertEqual(
+            response.headers["cross-origin-resource-policy"], "same-origin"
+        )
+        policies = response.headers.get_list("content-security-policy")
+        self.assertIn("default-src 'none'; sandbox", policies)
+        self.assertIn("frame-ancestors 'none'", policies)
+
+    def test_only_known_resource_ids_are_served(self):
+        for resource in ("r2", "r0", "R1", "a.png", "..%2Fa.png", "r1.png"):
+            with self.subTest(resource=resource):
+                response = request("GET", f"{self.base}/resources/{resource}")
+                self.assertEqual(response.status_code, 404)
+
+    def test_a_changed_original_is_not_served(self):
+        changed = make_epub(
+            extra_files={"OEBPS/a.png": png(6, 7)},
+            extra_manifest='<item id="a" href="a.png" media-type="image/png"/>',
+        )
+        for content, message in (
+            (changed, "changed since import"),
+            (b"x", "Could not read"),
+        ):
+            self.library.book_path(self.book["id"], "epub").write_bytes(content)
+            with self.assertLogs("backend.library", "WARNING") as logs:
+                response = request("GET", f"{self.base}/resources/r1")
+            self.assertEqual(response.status_code, 404)
+            self.assertIn(message, logs.output[0])

@@ -883,6 +883,30 @@ class DocumentReader:
         return runs
 
 
+def raster_image(data: bytes) -> tuple[str, int, int] | None:
+    """(media type, width, height) for a PNG, JPEG, GIF or WebP within limits.
+
+    The type comes from the image data, never from a name or a manifest.
+    Only the header is read; nothing is decoded.
+    """
+    try:
+        with Image.open(BytesIO(data), formats=list(IMAGE_TYPES.values())) as picture:
+            actual, (width, height) = picture.format, picture.size
+    except UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError:
+        return None
+    media_type = next(
+        (name for name, kind in IMAGE_TYPES.items() if kind == actual), None
+    )
+    if (
+        media_type is None
+        or not 0 < width <= MAX_IMAGE_SIDE
+        or not 0 < height <= MAX_IMAGE_SIDE
+        or width * height > MAX_IMAGE_PIXELS
+    ):
+        return None
+    return media_type, width, height
+
+
 def code_lines(text: str) -> str:
     """Drop trailing spaces on each line, which only source layout adds."""
     return "\n".join(line.rstrip() for line in text.split("\n")).rstrip()
@@ -1070,26 +1094,11 @@ class EpubReader:
         if expected is None or not 0 <= self.archive.size(path) <= MAX_IMAGE_BYTES:
             # Missing (size -1), unlisted or oversized images are left out.
             return None
-        data = self.archive.read(path, MAX_IMAGE_BYTES)
-        try:
-            with Image.open(BytesIO(data)) as picture:
-                actual, (width, height) = picture.format, picture.size
-        except (
-            UnidentifiedImageError,
-            OSError,
-            ValueError,
-            Image.DecompressionBombError,
-        ):
+        checked = raster_image(self.archive.read(path, MAX_IMAGE_BYTES))
+        if checked is None or IMAGE_TYPES[checked[0]] != expected:
             return None
-        if (
-            actual != expected
-            or not 0 < width <= MAX_IMAGE_SIDE
-            or not 0 < height <= MAX_IMAGE_SIDE
-            or width * height > MAX_IMAGE_PIXELS
-        ):
-            return None
+        media_type, width, height = checked
         resource = f"r{len(self.resources) + 1}"
-        media_type = next(name for name, kind in IMAGE_TYPES.items() if kind == actual)
         self.resources.append((resource, path, media_type, width, height))
         self.images[path] = resource
         return resource

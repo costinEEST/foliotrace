@@ -15,7 +15,20 @@ from typing import BinaryIO
 from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 
-from backend.epub import LOCATION_VERSION, EpubBook, EpubReader, looks_like_epub
+from backend.epub import (
+    IMAGE_TYPES,
+    LOCATION_VERSION,
+    MAX_IMAGE_BYTES,
+    MAX_IMAGE_PIXELS,
+    MAX_IMAGE_SIDE,
+    Archive,
+    EpubBook,
+    EpubError,
+    EpubReader,
+    looks_like_epub,
+    raster_image,
+)
+from backend.epub_content import RESOURCE_ID, ContentCleaner
 from backend.ocr import OcrWord, PdfOcr, has_searchable_text
 
 OCR_LAYOUT_VERSION = 1
@@ -723,6 +736,91 @@ class Library:
                     )
                 ]
             }
+
+    def epub_location(self, book_id: str, location: int) -> dict | None:
+        """One EPUB location, rebuilt through the content boundary.
+
+        Returns the blocks and the size of each image they use, so the
+        reader can reserve space before the image arrives.
+        """
+        with self.connect() as db:
+            row = db.execute(
+                "SELECT epub_locations.linear, epub_locations.content, books.pages "
+                "FROM epub_locations JOIN books ON books.id = epub_locations.book_id "
+                "WHERE epub_locations.book_id = ? AND epub_locations.location = ? "
+                "AND books.format = 'epub'",
+                (book_id, location),
+            ).fetchone()
+            if row is None:
+                return None
+            sizes = {
+                resource["resource"]: (resource["width"], resource["height"])
+                for resource in db.execute(
+                    "SELECT resource, width, height FROM epub_resources "
+                    "WHERE book_id = ? AND width BETWEEN 1 AND ? "
+                    "AND height BETWEEN 1 AND ? AND width * height <= ?",
+                    (book_id, MAX_IMAGE_SIDE, MAX_IMAGE_SIDE, MAX_IMAGE_PIXELS),
+                )
+            }
+        try:
+            stored = json.loads(row["content"])
+        except ValueError, RecursionError:
+            logger.warning(
+                "Stored EPUB location %s of %s is unreadable.", location, book_id
+            )
+            stored = []
+        cleaner = ContentCleaner(row["pages"], sizes)
+        blocks, indices = [], []
+        for index, value in enumerate(stored if isinstance(stored, list) else []):
+            if (block := cleaner.block(value, 0)) is not None:
+                blocks.append(block)
+                indices.append(index)
+        return {
+            "location": location,
+            "linear": bool(row["linear"]),
+            "blocks": blocks,
+            "block_indices": indices,
+            "resources": {
+                resource: {"width": sizes[resource][0], "height": sizes[resource][1]}
+                for resource in cleaner.used
+            },
+        }
+
+    def epub_resource(self, book_id: str, resource: str) -> tuple[bytes, str] | None:
+        """An image of an EPUB book, read in place and checked again.
+
+        Only images validated at import have a resource id. The bytes are
+        read from the saved original and must still be the same type and
+        size, so a replaced or corrupted file cannot change what is served.
+        """
+        if not RESOURCE_ID.fullmatch(resource):
+            return None
+        with self.connect() as db:
+            row = db.execute(
+                "SELECT epub_resources.path, epub_resources.media_type, "
+                "epub_resources.width, epub_resources.height "
+                "FROM epub_resources JOIN books ON books.id = epub_resources.book_id "
+                "WHERE epub_resources.book_id = ? AND epub_resources.resource = ? "
+                "AND books.format = 'epub'",
+                (book_id, resource),
+            ).fetchone()
+        if row is None or row["media_type"] not in IMAGE_TYPES:
+            return None
+        try:
+            archive = Archive(self.book_path(book_id, "epub"))
+            try:
+                data = archive.read(row["path"], MAX_IMAGE_BYTES)
+            finally:
+                archive.close()
+        except EpubError, OSError:
+            logger.warning("Could not read image %s of book %s.", resource, book_id)
+            return None
+        if raster_image(data) != (row["media_type"], row["width"], row["height"]):
+            logger.warning(
+                "Image %s of book %s changed since import.", resource, book_id
+            )
+            return None
+        return data, row["media_type"]
 
     def import_book_events(
         self, stream: BinaryIO, filename: str, *, allow_epub: bool = True

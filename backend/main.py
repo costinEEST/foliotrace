@@ -26,6 +26,7 @@ from backend.answers import (
     stream_book,
     stream_from_passages,
 )
+from backend.epub import MAX_LOCATIONS
 from backend.hybrid import EvidenceSigner, Retrieval, ollama_retriever
 from backend.library import Library
 from backend.ocr import OcrWord
@@ -269,6 +270,31 @@ def get_pdf(book_id: BookId) -> FileResponse:
     if get_book(book_id)["format"] != "pdf":
         raise HTTPException(404, "This book is not a PDF.")
     return FileResponse(library.pdf_path(book_id), media_type="application/pdf")
+
+
+@app.get("/api/books/{book_id}/epub/locations/{location}")
+def get_epub_location(book_id: BookId, location: int) -> dict:
+    if not 1 <= location <= MAX_LOCATIONS or not (
+        content := library.epub_location(book_id, location)
+    ):
+        raise HTTPException(404, "Location not found.")
+    return content
+
+
+EPUB_RESOURCE_HEADERS = {
+    # The original archive can change on disk, so re-check it on later loads.
+    "Cache-Control": "private, no-cache",
+    "Content-Security-Policy": "default-src 'none'; sandbox",
+    "Cross-Origin-Resource-Policy": "same-origin",
+}
+
+
+@app.get("/api/books/{book_id}/epub/resources/{resource}")
+def get_epub_resource(book_id: BookId, resource: str) -> Response:
+    if (image := library.epub_resource(book_id, resource)) is None:
+        raise HTTPException(404, "Image not found.")
+    data, media_type = image
+    return Response(data, media_type=media_type, headers=EPUB_RESOURCE_HEADERS)
 
 
 @app.get("/api/books/{book_id}/history")
