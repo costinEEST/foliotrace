@@ -33,9 +33,12 @@ folder. Git is optional for this setup.
 
 | Operating system | How to start |
 | --- | --- |
-| macOS | Double-click **Start Foliotrace.command** in Finder. |
-| Windows | Double-click **Start Foliotrace.cmd** in Explorer. Missing tools are installed through [Winget](https://learn.microsoft.com/en-us/windows/package-manager/winget/). |
+| macOS | Double-click [LaunchFoliotrace.command](LaunchFoliotrace.command) in Finder. |
+| Windows | Double-click [LaunchFoliotrace.cmd](LaunchFoliotrace.cmd) in Explorer. Missing tools are installed through [Winget](https://learn.microsoft.com/en-us/windows/package-manager/winget/). |
 | Linux | Open a terminal in the extracted folder and run `sh scripts/setup.sh`. |
+
+From a terminal in the project folder, run `./LaunchFoliotrace.command` on
+macOS or `.\LaunchFoliotrace.cmd` on Windows.
 
 The launcher reuses compatible tools when available and installs missing uv,
 Node.js/npm, and Ollama. uv provides Python 3.14, then the app launcher builds
@@ -70,7 +73,7 @@ The shell launcher hands off to `scripts/local.py` once uv can provide Python;
 the Python launcher uses Node.js via `npx` to build the frontend.
 
 The Unix launchers have the executable bit set. If an archive or file copy
-lost that bit, run `chmod +x "Start Foliotrace.command" scripts/setup.sh` from
+lost that bit, run `chmod +x LaunchFoliotrace.command scripts/setup.sh` from
 the project folder, or run `sh scripts/setup.sh` directly. Windows runs the
 `.cmd` launcher through Explorer.
 

@@ -28,7 +28,7 @@ powershell.exe -NoProfile -STA -Command ^
     "$parent = (Get-Item -LiteralPath $parent).FullName; $project = Join-Path $parent 'Foliotrace'; if (Test-Path -LiteralPath $project) { throw 'Foliotrace already exists there. Open its launcher or choose another folder.' };" ^
     "$temp = Join-Path $parent ('.foliotrace-download-' + [guid]::NewGuid()); New-Item -Path $temp -ItemType Directory | Out-Null;" ^
     "try { $archive = Join-Path $temp 'source.zip'; Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/costinEEST/foliotrace/archive/refs/heads/main.zip' -OutFile $archive; if (Get-Command Expand-Archive -ErrorAction SilentlyContinue) { Expand-Archive -LiteralPath $archive -DestinationPath $temp } elseif (Get-Command tar.exe -ErrorAction SilentlyContinue) { tar.exe -xf $archive -C $temp; if ($LASTEXITCODE) { throw 'Could not extract the project ZIP.' } } else { throw 'Expand-Archive and tar.exe are unavailable.' }; $source = Join-Path $temp 'foliotrace-main'; if (-not (Test-Path -LiteralPath (Join-Path $source 'scripts/local.py')) -or -not (Test-Path -LiteralPath (Join-Path $source 'frontend/package.json'))) { throw 'The downloaded project is incomplete.' }; Move-Item -LiteralPath $source -Destination $project } finally { Remove-Item -LiteralPath $temp -Recurse -Force };" ^
-    "& (Join-Path $project 'Start Foliotrace.cmd'); exit $LASTEXITCODE"
+    "& (Join-Path $project 'LaunchFoliotrace.cmd'); exit $LASTEXITCODE"
 if not errorlevel 1 exit /b 0
 echo Could not finish the download or setup. Check access to GitHub. For a private repository, extract the ZIP downloaded while signed in.
 goto failed
@@ -52,6 +52,6 @@ echo Extract the entire project to a folder on your local drive before running s
 
 :failed
 echo.
-echo Setup did not finish. Check the message above, then reopen Start Foliotrace.cmd.
+echo Setup did not finish. Check the message above, then reopen LaunchFoliotrace.cmd.
 pause
 exit /b 1

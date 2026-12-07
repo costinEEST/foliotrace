@@ -97,7 +97,7 @@ trap 'rm -f "$status_file"' EXIT
     case "$(uname -s)" in
         Darwin) node_os=darwin ;;
         Linux) node_os=linux ;;
-        MINGW*|MSYS*|CYGWIN*) fail "On native Windows, double-click Start Foliotrace.cmd." ;;
+        MINGW*|MSYS*|CYGWIN*) fail "On native Windows, double-click LaunchFoliotrace.cmd." ;;
         *) fail "This installer supports macOS and Linux. See README.md for manual setup." ;;
     esac
     case "$(uname -m)" in

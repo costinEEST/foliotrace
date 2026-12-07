@@ -5,7 +5,8 @@ if [ -f "$installer" ]; then
     status=$?
 else
     installer=$(mktemp "${TMPDIR:-/tmp}/foliotrace-setup.XXXXXXXX") || exit 1
-    if curl -fLSs --retry 2 -o "$installer" +        https://raw.githubusercontent.com/costinEEST/foliotrace/main/scripts/setup.sh; then
+    if curl -fLSs --retry 2 -o "$installer" \
+        https://raw.githubusercontent.com/costinEEST/foliotrace/main/scripts/setup.sh; then
         sh "$installer" "$@"
         status=$?
     else
