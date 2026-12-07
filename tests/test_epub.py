@@ -3,6 +3,7 @@ import json
 import sqlite3
 import warnings
 import zipfile
+from contextlib import closing
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -1007,3 +1008,306 @@ class EpubContentBoundaryTests(TestCase):
                 response = request("GET", f"{self.base}/resources/r1")
             self.assertEqual(response.status_code, 404)
             self.assertIn(message, logs.output[0])
+
+
+# A small book with one topic per chapter, for retrieval and citation checks.
+TOPIC_CHAPTERS = [
+    (
+        "sched.xhtml",
+        '<h1 id="schedule">Scheduling</h1><span epub:type="pagebreak" title="12"/>'
+        "<p>The scheduler picks the runnable thread with the "
+        "lowest virtual runtime and preempts it when its time slice expires.</p>"
+        f"<p>{FILLER}</p>",
+    ),
+    (
+        "memory.xhtml",
+        "<h1>Virtual Memory</h1><p>Page tables translate virtual addresses; a "
+        "page fault loads the missing frame from swap.</p>"
+        "<ul><li>Translation lookaside buffers cache translations.</li>"
+        "<li>Huge pages reduce TLB pressure.</li></ul>"
+        f"<p>{FILLER}</p>",
+    ),
+    (
+        "sockets.xhtml",
+        "<h1>Sockets</h1><p>A listening socket accepts connections; each accepted "
+        "socket gets its own file descriptor.</p>"
+        f'<p>See <a href="sched.xhtml">scheduling</a>. {FILLER}</p>',
+    ),
+    (
+        "namespaces.xhtml",
+        "<h1>Namespaces</h1><p>Linux namespaces isolate process IDs, mounts and "
+        "network stacks for containers.</p>"
+        f"<p>{FILLER}</p>",
+    ),
+]
+
+
+class EpubRolloutTests(TestCase):
+    """Step 4 checks: mixed libraries, reimport, retrieval and citations."""
+
+    def setUp(self):
+        self.directory = Path(self.enterContext(TemporaryDirectory()))
+        self.library = Library(self.directory)
+        self.enterContext(patch("backend.main.library", self.library))
+        self.data = make_epub(
+            TOPIC_CHAPTERS,
+            nav='<nav epub:type="toc"><ol>'
+            + "".join(
+                f'<li><a href="{name}">{heading}</a></li>'
+                for (name, _), heading in zip(
+                    TOPIC_CHAPTERS,
+                    ("Scheduling", "Virtual Memory", "Sockets", "Namespaces"),
+                    strict=True,
+                )
+            )
+            + "</ol></nav>",
+            spine="".join(
+                f'<itemref idref="c{number}"/>' for number in range(len(TOPIC_CHAPTERS))
+            ),
+        )
+
+    def import_topics(self) -> dict:
+        return self.library.import_epub(BytesIO(self.data), "topics.epub")
+
+    def location_of(self, book_id: str, heading: str) -> int:
+        book = self.library.book(book_id)
+        assert book is not None
+        for location in range(1, book["pages"] + 1):
+            content = self.library.epub_location(book_id, location)
+            if content and any(
+                block.get("content") == [{"text": heading}]
+                for block in content["blocks"]
+            ):
+                return location
+        raise AssertionError(f"No location starts with {heading!r}.")
+
+    def test_an_existing_pdf_library_gains_an_epub_untouched(self):
+        pdf = "a" * 64
+        # A library written before EPUB support: no format column.
+        with closing(sqlite3.connect(self.directory / "library.sqlite3")) as db, db:
+            db.executescript(
+                "CREATE TABLE books (id TEXT PRIMARY KEY, title TEXT NOT NULL, "
+                "pages INTEGER NOT NULL);"
+                "CREATE TABLE reading_positions (book_id TEXT PRIMARY KEY, "
+                "page INTEGER NOT NULL);"
+                "CREATE TABLE question_history (id INTEGER PRIMARY KEY AUTOINCREMENT, "
+                "book_id TEXT NOT NULL, question TEXT NOT NULL, page INTEGER, "
+                "engine TEXT NOT NULL, claims TEXT NOT NULL);"
+                "CREATE VIRTUAL TABLE passages USING fts5(book_id UNINDEXED, "
+                "page UNINDEXED, section, body, tokenize='porter unicode61');"
+            )
+            db.execute("INSERT INTO books VALUES (?, 'Old PDF', 3)", (pdf,))
+            db.execute("INSERT INTO reading_positions VALUES (?, 2)", (pdf,))
+            db.execute(
+                "INSERT INTO question_history (book_id, question, page, engine, claims) "
+                "VALUES (?, 'Why?', NULL, 'PDF', '[]')",
+                (pdf,),
+            )
+            db.execute(
+                "INSERT INTO passages VALUES (?, 2, 'Intro', "
+                "'The scheduler appears in the PDF too.')",
+                (pdf,),
+            )
+        epub_book = self.import_topics()
+        books = {book["id"]: book for book in self.library.books()}
+        self.assertEqual(
+            (books[pdf]["format"], books[pdf]["last_page"], books[pdf]["pages"]),
+            ("pdf", 2, 3),
+        )
+        self.assertEqual(books[epub_book["id"]]["format"], "epub")
+        self.assertNotIn("contents", self.library.book(pdf))
+        self.assertEqual(len(self.library.question_history(pdf)), 1)
+        # Each book searches only its own passages.
+        self.assertEqual(
+            [hit["page"] for hit in self.library.find(pdf, "scheduler")["results"]],
+            [2],
+        )
+        self.assertEqual(
+            self.library.find(epub_book["id"], "appears in the PDF")["total"], 0
+        )
+        self.assertEqual(self.library.find(pdf, "lowest virtual runtime")["total"], 0)
+        self.assertEqual(
+            [
+                hit["page"]
+                for hit in self.library.find(epub_book["id"], "lowest virtual runtime")[
+                    "results"
+                ]
+            ],
+            [self.location_of(epub_book["id"], "Scheduling")],
+        )
+        self.assertTrue(self.library.delete_book(epub_book["id"]))
+        self.assertEqual([book["id"] for book in self.library.books()], [pdf])
+        self.assertEqual(self.library.find(pdf, "scheduler")["total"], 1)
+
+    def test_reimporting_the_same_file_keeps_links_history_and_position(self):
+        book = self.import_topics()
+        sockets = self.location_of(book["id"], "Sockets")
+        before = request(
+            "GET", f"/api/books/{book['id']}/epub/locations/{sockets}"
+        ).json()
+        request("PUT", f"/api/books/{book['id']}/position", json={"page": sockets})
+        request(
+            "POST",
+            f"/api/books/{book['id']}/history",
+            json={
+                "question": "What does accept return?",
+                "page": sockets,
+                "engine": "Ollama",
+                "claims": [{"text": "A new socket.", "pages": [sockets]}],
+            },
+        )
+        again = request(
+            "POST", "/api/books", files={"file": ("copy.epub", self.data)}
+        ).json()
+        self.assertEqual(again["id"], book["id"])
+        self.assertEqual(again["last_page"], sockets)
+        after = request(
+            "GET", f"/api/books/{book['id']}/epub/locations/{sockets}"
+        ).json()
+        self.assertEqual(after, before)
+        self.assertEqual(
+            [entry["page"] for entry in self.library.question_history(book["id"])],
+            [sockets],
+        )
+
+    def test_a_deleted_book_reimports_with_the_same_locations(self):
+        book = self.import_topics()
+
+        def snapshot() -> dict:
+            with self.library.connect() as db:
+                return {
+                    table: db.execute(
+                        f"SELECT * FROM {table} WHERE book_id = ? ORDER BY 2, 3",
+                        (book["id"],),
+                    ).fetchall()
+                    for table in (
+                        "epub_locations",
+                        "epub_anchors",
+                        "epub_contents",
+                        "epub_page_markers",
+                    )
+                }
+
+        before = {
+            table: [tuple(row) for row in rows] for table, rows in snapshot().items()
+        }
+        self.assertTrue(before["epub_page_markers"])
+        self.assertTrue(self.library.delete_book(book["id"]))
+        self.assertEqual(self.import_topics()["id"], book["id"])
+        after = {
+            table: [tuple(row) for row in rows] for table, rows in snapshot().items()
+        }
+        # Saved Markdown links (?book=…&page=N) open the same text.
+        self.assertEqual(after, before)
+
+    def test_questions_find_the_location_that_answers_them(self):
+        book = self.import_topics()
+        for question, heading in (
+            ("How does the scheduler pick the next thread?", "Scheduling"),
+            ("What happens on a page fault?", "Virtual Memory"),
+            ("What do huge pages reduce?", "Virtual Memory"),
+            ("What does a listening socket accept?", "Sockets"),
+            ("What do Linux namespaces isolate?", "Namespaces"),
+        ):
+            with self.subTest(question=question):
+                response = request(
+                    "POST", f"/api/books/{book['id']}/ask", json={"text": question}
+                ).json()
+                top = response["passages"][0]
+                self.assertEqual(top["page"], self.location_of(book["id"], heading))
+                self.assertEqual(top["section"], heading)
+                self.assertIn("evidence_token", response)
+
+    def test_location_scoped_questions_use_only_that_location(self):
+        book = self.import_topics()
+        memory = self.location_of(book["id"], "Virtual Memory")
+        response = request(
+            "POST",
+            f"/api/books/{book['id']}/ask",
+            json={"text": "Explain this list", "page": memory},
+        ).json()
+        self.assertTrue(response["passages"])
+        self.assertEqual(
+            {passage["page"] for passage in response["passages"]}, {memory}
+        )
+        text = "\n".join(passage["excerpt"] for passage in response["passages"])
+        # List items reach the evidence with their markers, in reading order.
+        self.assertIn("- Translation lookaside buffers cache translations.", text)
+        self.assertLess(text.index("Translation"), text.index("Huge pages"))
+
+    def test_internal_links_and_contents_point_at_real_blocks(self):
+        book = self.import_topics()
+        response = request("GET", f"/api/books/{book['id']}").json()
+        scheduling = self.location_of(book["id"], "Scheduling")
+        first = response["contents"][0]
+        self.assertEqual(
+            (first["title"], first["location"]), ("Scheduling", scheduling)
+        )
+        sockets = self.location_of(book["id"], "Sockets")
+        content = self.library.epub_location(book["id"], sockets)
+        links = [
+            run["link"]
+            for block in content["blocks"]
+            for run in block.get("content", [])
+            if "link" in run
+        ]
+        self.assertEqual(links, [{"location": scheduling, "block": 0}])
+        self.assertEqual(len(response["contents"]), len(TOPIC_CHAPTERS))
+        for entry in response["contents"]:
+            with self.subTest(entry=entry["title"]):
+                target = self.library.epub_location(book["id"], entry["location"])
+                self.assertIn(entry["block"], target["block_indices"])
+
+    def test_semantic_index_covers_every_location(self):
+        from backend.semantic_index import SemanticIndexer
+
+        class Embeddings:
+            def digest(self) -> str:
+                return "sha256:fake"
+
+            def embed(self, texts: list[str]) -> list[list[float]]:
+                return [[1.0, float(len(text)), 0.5] for text in texts]
+
+        book = self.import_topics()
+        indexer = SemanticIndexer(self.library, Embeddings(), "fake:1")
+        indexer.set_enabled(True)
+        indexer.build(book["id"])
+        self.assertTrue(indexer.work_once())
+        self.assertFalse(indexer.work_once())
+        status = indexer.status(book["id"])
+        assert status is not None
+        self.assertEqual(status["status"], "complete")
+        with self.library.connect() as db:
+            pages = {
+                row[0]
+                for row in db.execute(
+                    "SELECT DISTINCT page FROM semantic_vectors WHERE book_id = ?",
+                    (book["id"],),
+                )
+            }
+        self.assertEqual(pages, set(range(1, book["pages"] + 1)))
+
+    def test_file_names_are_not_used_as_image_descriptions(self):
+        from backend.epub_content import ContentCleaner
+
+        cleaner = ContentCleaner(1, {"r1": (4, 3)})
+        blocks = cleaner.blocks(
+            [
+                {"type": "image", "resource": "r1", "alt": "1.png"},
+                {"type": "image", "resource": "r1", "alt": " cover_image.JPEG "},
+                {"type": "image", "resource": "r1", "alt": "Figure 1.png shows a cell"},
+                {
+                    "type": "paragraph",
+                    "content": [
+                        {"image": "r1", "alt": "icon.svg"},
+                        {"image": "r1", "alt": "   "},
+                        {"text": "x"},
+                    ],
+                },
+            ]
+        )
+        self.assertEqual(
+            [block.get("alt") for block in blocks[:3]],
+            ["", "", "Figure 1.png shows a cell"],
+        )
+        self.assertEqual(blocks[3]["content"][:2], [{"image": "r1", "alt": ""}] * 2)

@@ -75,3 +75,23 @@ test('repeated page citations stay distinct and page labels cannot break referen
   assert.match(markdown, /^See both pages\. \[1\], \[2\]$/m);
   assert.ok(markdown.includes('"Page \\"A\\\\B\\" page 40"'));
 });
+
+test('EPUB answers cite locations whose links open the same location', () => {
+  const markdown = answerMarkdown({
+    book: 'C Programming',
+    question: 'Why are zombie processes dangerous?',
+    claims: [{ text: 'They hold process table entries.', pages: [312, 313] }],
+    page: 312,
+    pageTitle: page => `location ${page}`,
+    section: () => 'Zombie Process',
+    link: page => `http://127.0.0.1:8000/?book=${'a'.repeat(64)}&page=${page}`,
+  });
+  assert.match(markdown, /^From \*C Programming\*, about location 312\.$/m);
+  assert.match(markdown, /^1\. \[Location 312\]\(<http:\/\/127\.0\.0\.1:8000\/\?book=a{64}&page=312>\) · Zombie Process$/m);
+  // Each reference link carries the location back to the app.
+  const links = [...markdown.matchAll(/^\[(\d)\]: <([^>]+)> "([^"]+)"$/gm)];
+  assert.deepEqual(
+    links.map(([, number, url, title]) => [number, new URL(url).searchParams.get('page'), title]),
+    [['1', '312', 'Location 312'], ['2', '313', 'Location 313']],
+  );
+});

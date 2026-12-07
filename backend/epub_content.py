@@ -21,6 +21,18 @@ MAX_BLOCK_INDEX = 1_000_000
 MAX_LIST_START = 1_000_000
 
 
+# Some books put the image's file name in alt, which tells a screen reader
+# nothing; such an image is treated as having no description.
+FILE_NAME_ALT = re.compile(r"[\w.-]+\.(?:png|jpe?g|gif|webp|svg|bmp|tiff?)", re.I)
+
+
+def clean_alt(value: object) -> str:
+    if not isinstance(value, str):
+        return ""
+    text = value.strip()
+    return "" if FILE_NAME_ALT.fullmatch(text) else text
+
+
 def is_int(value: object, low: int, high: int) -> bool:
     return type(value) is int and low <= value <= high
 
@@ -136,11 +148,10 @@ class ContentCleaner:
             resource = self.resource(value.get("resource"))
             if resource is None:
                 return None
-            alt = value.get("alt")
             return {
                 "type": "image",
                 "resource": resource,
-                "alt": alt if isinstance(alt, str) else "",
+                "alt": clean_alt(value.get("alt")),
             }
         if kind == "rule":
             return {"type": "rule"}
@@ -157,10 +168,7 @@ class ContentCleaner:
                 runs.append({"break": True})
             elif "image" in raw:
                 if resource := self.resource(raw["image"]):
-                    alt = raw.get("alt")
-                    runs.append(
-                        {"image": resource, "alt": alt if isinstance(alt, str) else ""}
-                    )
+                    runs.append({"image": resource, "alt": clean_alt(raw.get("alt"))})
             elif isinstance(text := raw.get("text"), str) and text:
                 run: dict = {"text": text}
                 marks = raw.get("marks")
