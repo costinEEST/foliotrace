@@ -4,6 +4,9 @@ Run these commands from the repository root. Start with the Python setup in
 [Manual setup](../README.md#manual-setup). The commands below use a macOS or
 Linux shell.
 
+For EPUBs, see the [EPUB retrieval benchmark](epub-retrieval-evaluation.md),
+which uses a synthetic book stored in the repository.
+
 ## Prepare a scratch library
 
 Use the same 670-page copy of *Effective Python, 3rd Edition* as the benchmark.

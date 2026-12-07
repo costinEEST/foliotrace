@@ -541,6 +541,17 @@ The reader questions deliberately avoid the book's terms, so this is a stress
 test on one book. A hit means an item page was retrieved. It does not measure
 whether the answer engine used the right passage or gave a correct answer.
 
+#### Evaluate EPUB retrieval
+
+The [EPUB retrieval benchmark](docs/epub-retrieval-evaluation.md) uses a
+synthetic, public-domain book in the repository, so it needs no copy of a
+commercial book. It measures BM25 and, when the embedding model is installed,
+the app's hybrid retrieval on the same questions.
+
+```sh
+uv run --locked python -m backend.evaluate_epub_retrieval --no-hybrid
+```
+
 #### Compare keyword, embedding, and hybrid retrieval
 
 See the [retrieval evaluation guide](docs/retrieval-evaluation.md) for the full
