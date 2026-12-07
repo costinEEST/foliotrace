@@ -8,7 +8,8 @@
   import { findPublisherPage, pageChoices, publisherPages, type PageLookup, type PageMarker } from './page-markers';
   import EpubReader from './EpubReader.svelte';
   import type { LinkTarget } from './epub-content';
-  import PdfReader, { type OutlineItem } from './PdfReader.svelte';
+  // Type only: the PDF reader and PDF.js load when the first PDF opens.
+  import type { OutlineItem } from './PdfReader.svelte';
   import QuestionDictation from './QuestionDictation.svelte';
 
   type BookFormat = 'pdf' | 'epub';
@@ -171,6 +172,33 @@
   let request = 0;
   let isEpub = $derived(book?.format === 'epub');
   let pdfUrl = $derived(book && !isEpub ? `/api/books/${book.id}/pdf` : '');
+  // The PDF reader and PDF.js are a separate chunk, loaded the first time a
+  // PDF is opened, so a session with only EPUBs never downloads them.
+  type PdfReaderComponent = typeof import('./PdfReader.svelte').default;
+  let PdfReader = $state.raw<PdfReaderComponent>();
+  let pdfReaderLoad: Promise<void> | undefined;
+  let pdfReaderFailed = $state(false);
+
+  function loadPdfReader() {
+    pdfReaderFailed = false;
+    pdfReaderLoad ??= import('./PdfReader.svelte').then(module => { PdfReader = module.default; }, () => {
+      // Release the in-flight promise so a transient failure can be retried.
+      pdfReaderLoad = undefined;
+      pdfReaderFailed = true;
+    });
+    return pdfReaderLoad;
+  }
+
+  function retryPdfReader() {
+    // The failed-state buttons disappear while the next attempt is pending.
+    document.getElementById('reader-title')?.focus();
+    void loadPdfReader();
+  }
+
+  // Whichever book is open when the chunk arrives is the one it shows.
+  $effect(() => {
+    if (pdfUrl && !PdfReader) void loadPdfReader();
+  });
   /** "page" or "location", for sentences about the current book. */
   let unit = $derived(isEpub ? 'location' : 'page');
   let currentSection = $derived(sectionOf(page, epubTarget?.block));
@@ -1536,9 +1564,21 @@
                   target={epubTarget} linkHref={(target) => pageLink(target.location, target.block)} onnavigate={followEpubLink} />
               {/key}
             {:else}
-              {#key pdfUrl}
-                <PdfReader url={pdfUrl} {page} {anchors} marks={findMarks} onoutline={(items) => { outline = items; }} />
-              {/key}
+              {#if PdfReader}
+                {#key pdfUrl}
+                  <PdfReader url={pdfUrl} {page} {anchors} marks={findMarks} onoutline={(items) => { outline = items; }} />
+                {/key}
+              {:else if pdfReaderFailed}
+                <div class="notice error reader-load-error">
+                  <p role="alert">The PDF reader couldn’t be loaded. Try again, or reload the app if Foliotrace was rebuilt.</p>
+                  <div class="button-row">
+                    <button type="button" onclick={retryPdfReader}>Try again</button>
+                    <button type="button" onclick={() => location.reload()}>Reload app</button>
+                  </div>
+                </div>
+              {:else}
+                <p class="reader-loading hint" role="status"><span class="spinner" aria-hidden="true"></span>Loading the PDF reader…</p>
+              {/if}
             {/if}
           </div>
         </section>

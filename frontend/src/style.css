@@ -369,6 +369,8 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .page-meta { display: flex; gap: 0.75rem; margin: 0; min-inline-size: 0; flex: 1 1 10rem; color: var(--muted); font-size: 0.9rem; }
 .section-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .reader-actions { display: flex; gap: 0.35rem; margin-inline-start: auto; }
+.reader-loading { display: flex; align-items: center; gap: 0.5rem; margin: 1rem; }
+.reader-load-error { margin: 1rem; }
 .publisher-jump input { inline-size: 4.5rem; }
 .page-meta > .publisher-range:first-child,
 .publisher-choice { overflow-wrap: anywhere; white-space: normal; }
