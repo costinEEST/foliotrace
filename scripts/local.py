@@ -93,9 +93,6 @@ def report():
         else "missing"
     )
     print(f"Ollama model {MODEL}: {state}")
-    print(
-        "Use check --probe with Ollama running to verify structured generation and CPU/GPU placement."
-    )
 
 
 def probe():
@@ -408,6 +405,10 @@ def main():
             report()
             if args.probe:
                 probe()
+            else:
+                print(
+                    "Use check --probe with Ollama running to verify structured generation and CPU/GPU placement."
+                )
         else:
             start(
                 args.port,
@@ -425,4 +426,7 @@ def main():
 
 
 if __name__ == "__main__":
+    # Keep launcher messages in order with subprocess output when piped to tee.
+    sys.stdout.reconfigure(line_buffering=True)
+    sys.stderr.reconfigure(line_buffering=True)
     sys.exit(main())
