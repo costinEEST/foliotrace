@@ -2,6 +2,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 import sqlite3
 from collections.abc import AsyncGenerator, Awaitable, Iterator
 from contextlib import aclosing, asynccontextmanager, suppress
@@ -9,7 +10,7 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import FastAPI, File, HTTPException, Query, Request, UploadFile
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, StringConstraints
 from pypdf.errors import PdfReadError
@@ -506,6 +507,32 @@ async def answer(book_id: BookId, question: Question) -> StreamingResponse:
     return AnswerStreamResponse(events())
 
 
+class FrontendFiles(StaticFiles):
+    """Serve the built frontend so a rebuild shows up on the next load.
+
+    Revalidate entry points and public files. Vite's generated assets use
+    versioned filenames and can be reused across page loads and rebuilds.
+    """
+
+    def file_response(
+        self,
+        full_path: str | os.PathLike[str],
+        stat_result: os.stat_result,
+        scope: Scope,
+        status_code: int = 200,
+    ) -> Response:
+        path = Path(full_path)
+        fingerprinted = (
+            path.parent.name == "assets"
+            and re.search(r"-[A-Za-z0-9_-]{8}\.[^.]+$", path.name) is not None
+        )
+        response = super().file_response(full_path, stat_result, scope, status_code)
+        response.headers["cache-control"] = (
+            "public, max-age=31536000, immutable" if fingerprinted else "no-cache"
+        )
+        return response
+
+
 dist = ROOT / "frontend" / "dist"
 if dist.is_dir():
-    app.mount("/", StaticFiles(directory=dist, html=True), name="frontend")
+    app.mount("/", FrontendFiles(directory=dist, html=True), name="frontend")

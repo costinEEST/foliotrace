@@ -262,6 +262,32 @@ class SettingsTests(TestCase):
             response.headers["content-security-policy"], "frame-ancestors 'none'"
         )
 
+    def test_frontend_page_revalidates_and_hashed_assets_are_cached(self):
+        dist = Path(self.enterContext(TemporaryDirectory()))
+        (dist / "assets").mkdir()
+        (dist / "index.html").write_text("<!doctype html>")
+        (dist / "assets" / "index-AbC12_d3.css").write_text("body{}")
+        (dist / "assets" / "theme.css").write_text("body{}")
+        (dist / "logo.svg").write_text("<svg/>")
+        app = FastAPI()
+        app.mount("/", main.FrontendFiles(directory=dist, html=True))
+        for url, expected in (
+            ("/", "no-cache"),
+            ("/index.html", "no-cache"),
+            ("/logo.svg", "no-cache"),
+            ("/assets/theme.css", "no-cache"),
+            ("/assets/index-AbC12_d3.css", "public, max-age=31536000, immutable"),
+        ):
+            with self.subTest(url=url):
+                response = request(app, "GET", url)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.headers["cache-control"], expected)
+                revalidated = request(
+                    app, "GET", url, headers={"If-None-Match": response.headers["etag"]}
+                )
+                self.assertEqual(revalidated.status_code, 304)
+                self.assertEqual(revalidated.headers["cache-control"], expected)
+
     def test_duplicate_origin_is_refused(self):
         response = request(
             small_app(),
