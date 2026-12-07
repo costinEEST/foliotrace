@@ -349,8 +349,8 @@ def populate_passage_table(db: sqlite3.Connection, table: str, book_id: str) -> 
 
 
 OVERVIEW_QUESTION = re.compile(
-    r"(?:(?:hi|hello|hey) )?(?:(?:what is (?:this|the) (?:book|pdf) about)"
-    r"|(?:summari[sz]e|give me an overview of) (?:this|the) (?:book|pdf))(?: please)?"
+    r"(?:(?:hi|hello|hey) )?(?:(?:what is (?:this|the) (?:book|pdf|epub) about)"
+    r"|(?:summari[sz]e|give me an overview of) (?:this|the) (?:book|pdf|epub))(?: please)?"
 )
 
 
@@ -586,6 +586,16 @@ class Library:
             return json.loads(row["words"]) if row else []
 
     def author_evidence(self, book_id: str) -> tuple[str, int | None] | None:
+        """The author metadata and the first early page or location naming it."""
+        with self.connect() as db:
+            row = db.execute(
+                "SELECT epub_books.creators FROM books JOIN epub_books "
+                "ON epub_books.book_id = books.id "
+                "WHERE books.id = ? AND books.format = 'epub'",
+                (book_id,),
+            ).fetchone()
+        if row is not None:
+            return self.epub_author_evidence(book_id, row["creators"])
         try:
             with self.pdf_path(book_id).open("rb") as source:
                 reader = PdfReader(source)
@@ -611,6 +621,36 @@ class Library:
                 return author, None
         except OSError, PdfReadError:
             return None
+
+    def epub_author_evidence(
+        self, book_id: str, stored: str
+    ) -> tuple[str, int | None] | None:
+        try:
+            creators = json.loads(stored)
+        except ValueError:
+            return None
+        names = [
+            " ".join(name.split())
+            for name in (creators if isinstance(creators, list) else [])
+            if isinstance(name, str)
+            and name.strip()
+            and name.strip().casefold() not in {"unknown", "anonymous", "n/a"}
+        ]
+        if not names:
+            return None
+        author = " and ".join(names) if len(names) == 2 else ", ".join(names)
+        pattern = re.compile(
+            rf"(?<!\w){re.escape(author.removesuffix('.'))}(?!\w)", re.I
+        )
+        with self.connect() as db:
+            for passage in db.execute(
+                "SELECT page, body FROM passages WHERE book_id = ? AND page <= 6 "
+                "ORDER BY page",
+                (book_id,),
+            ):
+                if pattern.search(" ".join(passage["body"].split())):
+                    return author, passage["page"]
+        return author, None
 
     # The last page read, or null for a book that hasn't been opened yet.
     BOOK_COLUMNS = (
@@ -727,7 +767,7 @@ class Library:
             ).fetchone()
             if row is None:
                 return None
-            return dict(row) | {
+            book: dict = dict(row) | {
                 "labels": [
                     r[0]
                     for r in db.execute(
@@ -736,6 +776,46 @@ class Library:
                     )
                 ]
             }
+            if book["format"] == "epub":
+                book |= self.epub_navigation(db, book_id, row["pages"])
+            return book
+
+    @staticmethod
+    def epub_navigation(db: sqlite3.Connection, book_id: str, locations: int) -> dict:
+        """Contents entries and authors of an EPUB, as the reader shows them.
+
+        Entries whose target is missing or outside the book are left out;
+        their titles stay in the search index.
+        """
+        creators = db.execute(
+            "SELECT creators FROM epub_books WHERE book_id = ?", (book_id,)
+        ).fetchone()
+        try:
+            names = json.loads(creators["creators"]) if creators else []
+        except ValueError:
+            names = []
+        return {
+            "creators": [
+                name for name in names if isinstance(name, str) and name.strip()
+            ]
+            if isinstance(names, list)
+            else [],
+            "contents": [
+                {
+                    "title": entry["title"],
+                    "depth": min(entry["depth"], 2),
+                    "location": entry["location"],
+                    "block": entry["block"],
+                }
+                for entry in db.execute(
+                    "SELECT depth, title, location, block FROM epub_contents "
+                    "WHERE book_id = ? AND location BETWEEN 1 AND ? "
+                    "AND block >= 0 ORDER BY position",
+                    (book_id, locations),
+                )
+                if entry["title"].strip()
+            ],
+        }
 
     def epub_location(self, book_id: str, location: int) -> dict | None:
         """One EPUB location, rebuilt through the content boundary.

@@ -1,5 +1,6 @@
 <script lang="ts" module>
-  export type OutlineItem = { title: string; page: number; depth: number };
+  // `block` is set for EPUB Contents entries: the block to scroll to.
+  export type OutlineItem = { title: string; page: number; depth: number; block?: number };
 </script>
 
 <script lang="ts">

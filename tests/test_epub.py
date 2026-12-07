@@ -725,18 +725,119 @@ class EpubRouteTests(TestCase):
         self.library = Library(self.directory)
         self.enterContext(patch("backend.main.library", self.library))
 
-    def test_both_import_routes_detect_and_hold_back_epubs(self):
+    def test_both_import_routes_detect_epubs_from_their_bytes(self):
         data = make_epub()
         response = request("POST", "/api/books", files={"file": ("book.pdf", data)})
-        self.assertEqual(response.status_code, 422)
-        self.assertIn("EPUB import is not available yet", response.json()["detail"])
-        response = request(
-            "POST", "/api/books/import", files={"file": ("book.pdf", data)}
-        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["format"], "epub")
+        other = make_epub([("ch1.xhtml", f"<h1>Other</h1><p>{FILLER}</p>")])
+        response = request("POST", "/api/books/import", files={"file": ("book", other)})
         events = [json.loads(line) for line in response.text.splitlines()]
-        self.assertEqual(events[-1]["type"], "error")
-        self.assertIn("EPUB import is not available yet", events[-1]["message"])
-        self.assertEqual(self.library.books(), [])
+        self.assertEqual(events[0]["unit"], "sections")
+        self.assertEqual(events[-1]["type"], "complete")
+        self.assertEqual(events[-1]["book"]["format"], "epub")
+        self.assertEqual(len(self.library.books()), 2)
+
+    def test_book_response_has_contents_and_creators(self):
+        data = make_epub(
+            [
+                ("ch1.xhtml", f'<h1>One</h1><p>{FILLER}</p><h2 id="s">Part</h2>'),
+                ("ch2.xhtml", f"<h1>Two</h1><p>{FILLER}</p>"),
+            ],
+            nav='<nav epub:type="toc"><ol><li><a href="ch1.xhtml">One</a><ol>'
+            '<li><a href="ch1.xhtml#s">Part</a></li></ol></li>'
+            '<li><a href="ch2.xhtml">Two</a></li>'
+            '<li><a href="gone.xhtml">Missing</a></li></ol></nav>',
+        )
+        book = self.library.import_epub(BytesIO(data), "book.epub")
+        response = request("GET", f"/api/books/{book['id']}").json()
+        self.assertEqual(response["creators"], ["Ada Lovelace", "Charles Babbage"])
+        contents = response["contents"]
+        self.assertEqual(
+            [(entry["title"], entry["depth"]) for entry in contents],
+            [("One", 0), ("Part", 1), ("Two", 0)],
+        )
+        part = contents[1]
+        location = request(
+            "GET", f"/api/books/{book['id']}/epub/locations/{part['location']}"
+        ).json()
+        index = location["block_indices"].index(part["block"])
+        self.assertEqual(location["blocks"][index]["content"], [{"text": "Part"}])
+
+    def test_the_original_epub_downloads_as_an_attachment(self):
+        data = make_epub()
+        book = self.library.import_epub(BytesIO(data), "book.epub")
+        self.library.rename_book(book["id"], 'A/B: "C"?')
+        response = request("GET", f"/api/books/{book['id']}/epub")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.content, data)
+        self.assertEqual(response.headers["content-type"], "application/epub+zip")
+        self.assertEqual(
+            response.headers["content-disposition"],
+            "attachment; filename*=utf-8''A%20B%20C.epub",
+        )
+        with sqlite3.connect(self.directory / "library.sqlite3") as db:
+            db.execute(
+                "INSERT INTO books (id, title, pages) VALUES (?, 'P', 1)", ("b" * 64,)
+            )
+        db.close()
+        self.assertEqual(request("GET", f"/api/books/{'b' * 64}/epub").status_code, 404)
+
+    def test_answers_name_locations_and_epub_metadata(self):
+        book = self.library.import_epub(BytesIO(make_epub()), "book.epub")
+        count = book["pages"]
+        unit = "location" if count == 1 else "locations"
+        for question, text in (
+            (
+                "How many locations does this book have?",
+                f"This EPUB has {count} {unit} in Foliotrace.",
+            ),
+            (
+                "How many pages does the EPUB have?",
+                "A reflowable EPUB has no fixed page count",
+            ),
+            (
+                "Who is the author?",
+                "The EPUB lists Ada Lovelace and Charles Babbage in its author metadata.",
+            ),
+        ):
+            with self.subTest(question=question):
+                response = request(
+                    "POST", f"/api/books/{book['id']}/ask", json={"text": question}
+                )
+                self.assertIn(text, response.json()["claims"][0]["text"])
+        response = request(
+            "POST",
+            f"/api/books/{book['id']}/ask?browser=true",
+            json={"text": "What do decorators wrap here?", "page": 1},
+        )
+        self.assertIn(
+            "from EPUB location 1", response.json()["browser_prompt"]["instructions"]
+        )
+        response = request(
+            "POST",
+            f"/api/books/{book['id']}/ask",
+            json={"text": "Why?", "page": count + 1},
+        )
+        self.assertEqual(
+            response.json()["detail"], "EPUB location is outside this book."
+        )
+        response = request(
+            "POST",
+            f"/api/books/{book['id']}/history",
+            json={
+                "question": "Who?",
+                "engine": "EPUB",
+                "claims": [{"text": "x", "pages": [1]}],
+            },
+        )
+        self.assertEqual(response.status_code, 201)
+        response = request(
+            "PUT", f"/api/books/{book['id']}/position", json={"page": count + 1}
+        )
+        self.assertEqual(
+            response.json()["detail"], "EPUB location is outside this book."
+        )
 
     def test_the_pdf_endpoint_refuses_an_epub_book(self):
         book = self.library.import_epub(BytesIO(make_epub()), "book.epub")

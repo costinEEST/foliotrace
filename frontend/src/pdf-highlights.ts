@@ -1,4 +1,5 @@
 import { Util, type PDFPageProxy, type PageViewport } from 'pdfjs-dist';
+import { normalize, uniqueMatch } from './text-match';
 
 type TextContent = Awaited<ReturnType<PDFPageProxy['getTextContent']>>;
 
@@ -34,32 +35,6 @@ export function ocrHighlights(words: OcrWord[], anchors: string[]): PassageHighl
   return [...selected].map(([, left, top, width, height]) => ({
     left: left * 100, top: top * 100, width: width * 100, height: height * 100, angle: 0,
   }));
-}
-
-function normalize(text: string): string {
-  return text.normalize('NFKC').toLowerCase()
-    .replace(/[‘’]/g, "'")
-    .replace(/[“”]/g, '"')
-    .replace(/\u00ad|\s/g, '');
-}
-
-function uniqueMatch(text: string, anchor: string): [number, number] | undefined {
-  const clean = anchor.trim().replace(/^…\s*|\s*…$/g, '');
-  const words = clean.split(/\s+/);
-  const candidates = [clean];
-  // Text extractors can disagree across paragraphs. A unique multi-word
-  // fragment still locates the passage without guessing from a single keyword.
-  for (let start = 0; start + 10 <= words.length; start += 6) {
-    candidates.push(words.slice(start, start + 10).join(' '));
-  }
-  for (const candidate of candidates) {
-    const term = normalize(candidate);
-    if (term.length < 8) continue;
-    const start = text.indexOf(term);
-    if (start !== -1 && text.indexOf(term, start + 1) === -1) {
-      return [start, start + term.length];
-    }
-  }
 }
 
 export function passageHighlights(

@@ -105,7 +105,8 @@
     loading={early ? 'eager' : 'lazy'} decoding="async" />
 {/snippet}
 
-<!-- Runs are written on one line: template whitespace would add spaces. -->
-{#snippet runsView(runs: Run[], early: boolean)}{#each runs as run, index (index)}{#if 'break' in run}<br />{:else if 'image' in run}{@render imageView(run.image, run.alt, undefined, early, 'epub-inline-image')}{:else if run.link}{@const target = run.link}<a href={linkHref(target)} onclick={(event) => follow(event, target)}>{@render marked(run, 0)}</a>{:else if run.url}<a href={run.url} target="_blank" rel="noopener noreferrer nofollow">{@render marked(run, 0)}</a>{:else}{@render marked(run, 0)}{/if}{/each}{/snippet}
+<!-- Runs are written on one line: template whitespace would add spaces.
+     A link around spaces only would be an empty link, so it stays text. -->
+{#snippet runsView(runs: Run[], early: boolean)}{#each runs as run, index (index)}{#if 'break' in run}<br />{:else if 'image' in run}{@render imageView(run.image, run.alt, undefined, early, 'epub-inline-image')}{:else if run.link && run.text.trim()}{@const target = run.link}<a href={linkHref(target)} onclick={(event) => follow(event, target)}>{@render marked(run, 0)}</a>{:else if run.url && run.text.trim()}<a href={run.url} target="_blank" rel="noopener noreferrer nofollow">{@render marked(run, 0)}</a>{:else}{@render marked(run, 0)}{/if}{/each}{/snippet}
 
 {#snippet marked(run: TextRun, index: number)}{@const mark = run.text.trim() ? run.marks?.[index] : undefined}{#if mark === 'em'}<em>{@render marked(run, index + 1)}</em>{:else if mark === 'strong'}<strong>{@render marked(run, index + 1)}</strong>{:else if mark === 'code'}<code>{@render marked(run, index + 1)}</code>{:else if mark === 'sup'}<sup>{@render marked(run, index + 1)}</sup>{:else if mark === 'sub'}<sub>{@render marked(run, index + 1)}</sub>{:else}{run.text}{/if}{/snippet}

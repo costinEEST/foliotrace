@@ -5,11 +5,16 @@
   import LibraryDrawer from './LibraryDrawer.svelte';
   import { draftClaims, ndjson } from './answer-stream';
   import { answerMarkdown } from './markdown';
+  import EpubReader from './EpubReader.svelte';
+  import type { LinkTarget } from './epub-content';
   import PdfReader, { type OutlineItem } from './PdfReader.svelte';
   import QuestionDictation from './QuestionDictation.svelte';
 
-  type Book = { id: string; title: string; pages: number; last_page: number | null };
-  type OpenBook = Book & { labels: (string | null)[] };
+  type BookFormat = 'pdf' | 'epub';
+  // For an EPUB, `pages` counts its locations and `last_page` is a location.
+  type Book = { id: string; title: string; pages: number; format: BookFormat; last_page: number | null };
+  type ContentsEntry = { title: string; depth: number; location: number; block: number };
+  type OpenBook = Book & { labels: (string | null)[]; contents?: ContentsEntry[]; creators?: string[] };
   type Passage = { page: number; section: string; excerpt: string; anchors?: string[] };
   // `snippet` marks matched words with U+0002 and U+0003.
   type FindResult = { page: number; section: string; passage: string; snippet: string };
@@ -24,7 +29,8 @@
     id: number;
     question: string;
     page: number | null;
-    engine: ModelEngine | 'PDF';
+    /** 'PDF' and 'EPUB' mark answers read directly from the book. */
+    engine: ModelEngine | 'PDF' | 'EPUB';
     claims: Claim[];
   };
   type PendingAnswer = {
@@ -38,6 +44,7 @@
   type Retrieval = { method: 'hybrid' | 'bm25'; fallback: string | null; message: string | null };
   type ImportEvent =
     | { type: 'pages'; processed: number; total: number }
+    | { type: 'progress'; unit: string; processed: number; total: number }
     | { type: 'saving' }
     | { type: 'complete'; book: OpenBook }
     | { type: 'error'; message: string };
@@ -72,6 +79,8 @@
   let pendingPosition: { id: string; page: number } | undefined;
   let positionTimer: ReturnType<typeof setTimeout> | undefined;
   let anchors = $state<string[]>([]);
+  /** The EPUB block to scroll to; a new object scrolls again. */
+  let epubTarget = $state<{ block: number }>();
   let findQuery = $state('');
   let findResults = $state<FindResult[]>();
   let findStatus = $state('');
@@ -129,7 +138,7 @@
   let deleting = $state(false);
   let libraryStatus = $state('');
   let deleteDialog: HTMLDialogElement;
-  let deleteTarget = $state<{ id: string; title: string; answerCount: number }>();
+  let deleteTarget = $state<{ id: string; title: string; format: BookFormat; answerCount: number }>();
   let historyProblem = $state('');
   let historyStatus = $state('');
   let deletingAnswer = $state<number>();
@@ -150,8 +159,11 @@
   let answerAbort: AbortController | undefined;
   let error = $state('');
   let request = 0;
-  let pdfUrl = $derived(book ? `/api/books/${book.id}/pdf` : '');
-  let currentSection = $derived(sectionOf(page));
+  let isEpub = $derived(book?.format === 'epub');
+  let pdfUrl = $derived(book && !isEpub ? `/api/books/${book.id}/pdf` : '');
+  /** "page" or "location", for sentences about the current book. */
+  let unit = $derived(isEpub ? 'location' : 'page');
+  let currentSection = $derived(sectionOf(page, epubTarget?.block));
   let sources = $derived.by(() => {
     const list: { page: number; terms: string[] }[] = [];
     for (const claim of claims ?? []) {
@@ -175,8 +187,9 @@
     });
   });
 
-  function sectionOf(number: number) {
-    return outline.findLast(item => item.page <= number);
+  function sectionOf(number: number, block?: number) {
+    return outline.findLast(item => item.page < number
+      || (item.page === number && (block === undefined || (item.block ?? 0) <= block)));
   }
 
   function label(number: number) {
@@ -185,12 +198,14 @@
 
   /** Short visible page name, following the numbering setting. */
   function pageName(number: number, mode = numbering) {
+    if (isEpub) return `Location ${number}`;
     const printed = label(number);
     return mode === 'label' && printed ? `p. ${printed}` : `PDF p. ${number}`;
   }
 
   /** Unambiguous page name for screen readers and titles. */
   function pageTitle(number: number, mode = numbering) {
+    if (isEpub) return `location ${number}`;
     const printed = label(number);
     return mode === 'label' && printed ? `page ${printed} (PDF page ${number})` : `PDF page ${number}`;
   }
@@ -217,8 +232,23 @@
 
   function tooLargeMessage() {
     return maxUploadMb
-      ? `The PDF is larger than the ${maxUploadMb} MB import limit.`
-      : 'The PDF is larger than the import limit.';
+      ? `The file is larger than the ${maxUploadMb} MB import limit.`
+      : 'The file is larger than the import limit.';
+  }
+
+  /** Contents entries as the outline the reader and answers use. */
+  function epubOutline(entries: ContentsEntry[] = []): OutlineItem[] {
+    return entries.map(entry => ({ title: entry.title, page: entry.location, depth: entry.depth, block: entry.block }));
+  }
+
+  /** Where the reader is in a library entry, or how long the book is. */
+  function progressHint(entry: Book) {
+    const epub = entry.format === 'epub';
+    if (entry.last_page && entry.last_page > 1) {
+      return `${epub ? 'Location' : 'PDF page'} ${entry.last_page} of ${entry.pages}`;
+    }
+    const noun = epub ? 'location' : 'page';
+    return `${entry.pages} ${entry.pages === 1 ? noun : `${noun}s`}`;
   }
 
   async function failure(response: Response, fallback: string) {
@@ -241,6 +271,13 @@
     return Number.isSafeInteger(number) && number > 0 ? number : undefined;
   }
 
+  function blockFromUrl() {
+    const value = new URLSearchParams(location.search).get('block');
+    const number = value === null ? -1 : Number(value);
+    return value !== '' && Number.isSafeInteger(number) && number >= 0 && number <= 1_000_000
+      ? number : undefined;
+  }
+
   onMount(() => {
     void api<{ ollama_model: string; max_upload_mb: number }>('/api/settings').then(settings => {
       ollamaModel = settings.ollama_model;
@@ -251,7 +288,7 @@
       try {
         books = await api('/api/books');
         const id = new URLSearchParams(location.search).get('book') ?? books[0]?.id;
-        if (id) await openBook(id, pageFromUrl());
+        if (id) await openBook(id, pageFromUrl(), 'replace', blockFromUrl());
       } catch (problem) { report(problem); }
     })();
     const popState = () => {
@@ -259,10 +296,12 @@
       const number = pageFromUrl();
       returnPage = undefined;
       if (id && id !== book?.id) {
-        void openBook(id, number, 'restore').catch(report);
+        void openBook(id, number, 'restore', blockFromUrl()).catch(report);
       } else if (book) {
         page = Math.min(book.pages, number ?? savedPositions.get(book.id) ?? book.last_page ?? 1);
         anchors = [];
+        const block = book.format === 'epub' && number === page ? blockFromUrl() : undefined;
+        epubTarget = block === undefined ? undefined : { block };
         findMarks = [];
         activeFind = undefined;
       }
@@ -326,7 +365,7 @@
 
   // A page from the URL (a link, a reload, Back or Forward) wins over the
   // saved reading position, which is used only when no page is given.
-  async function openBook(id: string, initialPage?: number, navigation: 'replace' | 'push' | 'restore' = 'replace') {
+  async function openBook(id: string, initialPage?: number, navigation: 'replace' | 'push' | 'restore' = 'replace', initialBlock?: number) {
     flushPosition();
     const current = ++request;
     error = '';
@@ -356,6 +395,7 @@
       renameProblem = '';
     }
     book = result;
+    if (result.format === 'epub') outline = epubOutline(result.contents);
     savedAnswers = entries ?? [];
     retrievalNote = '';
     historyProblem = entries ? '' : 'Past questions couldn’t be loaded.';
@@ -374,8 +414,10 @@
     const requested = initialPage ?? savedPositions.get(id) ?? result.last_page ?? 1;
     page = Math.min(requested, result.pages);
     anchors = [];
-    if (navigation === 'push') history.pushState(null, '', pageLink(page));
-    else if (navigation === 'replace') history.replaceState(null, '', pageLink(page));
+    const block = result.format === 'epub' && initialPage === page ? initialBlock : undefined;
+    epubTarget = block === undefined ? undefined : { block };
+    if (navigation === 'push') history.pushState(null, '', pageLink(page, block));
+    else if (navigation === 'replace') history.replaceState(null, '', pageLink(page, block));
   }
 
   const passageCount = new Intl.NumberFormat('en');
@@ -526,15 +568,15 @@
     }
   }
 
-  function removalList(count: number) {
-    const parts = ['the PDF', 'its search indexes', 'your reading position'];
+  function removalList(count: number, format: BookFormat) {
+    const parts = [`the ${format.toUpperCase()}`, 'its search indexes', 'your reading position'];
     if (count) parts.push(`${count} saved ${count === 1 ? 'answer' : 'answers'}`);
     return new Intl.ListFormat('en', { type: 'conjunction' }).format(parts);
   }
 
   async function confirmDelete() {
     if (!book || deleting) return;
-    deleteTarget = { id: book.id, title: book.title, answerCount: savedAnswers.length };
+    deleteTarget = { id: book.id, title: book.title, format: book.format, answerCount: savedAnswers.length };
     await tick();
     deleteDialog.showModal();
   }
@@ -653,24 +695,31 @@
     }
   }
 
-  function goTo(number: number, highlightTerms: string[] = [], { remember = false } = {}) {
+  function goTo(number: number, highlightTerms: string[] = [], { remember = false, block }: { remember?: boolean; block?: number } = {}) {
     if (!book) return;
     const target = Math.min(book.pages, Math.max(1, number));
-    if (remember && target !== page) {
+    if (remember && (target !== page || block !== epubTarget?.block)) {
       // Citation jumps get a history entry so Back returns to the reading position.
       returnPage = page;
-      history.pushState(null, '', pageLink(target));
+      history.pushState(null, '', pageLink(target, block));
     } else {
-      history.replaceState(null, '', pageLink(target));
+      history.replaceState(null, '', pageLink(target, block));
     }
     page = target;
     anchors = [...highlightTerms];
+    epubTarget = block === undefined ? undefined : { block };
     findMarks = [];
     activeFind = undefined;
   }
 
-  function pageLink(number: number) {
-    return `?book=${book?.id}&page=${number}`;
+  /** An internal EPUB link or Contents entry: its location and block. */
+  function followEpubLink(target: LinkTarget) {
+    goTo(target.location, [], { remember: true, block: target.block });
+  }
+
+  function pageLink(number: number, block?: number) {
+    const fragment = block === undefined ? '' : `&block=${block}`;
+    return `?book=${book?.id}&page=${number}${fragment}`;
   }
 
   async function showReader(focus = true) {
@@ -688,10 +737,10 @@
     if (focus && !drawer?.open) document.getElementById('reader-title')?.focus();
   }
 
-  function followCitation(event: MouseEvent, number: number, terms: string[]) {
+  function followCitation(event: MouseEvent, number: number, terms: string[], block?: number) {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
     event.preventDefault();
-    goTo(number, terms, { remember: true });
+    goTo(number, terms, { remember: true, block });
     void showReader();
   }
 
@@ -757,7 +806,7 @@
 
   function engineNote() {
     if (!answerEngine) return undefined;
-    if (answerEngine === 'PDF') return 'Answered from the PDF';
+    if (answerEngine === 'PDF' || answerEngine === 'EPUB') return `Answered from the ${answerEngine}`;
     return `Answered with ${answerEngine}${answerEngine === 'Ollama' && answerModel ? ` (${answerModel})` : ''}`;
   }
 
@@ -825,8 +874,10 @@
     }
   }
 
-  function isPdf(file: File) {
-    return file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+  // The server decides the format from the file's bytes; this only screens
+  // out files that are clearly neither.
+  function isBookFile(file: File) {
+    return ['application/pdf', 'application/epub+zip'].includes(file.type) || /\.(?:pdf|epub)$/i.test(file.name);
   }
 
   function chooseFile(event: Event) {
@@ -838,8 +889,8 @@
 
   function importFiles(files: File[]) {
     if (importing) return;
-    if (files.length !== 1 || !isPdf(files[0])) {
-      error = 'Choose one PDF file at a time.';
+    if (files.length !== 1 || !isBookFile(files[0])) {
+      error = 'Choose one PDF or EPUB file at a time.';
       return;
     }
     libraryOpen = false;
@@ -876,7 +927,7 @@
     if (target instanceof HTMLElement &&
       (target.isContentEditable || target.closest('input, textarea'))) return;
     const files = Array.from(event.clipboardData?.files ?? []);
-    if (!files.some(isPdf)) return;
+    if (!files.some(isBookFile)) return;
     event.preventDefault();
     importFiles(files);
   }
@@ -885,7 +936,7 @@
     if (!book || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     const target = event.target;
     if (target instanceof HTMLElement && (target.isContentEditable ||
-      target.closest('input, textarea, select, [role="tablist"], dialog, details[open] .page-text-body'))) return;
+      target.closest('input, textarea, select, [role="tablist"], dialog, details[open] .page-text-body, .epub-content :is(pre, .epub-table)'))) return;
     if (event.key === 'ArrowRight' && page < book.pages) goTo(page + 1);
     else if (event.key === 'ArrowLeft' && page > 1) goTo(page - 1);
     else return;
@@ -901,7 +952,7 @@
     data.append('file', file);
     importing = true;
     importPercent = 0;
-    importStatus = 'Preparing PDF';
+    importStatus = 'Preparing the book';
     pagesProcessed = '';
     error = '';
     try {
@@ -909,7 +960,7 @@
       books = await api('/api/books');
       await openBook(result.id);
       void refreshSemantic();
-      importStatus = 'PDF import complete.';
+      importStatus = 'Book import complete.';
     } catch (problem) {
       importStatus = '';
       report(problem);
@@ -920,8 +971,8 @@
   async function streamImport(data: FormData): Promise<OpenBook> {
     const response = await fetch('/api/books/import', { method: 'POST', body: data });
     if (response.status === 413) throw new Error(tooLargeMessage());
-    if (!response.ok) throw await failure(response, 'The PDF import couldn’t start.');
-    if (!response.body) throw new Error('The PDF import couldn’t start.');
+    if (!response.ok) throw await failure(response, 'The import couldn’t start.');
+    if (!response.body) throw new Error('The import couldn’t start.');
 
     for await (const event of ndjson<ImportEvent>(response.body)) {
       if (event.type === 'error') throw new Error(event.message);
@@ -934,11 +985,15 @@
         importStatus = 'Processing PDF pages';
         importPercent = Math.min(99, Math.floor(100 * event.processed / event.total));
         pagesProcessed = `${event.processed} of ${event.total} pages`;
+      } else if (event.type === 'progress') {
+        importStatus = event.unit === 'sections' ? 'Reading EPUB sections' : 'Processing the book';
+        importPercent = Math.min(99, Math.floor(100 * event.processed / Math.max(event.total, 1)));
+        pagesProcessed = `${event.processed} of ${event.total} ${event.unit === 'sections' ? 'sections' : 'parts'}`;
       } else {
         importStatus = 'Saving the book and its search index';
       }
     }
-    throw new Error('The PDF import connection ended before completion.');
+    throw new Error('The import connection ended before completion.');
   }
 
   async function answerWithOllama(url: string, init: RequestInit, written: (text: string) => void): Promise<Claim[]> {
@@ -1090,9 +1145,10 @@
       };
       if (result.claims || !passages.length) {
         claims = result.claims ?? [];
-        answerEngine = 'PDF';
+        const engine = book?.format === 'epub' ? 'EPUB' : 'PDF';
+        answerEngine = engine;
         await saveAnswer(source, {
-          question: askedQuestion, page: sourcePage, engine: 'PDF', claims,
+          question: askedQuestion, page: sourcePage, engine, claims,
         }, current);
         return;
       }
@@ -1127,7 +1183,7 @@
   {/if}
 {/snippet}
 
-{#snippet icon(name: 'library' | 'settings' | 'back' | 'prev' | 'next' | 'external' | 'trash' | 'upload' | 'stop' | 'copy' | 'check' | 'close')}
+{#snippet icon(name: 'library' | 'settings' | 'back' | 'prev' | 'next' | 'external' | 'download' | 'trash' | 'upload' | 'stop' | 'copy' | 'check' | 'close')}
   <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
     {#if name === 'library'}<path d="M4 5h4v14H4zM10 5h4v14h-4zM16.5 5.5l3.5 1-3.5 13-3.4-1z" />
     {:else if name === 'settings'}<circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1" />
@@ -1137,6 +1193,7 @@
     {:else if name === 'external'}<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
     {:else if name === 'trash'}<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
     {:else if name === 'upload'}<path d="M12 16V4M7 9l5-5 5 5M5 20h14" />
+    {:else if name === 'download'}<path d="M12 4v12M7 11l5 5 5-5M5 20h14" />
     {:else if name === 'stop'}<rect x="7" y="7" width="10" height="10" rx="1" />
     {:else if name === 'copy'}<rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" />
     {:else if name === 'check'}<path d="m5 12 5 5 9-10" />
@@ -1154,9 +1211,9 @@
     <h2 id="library-title">Library</h2>
     <button type="button" class="primary import-button" disabled={importing} onclick={() => fileInput.click()}
       aria-describedby="import-help">
-      {@render icon('upload')}<span>{importing ? 'Importing…' : 'Import PDF'}</span>
+      {@render icon('upload')}<span>{importing ? 'Importing…' : 'Import book'}</span>
     </button>
-    <p id="import-help" class="hint">You can also drop or paste a PDF anywhere.</p>
+    <p id="import-help" class="hint">PDF or EPUB. You can also drop or paste a book anywhere.</p>
     {#if books.length}
       <ul class="book-list" aria-labelledby="library-title">
         {#each books as entry (entry.id)}
@@ -1181,9 +1238,7 @@
               <button type="button" class="book-entry" aria-current={entry.id === book?.id ? 'true' : undefined}
                 onclick={() => chooseBook(entry.id)}>
                 <span class="book-title">{entry.title}</span>
-                <span class="hint">{entry.last_page && entry.last_page > 1
-                  ? `PDF page ${entry.last_page} of ${entry.pages}`
-                  : `${entry.pages} pages`}</span>
+                <span class="hint">{entry.format === 'epub' ? 'EPUB · ' : ''}{progressHint(entry)}</span>
               </button>
               {#if entry.id === book?.id}
                 <div class="book-actions">
@@ -1261,8 +1316,8 @@
         <ul>
           {#each outline as item, index (index)}
             <li style:--depth={item.depth}>
-              <a href={pageLink(item.page)} aria-current={item === currentSection ? 'location' : undefined}
-                onclick={(event) => followCitation(event, item.page, [])}>
+              <a href={pageLink(item.page, item.block)} aria-current={item === currentSection ? 'location' : undefined}
+                onclick={(event) => followCitation(event, item.page, [], item.block)}>
                 <span>{item.title}</span><span class="hint">{pageName(item.page)}</span>
               </a>
             </li>
@@ -1276,7 +1331,7 @@
 <svelte:window onpaste={pasteFile} onkeydown={pageKeys}
   ondragenter={dragEnter} ondragleave={dragLeave} ondragover={allowFileDrop} ondrop={dropFile} />
 
-<input bind:this={fileInput} type="file" accept=".pdf,application/pdf" onchange={chooseFile} hidden />
+<input bind:this={fileInput} type="file" accept=".pdf,.epub,application/pdf,application/epub+zip" onchange={chooseFile} hidden />
 
 <div class="app">
   <a href="#main-content" class="skip-link">Skip to content</a>
@@ -1292,7 +1347,7 @@
     {#if book}
       <p class="current-book" title={book.title}>
         <span class="book-name">{book.title}</span>
-        <span class="hint">{pageName(page)} · {page} of {book.pages}</span>
+        <span class="hint">{isEpub ? `Location ${page} of ${book.pages}` : `${pageName(page)} · ${page} of ${book.pages}`}</span>
       </p>
     {/if}
     <button class="settings-toggle" type="button" aria-haspopup="dialog" aria-controls="settings-drawer"
@@ -1306,7 +1361,7 @@
     <span class="sr-only" role="status">{libraryStatus}</span>
     {#if importing}
       <div class="loading-progress">
-        <label for="import-progress">PDF import</label>
+        <label for="import-progress">Book import</label>
         <progress id="import-progress" max="100" value={importPercent} aria-describedby="import-stage"></progress>
         <span id="import-stage">{importStatus}{pagesProcessed ? ` · ${pagesProcessed}` : ''} · {importPercent}%</span>
       </div>
@@ -1320,7 +1375,7 @@
     {#if ollamaSetupFailed}
       <div class="notice" role="status">
         <div>
-          <p>Ollama didn’t pass the setup check. PDF search still works. See the launcher output for details.</p>
+          <p>Ollama didn’t pass the setup check. Book search still works. See the launcher output for details.</p>
           {@render chromeRecovery()}
         </div>
         <button type="button" class="icon-button" aria-label="Dismiss notice" onclick={() => { ollamaSetupFailed = false; }}>{@render icon('close')}</button>
@@ -1337,9 +1392,9 @@
       {#if !book}
         <section class="empty-library" aria-labelledby="empty-title">
           <h2 id="empty-title">Start your library</h2>
-          <p>Import a PDF to ask questions about it and open every citation on the original page.</p>
-          <button type="button" class="primary" disabled={importing} onclick={() => fileInput.click()}>{@render icon('upload')}Import PDF</button>
-          <p class="hint">Or drop or paste a PDF anywhere in this window.</p>
+          <p>Import a PDF or EPUB to ask questions about it and open every citation where it appears in the book.</p>
+          <button type="button" class="primary" disabled={importing} onclick={() => fileInput.click()}>{@render icon('upload')}Import book</button>
+          <p class="hint">Or drop or paste a PDF or EPUB anywhere in this window.</p>
         </section>
       {:else}
         {#if narrow.current}
@@ -1358,21 +1413,21 @@
           <div class="reader-inner">
             <div class="reader-bar">
               <h2 id="reader-title" tabindex="-1" class="sr-only">Reader: {book.title}, {pageTitle(page)}</h2>
-              <div class="pager" role="group" aria-label="Pages">
-                <button type="button" class="icon-button" aria-label="Previous page" aria-keyshortcuts="ArrowLeft"
+              <div class="pager" role="group" aria-label={isEpub ? 'Locations' : 'Pages'}>
+                <button type="button" class="icon-button" aria-label={`Previous ${unit}`} aria-keyshortcuts="ArrowLeft"
                   disabled={page === 1} onclick={() => goTo(page - 1)}>{@render icon('prev')}</button>
                 <form class="page-jump" onsubmit={(event) => {
                   event.preventDefault();
                   const value = Number(new FormData(event.currentTarget).get('page'));
                   if (Number.isSafeInteger(value)) goTo(value, [], { remember: true });
                 }}>
-                  <label for="page-number">PDF page</label>
+                  <label for="page-number">{isEpub ? 'Location' : 'PDF page'}</label>
                   <input id="page-number" name="page" type="number" inputmode="numeric" min="1" max={book.pages}
                     value={page} required />
                   <span class="hint">of {book.pages}</span>
                   <button type="submit" class="sr-only-focusable">Go</button>
                 </form>
-                <button type="button" class="icon-button" aria-label="Next page" aria-keyshortcuts="ArrowRight"
+                <button type="button" class="icon-button" aria-label={`Next ${unit}`} aria-keyshortcuts="ArrowRight"
                   disabled={page === book.pages} onclick={() => goTo(page + 1)}>{@render icon('next')}</button>
               </div>
               <p class="page-meta" aria-live="polite">
@@ -1383,14 +1438,27 @@
                 {#if returnPage !== undefined}
                   <button type="button" onclick={() => history.back()}>{@render icon('back')}Back to {pageName(returnPage)}</button>
                 {/if}
-                <a class="button-link" href={`${pdfUrl}#page=${page}`} target="_blank" rel="noopener">
-                  {@render icon('external')}<span class="label-wide">Open PDF</span><span class="sr-only"> (opens in a new tab)</span>
-                </a>
+                {#if isEpub}
+                  <a class="button-link" href={`/api/books/${book.id}/epub`} aria-label="Download EPUB" download>
+                    {@render icon('download')}<span class="label-wide">Download EPUB</span>
+                  </a>
+                {:else}
+                  <a class="button-link" href={`${pdfUrl}#page=${page}`} target="_blank" rel="noopener">
+                    {@render icon('external')}<span class="label-wide">Open PDF</span><span class="sr-only"> (opens in a new tab)</span>
+                  </a>
+                {/if}
               </div>
             </div>
-            {#key pdfUrl}
-              <PdfReader url={pdfUrl} {page} {anchors} marks={findMarks} onoutline={(items) => { outline = items; }} />
-            {/key}
+            {#if isEpub}
+              {#key book.id}
+                <EpubReader bookId={book.id} location={page} locations={book.pages} {anchors} marks={findMarks}
+                  target={epubTarget} linkHref={(target) => pageLink(target.location, target.block)} onnavigate={followEpubLink} />
+              {/key}
+            {:else}
+              {#key pdfUrl}
+                <PdfReader url={pdfUrl} {page} {anchors} marks={findMarks} onoutline={(items) => { outline = items; }} />
+              {/key}
+            {/if}
           </div>
         </section>
 
@@ -1405,7 +1473,7 @@
                 {#if searching}<span class="spinner" aria-hidden="true"></span>{/if}
                 {searching ? progressText
                   : stopped ? 'Answer stopped.'
-                  : (claims?.length ? 'Answer ready.' : (claims ? (askedPage ? `Not enough evidence on ${pageTitle(askedPage)}.` : 'Not enough evidence in this book.') : ''))}
+                  : (claims?.length ? 'Answer ready.' : (claims ? (askedPage ? `Not enough evidence in ${pageTitle(askedPage)}.` : 'Not enough evidence in this book.') : ''))}
               </p>
               {#if searching && downloadPercent !== undefined && downloadPercent < 100}
                 <div class="loading-progress">
@@ -1457,7 +1525,7 @@
                       {/each}
                     </p>
                   {:else}
-                    <p>{askedPage ? 'This page doesn’t have enough evidence to answer the question.' : 'I couldn’t find enough evidence in this book to answer that question.'}</p>
+                    <p>{askedPage ? `This ${unit} doesn’t have enough evidence to answer the question.` : 'I couldn’t find enough evidence in this book to answer that question.'}</p>
                   {/each}
                   {#if sources.length}
                     <h4>Sources</h4>
@@ -1539,7 +1607,7 @@
                 <fieldset class="segmented">
                   <legend class="sr-only">Search scope</legend>
                   <label><input type="radio" name="scope" value="book" bind:group={scope} /><span>Whole book</span></label>
-                  <label><input type="radio" name="scope" value="page" bind:group={scope} /><span>This page <span class="hint">({pageName(page)})</span></span></label>
+                  <label><input type="radio" name="scope" value="page" bind:group={scope} /><span>This {unit} <span class="hint">({pageName(page)})</span></span></label>
                 </fieldset>
                 {#key book.id}
                   <QuestionDictation disabled={searching} ontranscript={(transcript) => {
@@ -1558,7 +1626,7 @@
   </div>
 
   {#if dragDepth > 0 && !importing}
-    <div class="drop-overlay" aria-hidden="true"><p>{@render icon('upload')}Drop the PDF to import it</p></div>
+    <div class="drop-overlay" aria-hidden="true"><p>{@render icon('upload')}Drop the book to import it</p></div>
   {/if}
 </div>
 
@@ -1574,8 +1642,8 @@
   {#if deleteTarget}
     <h1 id="delete-title">Delete “{deleteTarget.title}”?</h1>
     <p id="delete-description">
-      This removes {removalList(deleteTarget.answerCount)} from this computer.
-      {deleteTarget.answerCount ? 'You can import the PDF again, but saved answers can’t be recovered.' : 'You can import the PDF again.'}
+      This removes {removalList(deleteTarget.answerCount, deleteTarget.format)} from this computer.
+      You can import the {deleteTarget.format.toUpperCase()} again{deleteTarget.answerCount ? ', but saved answers can’t be recovered.' : '.'}
     </p>
     <form method="dialog" class="button-row confirm-actions">
       <button type="button" class="danger-strong" onclick={deleteConfirmedBook}>Delete book</button>
@@ -1604,7 +1672,7 @@
         <option value="label">Printed page numbers</option>
         <option value="pdf">PDF page numbers</option>
       </select>
-      <p id="numbering-help">Printed page numbers come from labels in the PDF and match the page you see. PDF page numbers count from the first page of the file.</p>
+      <p id="numbering-help">Printed page numbers come from labels in the PDF and match the page you see. PDF page numbers count from the first page of the file. EPUB citations always use locations.</p>
     </div>
     <div class="setting">
       <label for="answer-engine">Answer engine</label>
@@ -1643,7 +1711,7 @@
     </div>
     <div class="setting">
       <h3>Keyboard</h3>
-      <p>Use ← and → to turn pages when the focus isn’t in a text field.</p>
+      <p>Use ← and → to move between pages or EPUB locations when the focus isn’t in a text field.</p>
     </div>
   </div>
 </dialog>

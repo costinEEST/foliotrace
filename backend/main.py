@@ -108,7 +108,8 @@ class HistoryClaim(BaseModel):
 class HistoryEntry(BaseModel):
     question: QuestionText
     page: Annotated[int, Field(strict=True, ge=1)] | None = None
-    engine: Literal["Chrome AI", "Ollama", "PDF"]
+    # "PDF" and "EPUB" mark answers read directly from the book.
+    engine: Literal["Chrome AI", "Ollama", "PDF", "EPUB"]
     claims: list[HistoryClaim]
 
 
@@ -162,9 +163,8 @@ def check_upload_size(file: UploadFile) -> None:
         )
 
 
-# EPUB import stays off until the EPUB reader and its content boundary ship.
 # The format is detected from the upload's bytes on both import routes.
-EPUB_IMPORT = False
+EPUB_IMPORT = True
 
 
 @app.post("/api/books", max_body_size=UPLOAD_BODY_BYTES)
@@ -204,6 +204,13 @@ def get_book(book_id: BookId) -> dict:
     raise HTTPException(404, "Book not found.")
 
 
+def outside_book(book: dict) -> str:
+    """The error for a page or location number the book doesn't have."""
+    if book["format"] == "epub":
+        return "EPUB location is outside this book."
+    return "PDF page is outside this book."
+
+
 class BookChange(BaseModel):
     title: Annotated[
         str,
@@ -231,7 +238,7 @@ def delete_book(book_id: BookId) -> dict:
         logger.warning("Could not delete book %s: %s", book_id, error)
         raise HTTPException(
             409,
-            "The PDF could not be removed because another program is using it. "
+            "The book file could not be removed because another program is using it. "
             "Close it and try again.",
         ) from error
     except sqlite3.OperationalError as error:
@@ -250,8 +257,8 @@ class ReadingPosition(BaseModel):
 
 @app.put("/api/books/{book_id}/position", max_body_size=MAX_JSON_BYTES)
 def save_position(book_id: BookId, position: ReadingPosition) -> dict:
-    if position.page > get_book(book_id)["pages"]:
-        raise HTTPException(422, "PDF page not found.")
+    if position.page > (book := get_book(book_id))["pages"]:
+        raise HTTPException(422, outside_book(book))
     if not library.save_position(book_id, position.page):
         raise HTTPException(404, "Book not found.")
     return {"page": position.page}
@@ -270,6 +277,28 @@ def get_pdf(book_id: BookId) -> FileResponse:
     if get_book(book_id)["format"] != "pdf":
         raise HTTPException(404, "This book is not a PDF.")
     return FileResponse(library.pdf_path(book_id), media_type="application/pdf")
+
+
+def attachment_name(title: str, extension: str) -> str:
+    """A download name from the book title, safe in a header and a file system."""
+    stem = re.sub(r'[\x00-\x1f\x7f/\\:*?"<>|]+', " ", title)
+    stem = " ".join(stem.split()).strip(" .")[:120] or "Book"
+    return f"{stem}.{extension}"
+
+
+@app.get("/api/books/{book_id}/epub")
+def get_epub(book_id: BookId) -> FileResponse:
+    """The original EPUB, offered as a download rather than shown inline."""
+    book = get_book(book_id)
+    if book["format"] != "epub":
+        raise HTTPException(404, "This book is not an EPUB.")
+    return FileResponse(
+        library.book_path(book_id, "epub"),
+        media_type="application/epub+zip",
+        filename=attachment_name(book["title"], "epub"),
+        content_disposition_type="attachment",
+        headers={"Cache-Control": "private, no-cache"},
+    )
 
 
 @app.get("/api/books/{book_id}/epub/locations/{location}")
@@ -357,7 +386,8 @@ def pause_semantic_index(book_id: BookId) -> dict:
 
 @app.get("/api/books/{book_id}/pdf/ocr/{page}")
 def get_ocr_words(book_id: BookId, page: int) -> list[OcrWord]:
-    if not 1 <= page <= get_book(book_id)["pages"]:
+    book = get_book(book_id)
+    if book["format"] != "pdf" or not 1 <= page <= book["pages"]:
         raise HTTPException(404, "PDF page not found.")
     return library.ocr_words(book_id, page)
 
@@ -414,7 +444,7 @@ async def ask(
     result: dict = {}
     if question.page is not None:
         if question.page > book["pages"]:
-            raise HTTPException(422, "PDF page is outside this book.")
+            raise HTTPException(422, outside_book(book))
         passages = await run_in_threadpool(
             library.search_page, book_id, question.page, question.text
         )
@@ -439,7 +469,7 @@ async def ask(
     if direct is not None:
         return {**result, "claims": direct}
     instructions, payload, schema = prepare_generation(
-        question.text, passages, page=question.page
+        question.text, passages, page=question.page, book_format=book["format"]
     )
     schema["properties"]["claims"]["items"] = schema.pop("$defs")["CitedClaim"]
     return {
@@ -482,7 +512,7 @@ async def answer(book_id: BookId, question: Question) -> StreamingResponse:
     "error" event. A disconnecting client cancels generation in Ollama too."""
     book = await run_in_threadpool(get_book, book_id)
     if question.page is not None and question.page > book["pages"]:
-        raise HTTPException(422, "PDF page is outside this book.")
+        raise HTTPException(422, outside_book(book))
     evidence = None
     if question.page is None and question.evidence is not None:
         evidence = [
@@ -518,7 +548,10 @@ async def answer(book_id: BookId, question: Question) -> StreamingResponse:
                     library.search_page, book_id, question.page, question.text
                 )
                 stream = stream_from_passages(
-                    question.text, passages, page=question.page
+                    question.text,
+                    passages,
+                    page=question.page,
+                    book_format=book["format"],
                 )
             model_used = False
             async with aclosing(stream):

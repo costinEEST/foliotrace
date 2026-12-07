@@ -373,12 +373,10 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 /* EPUB content: the book's structure in the app's typography. The reader
    sets --epub-text-size and --epub-measure for text size and column width. */
 .epub-content {
-  --epub-text-size: 1.0625rem;
-  --epub-measure: 38em;
-  max-inline-size: var(--epub-measure);
+  max-inline-size: var(--epub-measure, 38em);
   margin-inline: auto;
   padding: 1rem 1.25rem 3rem;
-  font-size: var(--epub-text-size);
+  font-size: var(--epub-text-size, 1.0625rem);
   line-height: 1.65;
   overflow-wrap: break-word;
 }
@@ -414,6 +412,20 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .epub-content .epub-image { display: block; max-inline-size: 100%; block-size: auto; margin-inline: auto; }
 .epub-content .epub-inline-image { max-inline-size: 100%; block-size: auto; vertical-align: middle; }
 .epub-content hr { border: 0; border-block-start: 1px solid var(--border); }
+/* A cited passage. The underline keeps it visible without relying on colour. */
+::highlight(epub-passage) {
+  background-color: rgb(255 214 0 / 45%);
+  text-decoration: underline 2px rgb(160 120 0);
+}
+/* Browsers without the Custom Highlight API outline the cited blocks. */
+.epub-content > [data-cited] { outline: 3px solid rgb(255 200 0); outline-offset: 0.3em; border-radius: 2px; }
+@media (prefers-color-scheme: dark) {
+  ::highlight(epub-passage) { background-color: rgb(255 214 0 / 28%); text-decoration-color: rgb(255 214 0); }
+}
+@media (forced-colors: active) {
+  ::highlight(epub-passage) { background-color: Highlight; color: HighlightText; }
+  .epub-content > [data-cited] { outline-color: Highlight; }
+}
 
 /* Assistant */
 .assistant-inner { display: grid; grid-template-rows: minmax(0, 1fr) auto; block-size: 100%; }

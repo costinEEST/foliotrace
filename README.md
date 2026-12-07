@@ -2,8 +2,8 @@
 
 Search your books. Verify every hit on the original page.
 
-Foliotrace indexes embedded PDF text and can use local OCR for scanned pages.
-Citations open the original PDF in a side-by-side reader. Import, storage,
+Foliotrace indexes PDF and reflowable EPUB text and can use local OCR for scanned PDF pages.
+Citations open the source in a side-by-side reader. Import, storage,
 and search run locally.
 **Ask book** generates cited answers with Chrome AI or Ollama.
 
@@ -13,7 +13,8 @@ and search run locally.
   - [Start with tools already installed](#start-with-tools-already-installed)
   - [Manual setup](#manual-setup)
   - [Check, stop, and restart the local server](#check-stop-and-restart-the-local-server)
-- [Import and read PDFs](#import-and-read-pdfs)
+- [Import and read books](#import-and-read-books)
+  - [EPUB locations](#epub-locations)
   - [PDF numbering](#pdf-numbering)
   - [Local storage](#local-storage)
     - [Database schema](#database-schema)
@@ -162,7 +163,21 @@ uv run --locked uvicorn backend.main:app
 
 Open <http://127.0.0.1:8000> to verify the app is running.
 
-## Import and read PDFs
+## Import and read books
+
+### EPUB locations
+
+Choose, drop, or paste a reflowable EPUB. Contents entries and internal links
+can open specific blocks. Find and answer citations open stable, numbered
+locations. Changing the text size or column width keeps those locations
+and links intact. Publisher page markers are stored for future navigation.
+Use **Download EPUB** to save a copy of the original file.
+
+Foliotrace uses its own typography and supports local raster images.
+Fixed-layout, image-only, and DRM-protected EPUBs are outside the supported
+formats. OCR is available for PDFs.
+
+### PDF import
 
 Choose, drop, or paste a PDF. Foliotrace uses the embedded text where
 available and runs local OCR on pages with no text or only recognized
@@ -183,7 +198,7 @@ or to apply a new language setting. Re-upload books imported with an older OCR
 version to add word positions for citation highlights. Foliotrace refreshes the
 existing book's search index and retains the original PDF and citation links.
 
-PDFs up to 512 MB can be imported. Set `FOLIOTRACE_MAX_UPLOAD_MB` when
+Books up to 512 MB can be imported. Set `FOLIOTRACE_MAX_UPLOAD_MB` when
 starting FastAPI to change the limit. The app checks the file size before
 uploading, and the server refuses larger requests with status 413.
 
@@ -228,17 +243,17 @@ settings.
 
 - `.foliotrace/library.sqlite3`, relative to the repository root, stores the
   book catalog, page labels, extracted page text, and search indexes.
-- `.foliotrace/<sha256>.pdf` stores each original PDF alongside the database.
+- `.foliotrace/<sha256>.pdf` and `.foliotrace/<sha256>.epub` store original books alongside the database.
 
 Use **Rename** and **Delete** under the open book in the library. A new
-title is kept when the same PDF is imported again. Deleting asks for
-confirmation, then removes the library's PDF copy. A single database
+title is kept when the same book is imported again. Deleting asks for
+confirmation, then removes the library's copy. A single database
 transaction removes its pages, OCR words, search indexes, semantic index,
 reading position and saved answers:
 
-- The PDF is first renamed to `<sha256>.pdf.deleted`. If another program has
+- The book is first renamed to `<sha256>.<format>.deleted`. If another program has
   it open, nothing is removed and the app asks you to close it and try again.
-- If the database step fails, the PDF is renamed back and the book stays whole.
+- If the database step fails, the original file is renamed back and the book stays whole.
 - If removing the renamed file fails after the book is gone, FastAPI removes
   the file the next time it starts.
 
@@ -252,7 +267,7 @@ when it occurs in the body of at least two passages. This limits the influence
 of rare incidental phrases such as "object after", while each individual
 search term can still match.
 
-To keep the database and PDFs in another directory, set `FOLIOTRACE_DATA`
+To keep the database and original books in another directory, set `FOLIOTRACE_DATA`
 when starting the app.
 
 ```sh
@@ -266,13 +281,19 @@ Verified printed-page mappings are future work.
 
 | Table | Columns | Role |
 | --- | --- | --- |
-| `books` | `id TEXT PRIMARY KEY`, `title TEXT NOT NULL`, `pages INTEGER NOT NULL` | One row per imported PDF. The ID is the file's SHA-256 hash and `pages` is the physical page count. |
-| `pages` | `book_id TEXT NOT NULL`, `page INTEGER NOT NULL`, `label TEXT` | One row per physical page, with a composite primary key of `(book_id, page)` and an optional embedded PDF label. |
+| `books` | `id TEXT PRIMARY KEY`, `title TEXT NOT NULL`, `pages INTEGER NOT NULL`, `format TEXT NOT NULL DEFAULT 'pdf'` | One row per imported book, keyed by its SHA-256 hash. The count is physical pages for PDFs and locations for EPUBs. |
+| `pages` | `book_id TEXT NOT NULL`, `page INTEGER NOT NULL`, `label TEXT` | One row per PDF page or EPUB location, with a composite primary key of `(book_id, page)` and an optional embedded PDF label. |
 | `book_ocr` | `book_id TEXT PRIMARY KEY`, `language TEXT NOT NULL`, `layout_version INTEGER NOT NULL` | Records the OCR language and word-position format used by the last completed OCR import. |
 | `ocr_pages` | `book_id TEXT NOT NULL`, `page INTEGER NOT NULL`, `words TEXT NOT NULL` | Stores recognized words and normalized bounding boxes as JSON, keyed by book and physical page. |
 | `question_history` | `id INTEGER PRIMARY KEY`, `book_id TEXT NOT NULL`, `question TEXT NOT NULL`, `page INTEGER`, `engine TEXT NOT NULL`, `claims TEXT NOT NULL` | Stores completed questions and their answers with citations as JSON. A null page means whole-book scope. An index on `(book_id, id DESC)` supports newest-first history. |
-| `reading_positions` | `book_id TEXT PRIMARY KEY`, `page INTEGER NOT NULL` | The last physical page read in each book. It is kept when the same PDF is imported again. |
-| `passages` (FTS5) | `book_id`, `page`, `section`, `body` | Stores embedded or OCR text by physical page for indexing. FTS5 indexes `section` and `body`. |
+| `reading_positions` | `book_id TEXT PRIMARY KEY`, `page INTEGER NOT NULL` | The last PDF page or EPUB location read in each book. It survives reimporting the same file. |
+| `passages` (FTS5) | `book_id`, `page`, `section`, `body` | Stores searchable text by PDF page or EPUB location. FTS5 indexes `section` and `body`. |
+| `epub_books` | `book_id`, `creators`, `language`, `location_version` | EPUB metadata and location format version. |
+| `epub_locations` | `book_id`, `location`, `linear`, `href`, `content` | Structured content by location, with spine source and reading-order flag. |
+| `epub_anchors` | `book_id`, `href`, `fragment`, `location`, `block` | Maps an EPUB source anchor to a reader location and block. |
+| `epub_contents` | `book_id`, `position`, `depth`, `title`, `location`, `block` | Ordered Contents entries and their targets. |
+| `epub_page_markers` | `book_id`, `position`, `label`, `location`, `block` | Publisher page labels and targets. |
+| `epub_resources` | `book_id`, `resource`, `path`, `media_type`, `width`, `height` | Validated local images and dimensions. |
 | `book_passages_v2_<hash>` (FTS5, one per book) | `page`, `ordinal`, `section`, `body` | Derived paragraph and code passages. Search ranks `section` and `body` within this book. |
 | `app_settings` | `key TEXT PRIMARY KEY`, `value TEXT NOT NULL` | App-wide settings stored on the server. `semantic_indexing` is `on` or `off`; a missing row means off. |
 | `semantic_jobs` | `id INTEGER PRIMARY KEY`, `book_id TEXT NOT NULL UNIQUE`, `status TEXT NOT NULL`, `indexed INTEGER NOT NULL`, `total INTEGER NOT NULL`, `model TEXT NOT NULL`, `fingerprint TEXT`, `error TEXT` | At most one embedding job per book: `queued`, `running`, `paused`, `failed` or `complete`, with the passages saved so far and the cache identity of those vectors. |

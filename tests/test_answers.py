@@ -1,6 +1,7 @@
 import asyncio
 import json
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -241,7 +242,7 @@ class DocumentAnswerTests(TestCase):
     def test_pdf_page_count_uses_import_metadata_without_search_or_ollama(self):
         library = Library(Path("."))
         with (
-            patch.object(library, "book", return_value={"pages": 332}),
+            patch.object(library, "book", return_value={"pages": 332, "format": "pdf"}),
             patch.object(library, "search") as search,
             patch("backend.answers.httpx.AsyncClient.send") as chat,
         ):
@@ -269,12 +270,14 @@ class DocumentAnswerTests(TestCase):
             book.assert_not_called()
 
     def test_metadata_answer_does_not_invent_a_page(self):
+        # The answer names the book's format, so the library is opened.
+        directory = self.enterContext(TemporaryDirectory())
         with patch.object(
             Library, "author_evidence", return_value=("Baldurs L.", None)
         ):
             self.assertEqual(
                 answer_author_question(
-                    Library(Path(".")), "book", "Who is the author(s) ?"
+                    Library(Path(directory)), "book", "Who is the author(s) ?"
                 ),
                 [
                     {
