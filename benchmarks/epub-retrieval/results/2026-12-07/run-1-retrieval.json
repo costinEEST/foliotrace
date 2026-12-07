@@ -1,0 +1,3483 @@
+{
+  "schema_version": 1,
+  "settings": {
+    "fixture_sha256": "6e7a79ca1bb83433ef1bad71de9691e2259b78ea302c677f15fafcdf9b8508c0",
+    "location_version": 1,
+    "passage_index_version": 2,
+    "top_k": 5,
+    "rrf_k": 60,
+    "embedding_model": "qwen3-embedding:0.6b",
+    "embedding_digest": "ac6da0dfba84a81fdbfbaf330198c33cd77c4cdfc53e8bc50eb581914a15621d",
+    "embedding_bytes": 639150858
+  },
+  "embedding_index": {
+    "passages": 108,
+    "build_seconds": 88.9
+  },
+  "sections": {
+    "s01": [
+      1
+    ],
+    "s02": [
+      2
+    ],
+    "s03": [
+      3
+    ],
+    "s24": [
+      4
+    ],
+    "s25": [
+      5
+    ],
+    "r1": [
+      6
+    ],
+    "s04": [
+      7
+    ],
+    "s05": [
+      8
+    ],
+    "s06": [
+      9
+    ],
+    "s26": [
+      10
+    ],
+    "s27": [
+      11
+    ],
+    "s28": [
+      12
+    ],
+    "r2": [
+      13
+    ],
+    "s07": [
+      14
+    ],
+    "s08": [
+      15
+    ],
+    "s09": [
+      16
+    ],
+    "s10": [
+      17
+    ],
+    "s29": [
+      18
+    ],
+    "s30": [
+      19
+    ],
+    "s31": [
+      20
+    ],
+    "s32": [
+      21
+    ],
+    "s33": [
+      22
+    ],
+    "r3": [
+      23
+    ],
+    "s11": [
+      24
+    ],
+    "s12": [
+      25,
+      26
+    ],
+    "s13": [
+      27
+    ],
+    "s14": [
+      28
+    ],
+    "s34": [
+      29
+    ],
+    "s35": [
+      30
+    ],
+    "s36": [
+      31
+    ],
+    "r4": [
+      32
+    ],
+    "s15": [
+      33
+    ],
+    "s16": [
+      34
+    ],
+    "s17": [
+      35
+    ],
+    "s18": [
+      36
+    ],
+    "s37": [
+      37
+    ],
+    "s38": [
+      38
+    ],
+    "r5": [
+      39
+    ],
+    "s19": [
+      40,
+      41
+    ],
+    "s20": [
+      42
+    ],
+    "s21": [
+      43
+    ],
+    "s22": [
+      44
+    ],
+    "s23": [
+      45
+    ],
+    "s39": [
+      46
+    ],
+    "s40": [
+      47
+    ],
+    "s41": [
+      48
+    ],
+    "s42": [
+      49
+    ],
+    "r6": [
+      50
+    ],
+    "g01": [
+      51
+    ],
+    "n01": [
+      52
+    ]
+  },
+  "summary": {
+    "bm25": {
+      "book": {
+        "questions": 16,
+        "top_1": 16,
+        "top_5": 16,
+        "mrr": 1.0
+      },
+      "reader": {
+        "questions": 16,
+        "top_1": 5,
+        "top_5": 14,
+        "mrr": 0.52
+      },
+      "multi": {
+        "questions": 2,
+        "top_1": 0,
+        "top_5": 2,
+        "mrr": 0.5
+      },
+      "held-out": {
+        "questions": 8,
+        "top_1": 6,
+        "top_5": 7,
+        "mrr": 0.812
+      },
+      "all": {
+        "questions": 42,
+        "top_1": 27,
+        "top_5": 39,
+        "mrr": 0.758
+      }
+    },
+    "hybrid": {
+      "book": {
+        "questions": 16,
+        "top_1": 16,
+        "top_5": 16,
+        "mrr": 1.0
+      },
+      "reader": {
+        "questions": 16,
+        "top_1": 10,
+        "top_5": 16,
+        "mrr": 0.773
+      },
+      "multi": {
+        "questions": 2,
+        "top_1": 0,
+        "top_5": 2,
+        "mrr": 0.5
+      },
+      "held-out": {
+        "questions": 8,
+        "top_1": 7,
+        "top_5": 8,
+        "mrr": 0.938
+      },
+      "all": {
+        "questions": 42,
+        "top_1": 33,
+        "top_5": 42,
+        "mrr": 0.878
+      }
+    },
+    "semantic": {
+      "book": {
+        "questions": 16,
+        "top_1": 16,
+        "top_5": 16,
+        "mrr": 1.0
+      },
+      "reader": {
+        "questions": 16,
+        "top_1": 10,
+        "top_5": 13,
+        "mrr": 0.72
+      },
+      "multi": {
+        "questions": 2,
+        "top_1": 0,
+        "top_5": 2,
+        "mrr": 0.5
+      },
+      "held-out": {
+        "questions": 8,
+        "top_1": 6,
+        "top_5": 8,
+        "mrr": 0.823
+      },
+      "all": {
+        "questions": 42,
+        "top_1": 32,
+        "top_5": 39,
+        "mrr": 0.836
+      }
+    }
+  },
+  "latency": {
+    "bm25": {
+      "median_ms": 1.9,
+      "p95_ms": 2.5
+    },
+    "hybrid": {
+      "median_ms": 560.8,
+      "p95_ms": 629.2
+    }
+  },
+  "changes_from_bm25": {
+    "hybrid": {
+      "recovered": [
+        {
+          "id": "s04-reader",
+          "question": "How can I be confident that my saved copies of the data will actually work when I need them?",
+          "rank_before": 8,
+          "rank_after": 3
+        },
+        {
+          "id": "s07-reader",
+          "question": "Visitors get a security warning saying our site isn't safe anymore, even though we didn't change anything. What happened?",
+          "rank_before": 8,
+          "rank_after": 5
+        },
+        {
+          "id": "h4",
+          "question": "Our server crashed because the hard drive filled up with old text output from the app. How do we keep that under control?",
+          "rank_before": 6,
+          "rank_after": 2
+        }
+      ],
+      "regressed": [],
+      "moved": [
+        {
+          "id": "s01-reader",
+          "question": "The platform keeps restarting all my app instances whenever the database blips. What am I doing wrong?",
+          "rank_before": 1,
+          "rank_after": 2
+        },
+        {
+          "id": "s02-reader",
+          "question": "Users see a burst of failed requests every time we release a new version. How do I stop that?",
+          "rank_before": 3,
+          "rank_after": 2
+        },
+        {
+          "id": "s05-reader",
+          "question": "How can I change the database table layout without breaking the old version of the app that is still running?",
+          "rank_before": 3,
+          "rank_after": 1
+        },
+        {
+          "id": "s06-reader",
+          "question": "After we added more app servers, the database started refusing new clients. Why?",
+          "rank_before": 2,
+          "rank_after": 1
+        },
+        {
+          "id": "s10-reader",
+          "question": "One customer's script is flooding us with calls and slowing everyone else down. How do I cap it?",
+          "rank_before": 3,
+          "rank_after": 1
+        },
+        {
+          "id": "s11-reader",
+          "question": "When a service we depend on hangs, our whole app freezes instead of showing an error. Why?",
+          "rank_before": 5,
+          "rank_after": 3
+        },
+        {
+          "id": "s13-reader",
+          "question": "A customer was billed twice after pressing the pay button again when the page seemed stuck. How do we make sure it only happens once?",
+          "rank_before": 2,
+          "rank_after": 1
+        },
+        {
+          "id": "s17-reader",
+          "question": "Our dashboard says pages load fast on average, but some people complain the site is slow. Which number should we watch?",
+          "rank_before": 3,
+          "rank_after": 1
+        },
+        {
+          "id": "s18-reader",
+          "question": "Our team gets woken up at night by warnings that turn out not to matter. What should be allowed to wake someone?",
+          "rank_before": 3,
+          "rank_after": 2
+        },
+        {
+          "id": "s22-reader",
+          "question": "After a big outage, how should the team look back on what went wrong without people getting defensive?",
+          "rank_before": 5,
+          "rank_after": 1
+        },
+        {
+          "id": "h6",
+          "question": "Our service uses more and more RAM over a few days until it gets killed. How do we find the cause?",
+          "rank_before": 3,
+          "rank_after": 1
+        }
+      ]
+    },
+    "semantic": {
+      "recovered": [
+        {
+          "id": "s04-reader",
+          "question": "How can I be confident that my saved copies of the data will actually work when I need them?",
+          "rank_before": 8,
+          "rank_after": 1
+        },
+        {
+          "id": "h4",
+          "question": "Our server crashed because the hard drive filled up with old text output from the app. How do we keep that under control?",
+          "rank_before": 6,
+          "rank_after": 3
+        }
+      ],
+      "regressed": [
+        {
+          "id": "s01-reader",
+          "question": "The platform keeps restarting all my app instances whenever the database blips. What am I doing wrong?",
+          "rank_before": 1,
+          "rank_after": 7
+        },
+        {
+          "id": "s02-reader",
+          "question": "Users see a burst of failed requests every time we release a new version. How do I stop that?",
+          "rank_before": 3,
+          "rank_after": 6
+        }
+      ],
+      "moved": [
+        {
+          "id": "s05-reader",
+          "question": "How can I change the database table layout without breaking the old version of the app that is still running?",
+          "rank_before": 3,
+          "rank_after": 1
+        },
+        {
+          "id": "s06-reader",
+          "question": "After we added more app servers, the database started refusing new clients. Why?",
+          "rank_before": 2,
+          "rank_after": 1
+        },
+        {
+          "id": "s10-reader",
+          "question": "One customer's script is flooding us with calls and slowing everyone else down. How do I cap it?",
+          "rank_before": 3,
+          "rank_after": 2
+        },
+        {
+          "id": "s11-reader",
+          "question": "When a service we depend on hangs, our whole app freezes instead of showing an error. Why?",
+          "rank_before": 5,
+          "rank_after": 3
+        },
+        {
+          "id": "s13-reader",
+          "question": "A customer was billed twice after pressing the pay button again when the page seemed stuck. How do we make sure it only happens once?",
+          "rank_before": 2,
+          "rank_after": 1
+        },
+        {
+          "id": "s15-reader",
+          "question": "How can I trace one user's failed request as it passes through several of our services?",
+          "rank_before": 1,
+          "rank_after": 4
+        },
+        {
+          "id": "s17-reader",
+          "question": "Our dashboard says pages load fast on average, but some people complain the site is slow. Which number should we watch?",
+          "rank_before": 3,
+          "rank_after": 1
+        },
+        {
+          "id": "s18-reader",
+          "question": "Our team gets woken up at night by warnings that turn out not to matter. What should be allowed to wake someone?",
+          "rank_before": 3,
+          "rank_after": 1
+        },
+        {
+          "id": "s22-reader",
+          "question": "After a big outage, how should the team look back on what went wrong without people getting defensive?",
+          "rank_before": 5,
+          "rank_after": 1
+        },
+        {
+          "id": "h1",
+          "question": "Where should the database password live so it isn't sitting in our code?",
+          "rank_before": 1,
+          "rank_after": 4
+        },
+        {
+          "id": "h6",
+          "question": "Our service uses more and more RAM over a few days until it gets killed. How do we find the cause?",
+          "rank_before": 3,
+          "rank_after": 1
+        }
+      ]
+    }
+  },
+  "results": {
+    "bm25": [
+      {
+        "id": "s01-book",
+        "set": "book",
+        "question": "What is the difference between a liveness check and a readiness check?",
+        "evidence": [
+          [
+            1
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "1 (s01)",
+          "2 (s02)",
+          "52 (n01)",
+          "3 (s03)",
+          "51 (g01)"
+        ],
+        "seconds": 0.001957329997821944,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s01-reader",
+        "set": "reader",
+        "question": "The platform keeps restarting all my app instances whenever the database blips. What am I doing wrong?",
+        "evidence": [
+          [
+            1
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "1 (s01)",
+          "51 (g01)",
+          "3 (s03)",
+          "25 (s12)",
+          "2 (s02)"
+        ],
+        "seconds": 0.002473830001690658,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s02-book",
+        "set": "book",
+        "question": "How should a service handle SIGTERM for a graceful shutdown?",
+        "evidence": [
+          [
+            2
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "2 (s02)",
+          "6 (r1)",
+          "32 (r4)",
+          "30 (s35)",
+          "46 (s39)"
+        ],
+        "seconds": 0.0017016389974742197,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s02-reader",
+        "set": "reader",
+        "question": "Users see a burst of failed requests every time we release a new version. How do I stop that?",
+        "evidence": [
+          [
+            2
+          ]
+        ],
+        "rank": 3,
+        "top": [
+          "8 (s05)",
+          "5 (s25)",
+          "2 (s02)",
+          "45 (s23)",
+          "10 (s26)"
+        ],
+        "seconds": 0.002324664001207566,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s04-book",
+        "set": "book",
+        "question": "How often should I run a restore drill for backups?",
+        "evidence": [
+          [
+            7
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "7 (s04)",
+          "13 (r2)",
+          "30 (s35)",
+          "11 (s27)",
+          "52 (n01)"
+        ],
+        "seconds": 0.0016407840012107044,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s04-reader",
+        "set": "reader",
+        "question": "How can I be confident that my saved copies of the data will actually work when I need them?",
+        "evidence": [
+          [
+            7
+          ]
+        ],
+        "rank": 8,
+        "top": [
+          "18 (s29)",
+          "10 (s26)",
+          "11 (s27)",
+          "12 (s28)",
+          "20 (s31)"
+        ],
+        "seconds": 0.002681759997358313,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": false
+      },
+      {
+        "id": "s05-book",
+        "set": "book",
+        "question": "How do I rename a column with the expand and contract pattern?",
+        "evidence": [
+          [
+            8
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "8 (s05)",
+          "1 (s01)",
+          "21 (s32)",
+          "34 (s16)"
+        ],
+        "seconds": 0.0014999160011939239,
+        "anchors_found": 4,
+        "anchors": 4,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s05-reader",
+        "set": "reader",
+        "question": "How can I change the database table layout without breaking the old version of the app that is still running?",
+        "evidence": [
+          [
+            8
+          ]
+        ],
+        "rank": 3,
+        "top": [
+          "21 (s32)",
+          "5 (s25)",
+          "8 (s05)",
+          "22 (s33)",
+          "41 (s19)"
+        ],
+        "seconds": 0.001817536998714786,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s06-book",
+        "set": "book",
+        "question": "How large should a database connection pool be?",
+        "evidence": [
+          [
+            9
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "9 (s06)",
+          "51 (g01)",
+          "1 (s01)",
+          "13 (r2)",
+          "2 (s02)"
+        ],
+        "seconds": 0.0015783179987920448,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s06-reader",
+        "set": "reader",
+        "question": "After we added more app servers, the database started refusing new clients. Why?",
+        "evidence": [
+          [
+            9
+          ]
+        ],
+        "rank": 2,
+        "top": [
+          "3 (s03)",
+          "9 (s06)",
+          "14 (s07)",
+          "21 (s32)",
+          "35 (s17)"
+        ],
+        "seconds": 0.0021689150016754866,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s07-book",
+        "set": "book",
+        "question": "How do I automate TLS certificate renewal?",
+        "evidence": [
+          [
+            14
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "14 (s07)",
+          "23 (r3)",
+          "48 (s41)",
+          "42 (s20)"
+        ],
+        "seconds": 0.0017731970001477748,
+        "anchors_found": 4,
+        "anchors": 4,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s07-reader",
+        "set": "reader",
+        "question": "Visitors get a security warning saying our site isn't safe anymore, even though we didn't change anything. What happened?",
+        "evidence": [
+          [
+            14
+          ]
+        ],
+        "rank": 8,
+        "top": [
+          "47 (s40)",
+          "48 (s41)",
+          "12 (s28)",
+          "33 (s15)",
+          "1 (s01)"
+        ],
+        "seconds": 0.0020886649981548544,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": false
+      },
+      {
+        "id": "s08-book",
+        "set": "book",
+        "question": "Should I lower the DNS TTL before moving a service?",
+        "evidence": [
+          [
+            15
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "15 (s08)",
+          "9 (s06)",
+          "23 (r3)",
+          "51 (g01)",
+          "37 (s37)"
+        ],
+        "seconds": 0.0016683450012351386,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s08-reader",
+        "set": "reader",
+        "question": "We moved to a new server but some visitors still reach the old one hours later. How do we avoid this next time?",
+        "evidence": [
+          [
+            15
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "15 (s08)",
+          "5 (s25)",
+          "43 (s21)",
+          "4 (s24)",
+          "3 (s03)"
+        ],
+        "seconds": 0.0024746499984757975,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s10-book",
+        "set": "book",
+        "question": "How does a token bucket rate limit work?",
+        "evidence": [
+          [
+            17
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "17 (s10)",
+          "23 (r3)",
+          "51 (g01)",
+          "5 (s25)",
+          "45 (s23)"
+        ],
+        "seconds": 0.002080058999126777,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s10-reader",
+        "set": "reader",
+        "question": "One customer's script is flooding us with calls and slowing everyone else down. How do I cap it?",
+        "evidence": [
+          [
+            17
+          ]
+        ],
+        "rank": 3,
+        "top": [
+          "10 (s26)",
+          "35 (s17)",
+          "17 (s10)",
+          "28 (s14)",
+          "26 (s12)"
+        ],
+        "seconds": 0.0018809700013662223,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s11-book",
+        "set": "book",
+        "question": "Why does every network call need a connect timeout and a read timeout?",
+        "evidence": [
+          [
+            24
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "24 (s11)",
+          "28 (s14)",
+          "13 (r2)",
+          "18 (s29)",
+          "12 (s28)"
+        ],
+        "seconds": 0.0017919689998961985,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s11-reader",
+        "set": "reader",
+        "question": "When a service we depend on hangs, our whole app freezes instead of showing an error. Why?",
+        "evidence": [
+          [
+            24
+          ]
+        ],
+        "rank": 5,
+        "top": [
+          "33 (s15)",
+          "25 (s12)",
+          "9 (s06)",
+          "16 (s09)",
+          "24 (s11)"
+        ],
+        "seconds": 0.002009243002248695,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s12-book",
+        "set": "book",
+        "question": "Why add jitter to exponential backoff when retrying?",
+        "evidence": [
+          [
+            25,
+            26
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "25 (s12)",
+          "51 (g01)",
+          "26 (s12)",
+          "32 (r4)",
+          "27 (s13)"
+        ],
+        "seconds": 0.0016399080013798084,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s12-reader",
+        "set": "reader",
+        "question": "After an outage, all our clients reconnect at the same instant and knock the server over again. How do I prevent that?",
+        "evidence": [
+          [
+            25,
+            26
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "25 (s12)",
+          "2 (s02)",
+          "27 (s13)",
+          "20 (s31)",
+          "46 (s39)"
+        ],
+        "seconds": 0.002006768998398911,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s13-book",
+        "set": "book",
+        "question": "How do idempotency keys prevent duplicate charges?",
+        "evidence": [
+          [
+            27
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "27 (s13)",
+          "25 (s12)",
+          "32 (r4)",
+          "40 (s19)",
+          "3 (s03)"
+        ],
+        "seconds": 0.0015579870014335029,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s13-reader",
+        "set": "reader",
+        "question": "A customer was billed twice after pressing the pay button again when the page seemed stuck. How do we make sure it only happens once?",
+        "evidence": [
+          [
+            27
+          ]
+        ],
+        "rank": 2,
+        "top": [
+          "40 (s19)",
+          "27 (s13)",
+          "29 (s34)",
+          "35 (s17)",
+          "1 (s01)"
+        ],
+        "seconds": 0.0020521359983831644,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s15-book",
+        "set": "book",
+        "question": "Why write structured JSON logs with a request ID?",
+        "evidence": [
+          [
+            33
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "33 (s15)",
+          "34 (s16)",
+          "8 (s05)",
+          "7 (s04)",
+          "45 (s23)"
+        ],
+        "seconds": 0.0016865809993760195,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s15-reader",
+        "set": "reader",
+        "question": "How can I trace one user's failed request as it passes through several of our services?",
+        "evidence": [
+          [
+            33
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "33 (s15)",
+          "24 (s11)",
+          "16 (s09)",
+          "28 (s14)",
+          "10 (s26)"
+        ],
+        "seconds": 0.002242417001980357,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s17-book",
+        "set": "book",
+        "question": "Why use p99 latency percentiles instead of averages?",
+        "evidence": [
+          [
+            35
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "35 (s17)",
+          "39 (r5)",
+          "51 (g01)",
+          "46 (s39)",
+          "5 (s25)"
+        ],
+        "seconds": 0.0015803120004420634,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s17-reader",
+        "set": "reader",
+        "question": "Our dashboard says pages load fast on average, but some people complain the site is slow. Which number should we watch?",
+        "evidence": [
+          [
+            35
+          ]
+        ],
+        "rank": 3,
+        "top": [
+          "36 (s18)",
+          "37 (s37)",
+          "35 (s17)",
+          "28 (s14)",
+          "14 (s07)"
+        ],
+        "seconds": 0.0019931949973397423,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s18-book",
+        "set": "book",
+        "question": "How do I avoid alert fatigue when an alert pages someone?",
+        "evidence": [
+          [
+            36
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "36 (s18)",
+          "22 (s33)",
+          "18 (s29)",
+          "38 (s38)",
+          "47 (s40)"
+        ],
+        "seconds": 0.0016721310021239333,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s18-reader",
+        "set": "reader",
+        "question": "Our team gets woken up at night by warnings that turn out not to matter. What should be allowed to wake someone?",
+        "evidence": [
+          [
+            36
+          ]
+        ],
+        "rank": 3,
+        "top": [
+          "44 (s22)",
+          "33 (s15)",
+          "36 (s18)",
+          "1 (s01)",
+          "2 (s02)"
+        ],
+        "seconds": 0.001924107000377262,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s19-book",
+        "set": "book",
+        "question": "How do I prevent overlapping runs of a scheduled job?",
+        "evidence": [
+          [
+            40,
+            41
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "40 (s19)",
+          "50 (r6)",
+          "7 (s04)",
+          "47 (s40)",
+          "43 (s21)"
+        ],
+        "seconds": 0.0018510689988033846,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s19-reader",
+        "set": "reader",
+        "question": "Our nightly script quietly stopped running weeks ago and nobody noticed. How do we catch that?",
+        "evidence": [
+          [
+            40,
+            41
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "40 (s19)",
+          "44 (s22)",
+          "14 (s07)",
+          "47 (s40)",
+          "21 (s32)"
+        ],
+        "seconds": 0.0020316480004112236,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s22-book",
+        "set": "book",
+        "question": "How do I run a blameless incident review?",
+        "evidence": [
+          [
+            44
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "44 (s22)",
+          "50 (r6)",
+          "41 (s19)",
+          "40 (s19)",
+          "49 (s42)"
+        ],
+        "seconds": 0.0016301480027323123,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s22-reader",
+        "set": "reader",
+        "question": "After a big outage, how should the team look back on what went wrong without people getting defensive?",
+        "evidence": [
+          [
+            44
+          ]
+        ],
+        "rank": 5,
+        "top": [
+          "36 (s18)",
+          "49 (s42)",
+          "12 (s28)",
+          "1 (s01)",
+          "44 (s22)"
+        ],
+        "seconds": 0.0019500190028338693,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "c1-two-sections",
+        "set": "multi",
+        "question": "How should retries and idempotency keys be combined so a timed-out payment can be retried safely?",
+        "evidence": [
+          [
+            25,
+            26
+          ],
+          [
+            27
+          ]
+        ],
+        "rank": 2,
+        "top": [
+          "27 (s13)",
+          "25 (s12)",
+          "51 (g01)",
+          "32 (r4)",
+          "26 (s12)"
+        ],
+        "seconds": 0.0019015239995496813,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "c2-two-sections",
+        "set": "multi",
+        "question": "How does the readiness check help a process shut down gracefully during a deploy?",
+        "evidence": [
+          [
+            1
+          ],
+          [
+            2
+          ]
+        ],
+        "rank": 2,
+        "top": [
+          "1 (s01)",
+          "2 (s02)",
+          "5 (s25)",
+          "6 (r1)",
+          "41 (s19)"
+        ],
+        "seconds": 0.0018279270007042214,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "h1",
+        "set": "held-out",
+        "question": "Where should the database password live so it isn't sitting in our code?",
+        "evidence": [
+          [
+            3
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "3 (s03)",
+          "1 (s01)",
+          "33 (s15)",
+          "15 (s08)",
+          "8 (s05)"
+        ],
+        "seconds": 0.0017627749984967522,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "h2",
+        "set": "held-out",
+        "question": "Browsers keep showing an outdated version of our JavaScript after a release. How do we make them fetch the new one?",
+        "evidence": [
+          [
+            16
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "16 (s09)",
+          "47 (s40)",
+          "5 (s25)",
+          "3 (s03)",
+          "8 (s05)"
+        ],
+        "seconds": 0.002087649001623504,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "h3",
+        "set": "held-out",
+        "question": "When a dependency is down, how can we stop wasting time waiting on it and fail straight away?",
+        "evidence": [
+          [
+            28
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "28 (s14)",
+          "24 (s11)",
+          "51 (g01)",
+          "26 (s12)",
+          "2 (s02)"
+        ],
+        "seconds": 0.0017773709987523034,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "h4",
+        "set": "held-out",
+        "question": "Our server crashed because the hard drive filled up with old text output from the app. How do we keep that under control?",
+        "evidence": [
+          [
+            34
+          ]
+        ],
+        "rank": 6,
+        "top": [
+          "16 (s09)",
+          "15 (s08)",
+          "19 (s30)",
+          "30 (s35)",
+          "14 (s07)"
+        ],
+        "seconds": 0.0022172310018504504,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": false
+      },
+      {
+        "id": "h5",
+        "set": "held-out",
+        "question": "Timestamps in our app are off by an hour for some users twice a year. How should we store times?",
+        "evidence": [
+          [
+            42
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "42 (s20)",
+          "45 (s23)",
+          "43 (s21)",
+          "40 (s19)",
+          "14 (s07)"
+        ],
+        "seconds": 0.0018133519988623448,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "h6",
+        "set": "held-out",
+        "question": "Our service uses more and more RAM over a few days until it gets killed. How do we find the cause?",
+        "evidence": [
+          [
+            43
+          ]
+        ],
+        "rank": 3,
+        "top": [
+          "31 (s36)",
+          "44 (s22)",
+          "43 (s21)",
+          "46 (s39)",
+          "12 (s28)"
+        ],
+        "seconds": 0.0019397590003791265,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "h7",
+        "set": "held-out",
+        "question": "How can we turn on a new feature for a small share of users first, without shipping a new build?",
+        "evidence": [
+          [
+            45
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "45 (s23)",
+          "5 (s25)",
+          "30 (s35)",
+          "16 (s09)",
+          "4 (s24)"
+        ],
+        "seconds": 0.0020326730009401217,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "h8",
+        "set": "held-out",
+        "question": "A task scheduled for 2:30 at night didn't run on the day the clocks changed. Why?",
+        "evidence": [
+          [
+            40,
+            41
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "40 (s19)",
+          "42 (s20)",
+          "47 (s40)",
+          "7 (s04)",
+          "50 (r6)"
+        ],
+        "seconds": 0.0022458329985965975,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      }
+    ],
+    "hybrid": [
+      {
+        "id": "s01-book",
+        "set": "book",
+        "question": "What is the difference between a liveness check and a readiness check?",
+        "evidence": [
+          [
+            1
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "1 (s01)",
+          "52 (n01)",
+          "51 (g01)",
+          "38 (s38)",
+          "2 (s02)"
+        ],
+        "seconds": 0.5308487900001637,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s01-reader",
+        "set": "reader",
+        "question": "The platform keeps restarting all my app instances whenever the database blips. What am I doing wrong?",
+        "evidence": [
+          [
+            1
+          ]
+        ],
+        "rank": 2,
+        "top": [
+          "3 (s03)",
+          "1 (s01)",
+          "51 (g01)",
+          "12 (s28)",
+          "25 (s12)"
+        ],
+        "seconds": 0.5990634349982429,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s02-book",
+        "set": "book",
+        "question": "How should a service handle SIGTERM for a graceful shutdown?",
+        "evidence": [
+          [
+            2
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "2 (s02)",
+          "30 (s35)",
+          "1 (s01)",
+          "6 (r1)",
+          "32 (r4)"
+        ],
+        "seconds": 0.574803545998293,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s02-reader",
+        "set": "reader",
+        "question": "Users see a burst of failed requests every time we release a new version. How do I stop that?",
+        "evidence": [
+          [
+            2
+          ]
+        ],
+        "rank": 2,
+        "top": [
+          "5 (s25)",
+          "2 (s02)",
+          "25 (s12)",
+          "45 (s23)",
+          "21 (s32)"
+        ],
+        "seconds": 0.550775537998561,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s04-book",
+        "set": "book",
+        "question": "How often should I run a restore drill for backups?",
+        "evidence": [
+          [
+            7
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "7 (s04)",
+          "13 (r2)",
+          "52 (n01)",
+          "11 (s27)",
+          "41 (s19)"
+        ],
+        "seconds": 0.27724132900038967,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s04-reader",
+        "set": "reader",
+        "question": "How can I be confident that my saved copies of the data will actually work when I need them?",
+        "evidence": [
+          [
+            7
+          ]
+        ],
+        "rank": 3,
+        "top": [
+          "10 (s26)",
+          "11 (s27)",
+          "7 (s04)",
+          "12 (s28)",
+          "40 (s19)"
+        ],
+        "seconds": 0.5427932620004867,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s05-book",
+        "set": "book",
+        "question": "How do I rename a column with the expand and contract pattern?",
+        "evidence": [
+          [
+            8
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "8 (s05)",
+          "21 (s32)",
+          "34 (s16)",
+          "1 (s01)",
+          "11 (s27)"
+        ],
+        "seconds": 0.5089172850020987,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s05-reader",
+        "set": "reader",
+        "question": "How can I change the database table layout without breaking the old version of the app that is still running?",
+        "evidence": [
+          [
+            8
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "8 (s05)",
+          "21 (s32)",
+          "11 (s27)",
+          "22 (s33)",
+          "5 (s25)"
+        ],
+        "seconds": 0.5707820190000348,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s06-book",
+        "set": "book",
+        "question": "How large should a database connection pool be?",
+        "evidence": [
+          [
+            9
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "9 (s06)",
+          "51 (g01)",
+          "13 (r2)",
+          "8 (s05)",
+          "22 (s33)"
+        ],
+        "seconds": 0.2826697939999576,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s06-reader",
+        "set": "reader",
+        "question": "After we added more app servers, the database started refusing new clients. Why?",
+        "evidence": [
+          [
+            9
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "9 (s06)",
+          "3 (s03)",
+          "8 (s05)",
+          "25 (s12)",
+          "27 (s13)"
+        ],
+        "seconds": 0.5940881179994904,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s07-book",
+        "set": "book",
+        "question": "How do I automate TLS certificate renewal?",
+        "evidence": [
+          [
+            14
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "14 (s07)",
+          "48 (s41)",
+          "42 (s20)",
+          "23 (r3)",
+          "15 (s08)"
+        ],
+        "seconds": 0.2380054140012362,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s07-reader",
+        "set": "reader",
+        "question": "Visitors get a security warning saying our site isn't safe anymore, even though we didn't change anything. What happened?",
+        "evidence": [
+          [
+            14
+          ]
+        ],
+        "rank": 5,
+        "top": [
+          "16 (s09)",
+          "48 (s41)",
+          "7 (s04)",
+          "47 (s40)",
+          "14 (s07)"
+        ],
+        "seconds": 0.5815130310002132,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s08-book",
+        "set": "book",
+        "question": "Should I lower the DNS TTL before moving a service?",
+        "evidence": [
+          [
+            15
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "15 (s08)",
+          "51 (g01)",
+          "23 (r3)",
+          "14 (s07)",
+          "9 (s06)"
+        ],
+        "seconds": 0.26377313600096386,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s08-reader",
+        "set": "reader",
+        "question": "We moved to a new server but some visitors still reach the old one hours later. How do we avoid this next time?",
+        "evidence": [
+          [
+            15
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "15 (s08)",
+          "19 (s30)",
+          "18 (s29)",
+          "21 (s32)",
+          "8 (s05)"
+        ],
+        "seconds": 0.5850691829982679,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s10-book",
+        "set": "book",
+        "question": "How does a token bucket rate limit work?",
+        "evidence": [
+          [
+            17
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "17 (s10)",
+          "51 (g01)",
+          "23 (r3)",
+          "22 (s33)",
+          "24 (s11)"
+        ],
+        "seconds": 0.26167161599732935,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s10-reader",
+        "set": "reader",
+        "question": "One customer's script is flooding us with calls and slowing everyone else down. How do I cap it?",
+        "evidence": [
+          [
+            17
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "17 (s10)",
+          "35 (s17)",
+          "22 (s33)",
+          "28 (s14)",
+          "25 (s12)"
+        ],
+        "seconds": 0.6134990350001317,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s11-book",
+        "set": "book",
+        "question": "Why does every network call need a connect timeout and a read timeout?",
+        "evidence": [
+          [
+            24
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "24 (s11)",
+          "28 (s14)",
+          "9 (s06)",
+          "12 (s28)",
+          "25 (s12)"
+        ],
+        "seconds": 0.5704019629993127,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s11-reader",
+        "set": "reader",
+        "question": "When a service we depend on hangs, our whole app freezes instead of showing an error. Why?",
+        "evidence": [
+          [
+            24
+          ]
+        ],
+        "rank": 3,
+        "top": [
+          "25 (s12)",
+          "30 (s35)",
+          "24 (s11)",
+          "51 (g01)",
+          "28 (s14)"
+        ],
+        "seconds": 0.581527554000786,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s12-book",
+        "set": "book",
+        "question": "Why add jitter to exponential backoff when retrying?",
+        "evidence": [
+          [
+            25,
+            26
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "25 (s12)",
+          "26 (s12)",
+          "51 (g01)",
+          "32 (r4)",
+          "17 (s10)"
+        ],
+        "seconds": 0.29145498799698544,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s12-reader",
+        "set": "reader",
+        "question": "After an outage, all our clients reconnect at the same instant and knock the server over again. How do I prevent that?",
+        "evidence": [
+          [
+            25,
+            26
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "25 (s12)",
+          "2 (s02)",
+          "27 (s13)",
+          "19 (s30)",
+          "40 (s19)"
+        ],
+        "seconds": 0.6291522900028212,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s13-book",
+        "set": "book",
+        "question": "How do idempotency keys prevent duplicate charges?",
+        "evidence": [
+          [
+            27
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "27 (s13)",
+          "25 (s12)",
+          "40 (s19)",
+          "51 (g01)",
+          "17 (s10)"
+        ],
+        "seconds": 0.27014325900017866,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s13-reader",
+        "set": "reader",
+        "question": "A customer was billed twice after pressing the pay button again when the page seemed stuck. How do we make sure it only happens once?",
+        "evidence": [
+          [
+            27
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "27 (s13)",
+          "40 (s19)",
+          "28 (s14)",
+          "25 (s12)",
+          "29 (s34)"
+        ],
+        "seconds": 0.5918791570002213,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s15-book",
+        "set": "book",
+        "question": "Why write structured JSON logs with a request ID?",
+        "evidence": [
+          [
+            33
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "33 (s15)",
+          "39 (r5)",
+          "41 (s19)",
+          "17 (s10)",
+          "27 (s13)"
+        ],
+        "seconds": 0.29241800300223986,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s15-reader",
+        "set": "reader",
+        "question": "How can I trace one user's failed request as it passes through several of our services?",
+        "evidence": [
+          [
+            33
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "33 (s15)",
+          "25 (s12)",
+          "24 (s11)",
+          "28 (s14)",
+          "38 (s38)"
+        ],
+        "seconds": 0.5722377130005043,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s17-book",
+        "set": "book",
+        "question": "Why use p99 latency percentiles instead of averages?",
+        "evidence": [
+          [
+            35
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "35 (s17)",
+          "51 (g01)",
+          "39 (r5)",
+          "37 (s37)",
+          "25 (s12)"
+        ],
+        "seconds": 0.597527927999181,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s17-reader",
+        "set": "reader",
+        "question": "Our dashboard says pages load fast on average, but some people complain the site is slow. Which number should we watch?",
+        "evidence": [
+          [
+            35
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "35 (s17)",
+          "37 (s37)",
+          "36 (s18)",
+          "22 (s33)",
+          "28 (s14)"
+        ],
+        "seconds": 0.6320299079998222,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s18-book",
+        "set": "book",
+        "question": "How do I avoid alert fatigue when an alert pages someone?",
+        "evidence": [
+          [
+            36
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "36 (s18)",
+          "47 (s40)",
+          "39 (r5)",
+          "38 (s38)",
+          "22 (s33)"
+        ],
+        "seconds": 0.5838636339976802,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s18-reader",
+        "set": "reader",
+        "question": "Our team gets woken up at night by warnings that turn out not to matter. What should be allowed to wake someone?",
+        "evidence": [
+          [
+            36
+          ]
+        ],
+        "rank": 2,
+        "top": [
+          "44 (s22)",
+          "36 (s18)",
+          "1 (s01)",
+          "40 (s19)",
+          "42 (s20)"
+        ],
+        "seconds": 0.6555842039997515,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s19-book",
+        "set": "book",
+        "question": "How do I prevent overlapping runs of a scheduled job?",
+        "evidence": [
+          [
+            40,
+            41
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "40 (s19)",
+          "50 (r6)",
+          "41 (s19)",
+          "29 (s34)",
+          "47 (s40)"
+        ],
+        "seconds": 0.2634639169991715,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s19-reader",
+        "set": "reader",
+        "question": "Our nightly script quietly stopped running weeks ago and nobody noticed. How do we catch that?",
+        "evidence": [
+          [
+            40,
+            41
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "40 (s19)",
+          "47 (s40)",
+          "44 (s22)",
+          "36 (s18)",
+          "38 (s38)"
+        ],
+        "seconds": 0.6056323760021769,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s22-book",
+        "set": "book",
+        "question": "How do I run a blameless incident review?",
+        "evidence": [
+          [
+            44
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "44 (s22)",
+          "41 (s19)",
+          "50 (r6)",
+          "49 (s42)",
+          "47 (s40)"
+        ],
+        "seconds": 0.20618596699932823,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s22-reader",
+        "set": "reader",
+        "question": "After a big outage, how should the team look back on what went wrong without people getting defensive?",
+        "evidence": [
+          [
+            44
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "44 (s22)",
+          "49 (s42)",
+          "28 (s14)",
+          "36 (s18)",
+          "30 (s35)"
+        ],
+        "seconds": 0.41225273400050355,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "c1-two-sections",
+        "set": "multi",
+        "question": "How should retries and idempotency keys be combined so a timed-out payment can be retried safely?",
+        "evidence": [
+          [
+            25,
+            26
+          ],
+          [
+            27
+          ]
+        ],
+        "rank": 2,
+        "top": [
+          "27 (s13)",
+          "25 (s12)",
+          "51 (g01)",
+          "26 (s12)",
+          "32 (r4)"
+        ],
+        "seconds": 0.4924437490008131,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "c2-two-sections",
+        "set": "multi",
+        "question": "How does the readiness check help a process shut down gracefully during a deploy?",
+        "evidence": [
+          [
+            1
+          ],
+          [
+            2
+          ]
+        ],
+        "rank": 2,
+        "top": [
+          "1 (s01)",
+          "2 (s02)",
+          "5 (s25)",
+          "6 (r1)",
+          "51 (g01)"
+        ],
+        "seconds": 0.40404402900094283,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "h1",
+        "set": "held-out",
+        "question": "Where should the database password live so it isn't sitting in our code?",
+        "evidence": [
+          [
+            3
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "3 (s03)",
+          "8 (s05)",
+          "33 (s15)",
+          "12 (s28)",
+          "9 (s06)"
+        ],
+        "seconds": 0.3744485640017956,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "h2",
+        "set": "held-out",
+        "question": "Browsers keep showing an outdated version of our JavaScript after a release. How do we make them fetch the new one?",
+        "evidence": [
+          [
+            16
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "16 (s09)",
+          "5 (s25)",
+          "21 (s32)",
+          "47 (s40)",
+          "14 (s07)"
+        ],
+        "seconds": 0.5080426490021637,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "h3",
+        "set": "held-out",
+        "question": "When a dependency is down, how can we stop wasting time waiting on it and fail straight away?",
+        "evidence": [
+          [
+            28
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "28 (s14)",
+          "24 (s11)",
+          "26 (s12)",
+          "51 (g01)",
+          "30 (s35)"
+        ],
+        "seconds": 0.5889773109993257,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "h4",
+        "set": "held-out",
+        "question": "Our server crashed because the hard drive filled up with old text output from the app. How do we keep that under control?",
+        "evidence": [
+          [
+            34
+          ]
+        ],
+        "rank": 2,
+        "top": [
+          "30 (s35)",
+          "34 (s16)",
+          "7 (s04)",
+          "3 (s03)",
+          "22 (s33)"
+        ],
+        "seconds": 0.5707881070011354,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "h5",
+        "set": "held-out",
+        "question": "Timestamps in our app are off by an hour for some users twice a year. How should we store times?",
+        "evidence": [
+          [
+            42
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "42 (s20)",
+          "40 (s19)",
+          "27 (s13)",
+          "7 (s04)",
+          "16 (s09)"
+        ],
+        "seconds": 0.5635003990028054,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "h6",
+        "set": "held-out",
+        "question": "Our service uses more and more RAM over a few days until it gets killed. How do we find the cause?",
+        "evidence": [
+          [
+            43
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "43 (s21)",
+          "44 (s22)",
+          "36 (s18)",
+          "46 (s39)",
+          "12 (s28)"
+        ],
+        "seconds": 0.5373608440022508,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "h7",
+        "set": "held-out",
+        "question": "How can we turn on a new feature for a small share of users first, without shipping a new build?",
+        "evidence": [
+          [
+            45
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "45 (s23)",
+          "5 (s25)",
+          "30 (s35)",
+          "4 (s24)",
+          "48 (s41)"
+        ],
+        "seconds": 0.596661215997301,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "h8",
+        "set": "held-out",
+        "question": "A task scheduled for 2:30 at night didn't run on the day the clocks changed. Why?",
+        "evidence": [
+          [
+            40,
+            41
+          ]
+        ],
+        "rank": 1,
+        "top": [
+          "40 (s19)",
+          "42 (s20)",
+          "47 (s40)",
+          "50 (r6)",
+          "7 (s04)"
+        ],
+        "seconds": 0.5580466920000617,
+        "anchors_found": 5,
+        "anchors": 5,
+        "fallback": null,
+        "found": true
+      }
+    ],
+    "semantic": [
+      {
+        "id": "s01-book",
+        "set": "book",
+        "question": "What is the difference between a liveness check and a readiness check?",
+        "evidence": [
+          [
+            1
+          ]
+        ],
+        "rank": 1,
+        "top": [],
+        "seconds": 0.0,
+        "anchors_found": 0,
+        "anchors": 0,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s01-reader",
+        "set": "reader",
+        "question": "The platform keeps restarting all my app instances whenever the database blips. What am I doing wrong?",
+        "evidence": [
+          [
+            1
+          ]
+        ],
+        "rank": 7,
+        "top": [],
+        "seconds": 0.0,
+        "anchors_found": 0,
+        "anchors": 0,
+        "fallback": null,
+        "found": false
+      },
+      {
+        "id": "s02-book",
+        "set": "book",
+        "question": "How should a service handle SIGTERM for a graceful shutdown?",
+        "evidence": [
+          [
+            2
+          ]
+        ],
+        "rank": 1,
+        "top": [],
+        "seconds": 0.0,
+        "anchors_found": 0,
+        "anchors": 0,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s02-reader",
+        "set": "reader",
+        "question": "Users see a burst of failed requests every time we release a new version. How do I stop that?",
+        "evidence": [
+          [
+            2
+          ]
+        ],
+        "rank": 6,
+        "top": [],
+        "seconds": 0.0,
+        "anchors_found": 0,
+        "anchors": 0,
+        "fallback": null,
+        "found": false
+      },
+      {
+        "id": "s04-book",
+        "set": "book",
+        "question": "How often should I run a restore drill for backups?",
+        "evidence": [
+          [
+            7
+          ]
+        ],
+        "rank": 1,
+        "top": [],
+        "seconds": 0.0,
+        "anchors_found": 0,
+        "anchors": 0,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s04-reader",
+        "set": "reader",
+        "question": "How can I be confident that my saved copies of the data will actually work when I need them?",
+        "evidence": [
+          [
+            7
+          ]
+        ],
+        "rank": 1,
+        "top": [],
+        "seconds": 0.0,
+        "anchors_found": 0,
+        "anchors": 0,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s05-book",
+        "set": "book",
+        "question": "How do I rename a column with the expand and contract pattern?",
+        "evidence": [
+          [
+            8
+          ]
+        ],
+        "rank": 1,
+        "top": [],
+        "seconds": 0.0,
+        "anchors_found": 0,
+        "anchors": 0,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s05-reader",
+        "set": "reader",
+        "question": "How can I change the database table layout without breaking the old version of the app that is still running?",
+        "evidence": [
+          [
+            8
+          ]
+        ],
+        "rank": 1,
+        "top": [],
+        "seconds": 0.0,
+        "anchors_found": 0,
+        "anchors": 0,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s06-book",
+        "set": "book",
+        "question": "How large should a database connection pool be?",
+        "evidence": [
+          [
+            9
+          ]
+        ],
+        "rank": 1,
+        "top": [],
+        "seconds": 0.0,
+        "anchors_found": 0,
+        "anchors": 0,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s06-reader",
+        "set": "reader",
+        "question": "After we added more app servers, the database started refusing new clients. Why?",
+        "evidence": [
+          [
+            9
+          ]
+        ],
+        "rank": 1,
+        "top": [],
+        "seconds": 0.0,
+        "anchors_found": 0,
+        "anchors": 0,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s07-book",
+        "set": "book",
+        "question": "How do I automate TLS certificate renewal?",
+        "evidence": [
+          [
+            14
+          ]
+        ],
+        "rank": 1,
+        "top": [],
+        "seconds": 0.0,
+        "anchors_found": 0,
+        "anchors": 0,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s07-reader",
+        "set": "reader",
+        "question": "Visitors get a security warning saying our site isn't safe anymore, even though we didn't change anything. What happened?",
+        "evidence": [
+          [
+            14
+          ]
+        ],
+        "rank": 8,
+        "top": [],
+        "seconds": 0.0,
+        "anchors_found": 0,
+        "anchors": 0,
+        "fallback": null,
+        "found": false
+      },
+      {
+        "id": "s08-book",
+        "set": "book",
+        "question": "Should I lower the DNS TTL before moving a service?",
+        "evidence": [
+          [
+            15
+          ]
+        ],
+        "rank": 1,
+        "top": [],
+        "seconds": 0.0,
+        "anchors_found": 0,
+        "anchors": 0,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s08-reader",
+        "set": "reader",
+        "question": "We moved to a new server but some visitors still reach the old one hours later. How do we avoid this next time?",
+        "evidence": [
+          [
+            15
+          ]
+        ],
+        "rank": 1,
+        "top": [],
+        "seconds": 0.0,
+        "anchors_found": 0,
+        "anchors": 0,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s10-book",
+        "set": "book",
+        "question": "How does a token bucket rate limit work?",
+        "evidence": [
+          [
+            17
+          ]
+        ],
+        "rank": 1,
+        "top": [],
+        "seconds": 0.0,
+        "anchors_found": 0,
+        "anchors": 0,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s10-reader",
+        "set": "reader",
+        "question": "One customer's script is flooding us with calls and slowing everyone else down. How do I cap it?",
+        "evidence": [
+          [
+            17
+          ]
+        ],
+        "rank": 2,
+        "top": [],
+        "seconds": 0.0,
+        "anchors_found": 0,
+        "anchors": 0,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s11-book",
+        "set": "book",
+        "question": "Why does every network call need a connect timeout and a read timeout?",
+        "evidence": [
+          [
+            24
+          ]
+        ],
+        "rank": 1,
+        "top": [],
+        "seconds": 0.0,
+        "anchors_found": 0,
+        "anchors": 0,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s11-reader",
+        "set": "reader",
+        "question": "When a service we depend on hangs, our whole app freezes instead of showing an error. Why?",
+        "evidence": [
+          [
+            24
+          ]
+        ],
+        "rank": 3,
+        "top": [],
+        "seconds": 0.0,
+        "anchors_found": 0,
+        "anchors": 0,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s12-book",
+        "set": "book",
+        "question": "Why add jitter to exponential backoff when retrying?",
+        "evidence": [
+          [
+            25,
+            26
+          ]
+        ],
+        "rank": 1,
+        "top": [],
+        "seconds": 0.0,
+        "anchors_found": 0,
+        "anchors": 0,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s12-reader",
+        "set": "reader",
+        "question": "After an outage, all our clients reconnect at the same instant and knock the server over again. How do I prevent that?",
+        "evidence": [
+          [
+            25,
+            26
+          ]
+        ],
+        "rank": 1,
+        "top": [],
+        "seconds": 0.0,
+        "anchors_found": 0,
+        "anchors": 0,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s13-book",
+        "set": "book",
+        "question": "How do idempotency keys prevent duplicate charges?",
+        "evidence": [
+          [
+            27
+          ]
+        ],
+        "rank": 1,
+        "top": [],
+        "seconds": 0.0,
+        "anchors_found": 0,
+        "anchors": 0,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s13-reader",
+        "set": "reader",
+        "question": "A customer was billed twice after pressing the pay button again when the page seemed stuck. How do we make sure it only happens once?",
+        "evidence": [
+          [
+            27
+          ]
+        ],
+        "rank": 1,
+        "top": [],
+        "seconds": 0.0,
+        "anchors_found": 0,
+        "anchors": 0,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s15-book",
+        "set": "book",
+        "question": "Why write structured JSON logs with a request ID?",
+        "evidence": [
+          [
+            33
+          ]
+        ],
+        "rank": 1,
+        "top": [],
+        "seconds": 0.0,
+        "anchors_found": 0,
+        "anchors": 0,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s15-reader",
+        "set": "reader",
+        "question": "How can I trace one user's failed request as it passes through several of our services?",
+        "evidence": [
+          [
+            33
+          ]
+        ],
+        "rank": 4,
+        "top": [],
+        "seconds": 0.0,
+        "anchors_found": 0,
+        "anchors": 0,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s17-book",
+        "set": "book",
+        "question": "Why use p99 latency percentiles instead of averages?",
+        "evidence": [
+          [
+            35
+          ]
+        ],
+        "rank": 1,
+        "top": [],
+        "seconds": 0.0,
+        "anchors_found": 0,
+        "anchors": 0,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s17-reader",
+        "set": "reader",
+        "question": "Our dashboard says pages load fast on average, but some people complain the site is slow. Which number should we watch?",
+        "evidence": [
+          [
+            35
+          ]
+        ],
+        "rank": 1,
+        "top": [],
+        "seconds": 0.0,
+        "anchors_found": 0,
+        "anchors": 0,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s18-book",
+        "set": "book",
+        "question": "How do I avoid alert fatigue when an alert pages someone?",
+        "evidence": [
+          [
+            36
+          ]
+        ],
+        "rank": 1,
+        "top": [],
+        "seconds": 0.0,
+        "anchors_found": 0,
+        "anchors": 0,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s18-reader",
+        "set": "reader",
+        "question": "Our team gets woken up at night by warnings that turn out not to matter. What should be allowed to wake someone?",
+        "evidence": [
+          [
+            36
+          ]
+        ],
+        "rank": 1,
+        "top": [],
+        "seconds": 0.0,
+        "anchors_found": 0,
+        "anchors": 0,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s19-book",
+        "set": "book",
+        "question": "How do I prevent overlapping runs of a scheduled job?",
+        "evidence": [
+          [
+            40,
+            41
+          ]
+        ],
+        "rank": 1,
+        "top": [],
+        "seconds": 0.0,
+        "anchors_found": 0,
+        "anchors": 0,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s19-reader",
+        "set": "reader",
+        "question": "Our nightly script quietly stopped running weeks ago and nobody noticed. How do we catch that?",
+        "evidence": [
+          [
+            40,
+            41
+          ]
+        ],
+        "rank": 1,
+        "top": [],
+        "seconds": 0.0,
+        "anchors_found": 0,
+        "anchors": 0,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s22-book",
+        "set": "book",
+        "question": "How do I run a blameless incident review?",
+        "evidence": [
+          [
+            44
+          ]
+        ],
+        "rank": 1,
+        "top": [],
+        "seconds": 0.0,
+        "anchors_found": 0,
+        "anchors": 0,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "s22-reader",
+        "set": "reader",
+        "question": "After a big outage, how should the team look back on what went wrong without people getting defensive?",
+        "evidence": [
+          [
+            44
+          ]
+        ],
+        "rank": 1,
+        "top": [],
+        "seconds": 0.0,
+        "anchors_found": 0,
+        "anchors": 0,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "c1-two-sections",
+        "set": "multi",
+        "question": "How should retries and idempotency keys be combined so a timed-out payment can be retried safely?",
+        "evidence": [
+          [
+            25,
+            26
+          ],
+          [
+            27
+          ]
+        ],
+        "rank": 2,
+        "top": [],
+        "seconds": 0.0,
+        "anchors_found": 0,
+        "anchors": 0,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "c2-two-sections",
+        "set": "multi",
+        "question": "How does the readiness check help a process shut down gracefully during a deploy?",
+        "evidence": [
+          [
+            1
+          ],
+          [
+            2
+          ]
+        ],
+        "rank": 2,
+        "top": [],
+        "seconds": 0.0,
+        "anchors_found": 0,
+        "anchors": 0,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "h1",
+        "set": "held-out",
+        "question": "Where should the database password live so it isn't sitting in our code?",
+        "evidence": [
+          [
+            3
+          ]
+        ],
+        "rank": 4,
+        "top": [],
+        "seconds": 0.0,
+        "anchors_found": 0,
+        "anchors": 0,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "h2",
+        "set": "held-out",
+        "question": "Browsers keep showing an outdated version of our JavaScript after a release. How do we make them fetch the new one?",
+        "evidence": [
+          [
+            16
+          ]
+        ],
+        "rank": 1,
+        "top": [],
+        "seconds": 0.0,
+        "anchors_found": 0,
+        "anchors": 0,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "h3",
+        "set": "held-out",
+        "question": "When a dependency is down, how can we stop wasting time waiting on it and fail straight away?",
+        "evidence": [
+          [
+            28
+          ]
+        ],
+        "rank": 1,
+        "top": [],
+        "seconds": 0.0,
+        "anchors_found": 0,
+        "anchors": 0,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "h4",
+        "set": "held-out",
+        "question": "Our server crashed because the hard drive filled up with old text output from the app. How do we keep that under control?",
+        "evidence": [
+          [
+            34
+          ]
+        ],
+        "rank": 3,
+        "top": [],
+        "seconds": 0.0,
+        "anchors_found": 0,
+        "anchors": 0,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "h5",
+        "set": "held-out",
+        "question": "Timestamps in our app are off by an hour for some users twice a year. How should we store times?",
+        "evidence": [
+          [
+            42
+          ]
+        ],
+        "rank": 1,
+        "top": [],
+        "seconds": 0.0,
+        "anchors_found": 0,
+        "anchors": 0,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "h6",
+        "set": "held-out",
+        "question": "Our service uses more and more RAM over a few days until it gets killed. How do we find the cause?",
+        "evidence": [
+          [
+            43
+          ]
+        ],
+        "rank": 1,
+        "top": [],
+        "seconds": 0.0,
+        "anchors_found": 0,
+        "anchors": 0,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "h7",
+        "set": "held-out",
+        "question": "How can we turn on a new feature for a small share of users first, without shipping a new build?",
+        "evidence": [
+          [
+            45
+          ]
+        ],
+        "rank": 1,
+        "top": [],
+        "seconds": 0.0,
+        "anchors_found": 0,
+        "anchors": 0,
+        "fallback": null,
+        "found": true
+      },
+      {
+        "id": "h8",
+        "set": "held-out",
+        "question": "A task scheduled for 2:30 at night didn't run on the day the clocks changed. Why?",
+        "evidence": [
+          [
+            40,
+            41
+          ]
+        ],
+        "rank": 1,
+        "top": [],
+        "seconds": 0.0,
+        "anchors_found": 0,
+        "anchors": 0,
+        "fallback": null,
+        "found": true
+      }
+    ]
+  },
+  "one_location": [
+    {
+      "id": "p1",
+      "question": "Why add randomness to the delay here?",
+      "location": 25,
+      "section": "s12",
+      "included": true,
+      "keyword_rank": 2,
+      "passages_shown": 2,
+      "passages_in_location": 5,
+      "seconds": 0.0011974160006502643
+    },
+    {
+      "id": "p2",
+      "question": "How many attempts can three layers of retries produce?",
+      "location": 25,
+      "section": "s12",
+      "included": true,
+      "keyword_rank": 1,
+      "passages_shown": 2,
+      "passages_in_location": 5,
+      "seconds": 0.0012223659978189971
+    },
+    {
+      "id": "p3",
+      "question": "What stops two copies of the job from running at once?",
+      "location": 40,
+      "section": "s19",
+      "included": true,
+      "keyword_rank": 1,
+      "passages_shown": 2,
+      "passages_in_location": 4,
+      "seconds": 0.0012610199992195703
+    },
+    {
+      "id": "p4",
+      "question": "Why can't I use a CNAME on the bare domain?",
+      "location": 15,
+      "section": "s08",
+      "included": true,
+      "keyword_rank": 1,
+      "passages_shown": 1,
+      "passages_in_location": 3,
+      "seconds": 0.0012259349969099276
+    },
+    {
+      "id": "p5",
+      "question": "Why does the site fail in the mobile app but not the browser?",
+      "location": 14,
+      "section": "s07",
+      "included": true,
+      "keyword_rank": 1,
+      "passages_shown": 1,
+      "passages_in_location": 2,
+      "seconds": 0.0012463580023904797
+    },
+    {
+      "id": "p6",
+      "question": "Why doesn't deleting the old log file free any disk?",
+      "location": 34,
+      "section": "s16",
+      "included": true,
+      "keyword_rank": 2,
+      "passages_shown": 1,
+      "passages_in_location": 2,
+      "seconds": 0.0012777120027749334
+    }
+  ],
+  "unsupported": {
+    "bm25": [
+      {
+        "id": "u1",
+        "question": "How do I configure Kubernetes horizontal pod autoscaling?",
+        "passages": 5,
+        "sections": [
+          "s03",
+          "r1",
+          "n01",
+          "s16",
+          "s19"
+        ],
+        "decoys": [
+          "s01",
+          "s06",
+          "s24",
+          "s29",
+          "s39"
+        ],
+        "decoy_in_evidence": false,
+        "top_section": "s03",
+        "seconds": 0.0014899380003043916,
+        "fallback": null
+      },
+      {
+        "id": "u2",
+        "question": "Which payment provider does the book recommend for card processing?",
+        "passages": 5,
+        "sections": [
+          "s36",
+          "s09",
+          "n01",
+          "s14",
+          "s35"
+        ],
+        "decoys": [
+          "s13",
+          "s09",
+          "s36"
+        ],
+        "decoy_in_evidence": true,
+        "top_section": "s36",
+        "seconds": 0.0015139059978537261,
+        "fallback": null
+      },
+      {
+        "id": "u3",
+        "question": "How do I set up SPF and DKIM records so our email isn't marked as spam?",
+        "passages": 5,
+        "sections": [
+          "s15",
+          "s37",
+          "s27",
+          "s08",
+          "s30"
+        ],
+        "decoys": [
+          "s08"
+        ],
+        "decoy_in_evidence": true,
+        "top_section": "s15",
+        "seconds": 0.0018355259999225382,
+        "fallback": null
+      },
+      {
+        "id": "u4",
+        "question": "How should I design a GraphQL schema for a public API?",
+        "passages": 5,
+        "sections": [
+          "s32",
+          "r2",
+          "s05",
+          "r3",
+          "s09"
+        ],
+        "decoys": [
+          "s05",
+          "s32"
+        ],
+        "decoy_in_evidence": true,
+        "top_section": "s32",
+        "seconds": 0.0014436380006372929,
+        "fallback": null
+      },
+      {
+        "id": "u5",
+        "question": "How long should an on-call rotation be, and how should new engineers be trained for it?",
+        "passages": 5,
+        "sections": [
+          "s03",
+          "s16",
+          "s18",
+          "r5",
+          "s42"
+        ],
+        "decoys": [
+          "s18",
+          "s22",
+          "s40"
+        ],
+        "decoy_in_evidence": true,
+        "top_section": "s03",
+        "seconds": 0.0015407329992740415,
+        "fallback": null
+      },
+      {
+        "id": "u6",
+        "question": "What is the best way to shard a database across regions?",
+        "passages": 5,
+        "sections": [
+          "s12",
+          "s02",
+          "s26",
+          "s38",
+          "s17"
+        ],
+        "decoys": [
+          "s04",
+          "s06",
+          "s26"
+        ],
+        "decoy_in_evidence": true,
+        "top_section": "s12",
+        "seconds": 0.0015352000009443145,
+        "fallback": null
+      }
+    ],
+    "hybrid": [
+      {
+        "id": "u1",
+        "question": "How do I configure Kubernetes horizontal pod autoscaling?",
+        "passages": 5,
+        "sections": [
+          "r1",
+          "n01",
+          "s03",
+          "s19",
+          "s16"
+        ],
+        "decoys": [
+          "s01",
+          "s06",
+          "s24",
+          "s29",
+          "s39"
+        ],
+        "decoy_in_evidence": false,
+        "top_section": "r1",
+        "seconds": 0.2863868269996601,
+        "fallback": null
+      },
+      {
+        "id": "u2",
+        "question": "Which payment provider does the book recommend for card processing?",
+        "passages": 5,
+        "sections": [
+          "s36",
+          "s14",
+          "s35",
+          "s19",
+          "s13"
+        ],
+        "decoys": [
+          "s13",
+          "s09",
+          "s36"
+        ],
+        "decoy_in_evidence": true,
+        "top_section": "s36",
+        "seconds": 0.28288098000120954,
+        "fallback": null
+      },
+      {
+        "id": "u3",
+        "question": "How do I set up SPF and DKIM records so our email isn't marked as spam?",
+        "passages": 5,
+        "sections": [
+          "s08",
+          "s15",
+          "s09",
+          "s10",
+          "s03"
+        ],
+        "decoys": [
+          "s08"
+        ],
+        "decoy_in_evidence": true,
+        "top_section": "s08",
+        "seconds": 0.5258193299996492,
+        "fallback": null
+      },
+      {
+        "id": "u4",
+        "question": "How should I design a GraphQL schema for a public API?",
+        "passages": 5,
+        "sections": [
+          "s32",
+          "s05",
+          "r2",
+          "r3",
+          "s09"
+        ],
+        "decoys": [
+          "s05",
+          "s32"
+        ],
+        "decoy_in_evidence": true,
+        "top_section": "s32",
+        "seconds": 0.5311378869992041,
+        "fallback": null
+      },
+      {
+        "id": "u5",
+        "question": "How long should an on-call rotation be, and how should new engineers be trained for it?",
+        "passages": 5,
+        "sections": [
+          "r5",
+          "s42",
+          "s18",
+          "s01",
+          "s40"
+        ],
+        "decoys": [
+          "s18",
+          "s22",
+          "s40"
+        ],
+        "decoy_in_evidence": true,
+        "top_section": "r5",
+        "seconds": 0.6068775349995121,
+        "fallback": null
+      },
+      {
+        "id": "u6",
+        "question": "What is the best way to shard a database across regions?",
+        "passages": 5,
+        "sections": [
+          "s26",
+          "s12",
+          "s05",
+          "s17",
+          "s06"
+        ],
+        "decoys": [
+          "s04",
+          "s06",
+          "s26"
+        ],
+        "decoy_in_evidence": true,
+        "top_section": "s26",
+        "seconds": 0.4817164040032367,
+        "fallback": null
+      }
+    ]
+  },
+  "answers": {}
+}

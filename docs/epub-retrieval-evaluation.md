@@ -130,7 +130,7 @@ its ranking cannot be counted as a hybrid result.
 
 To also measure the answer model (`FOLIOTRACE_OLLAMA_MODEL`, by default
 `qwen3.5:4b`), add `--answers`. A full comparison makes 70 generation
-calls and can take over an hour on a CPU. The JSON report includes the
+calls and took 52 minutes on the machine below. The JSON report includes the
 retrieved passages and the generated claims for review.
 
 ```sh
@@ -216,16 +216,118 @@ a separate measurement.
 
 ### Answer-model evaluation
 
-The answer run was still in progress at review time. It had produced both
-expected and off-target citations on the first BM25 reader-worded questions.
-There is no complete answer or abstention baseline from that run yet. The
-retrieval results above are from the completed retrieval-only run.
+The `--answers` run finished on 7 December 2026 (52 minutes, 70 generation
+calls, no errors). It started before the stricter scoring in `b6c425d`, so its
+saved claims were rescored with the current `score_answer`. The current
+retriever reproduced the saved location rankings, unsupported section lists
+and scoped results. The original report records those summaries and the
+claims. The review excerpts come from the reproduced retrieval. Rescoring changed one outcome: the health check and
+graceful shutdown question (`c2-two-sections`) went from `cited` to `partly cited` with both
+methods.
+
+| Outcome | BM25 evidence | Hybrid evidence |
+| --- | ---: | ---: |
+| Unsupported questions abstained | 6/6 | 6/6 |
+| Cited every required evidence group (26 supported questions) | 22/26 | 25/26 |
+| Partly cited (a two-section question) | 1 | 1 |
+| Cited only other sections | 2 | 0 |
+| Abstained on a supported question | 1 | 0 |
+| Median time per answer | 46 s | 42 s |
+
+With the "This location" scope, the model cited the location for 5 of 6
+questions and abstained on 1, in a median of 19.2 s.
+
+Every claim was then read against the passage it cites. The claims that cite
+the expected location quote or closely paraphrase that passage, so the cited
+text supports them. One is weaker than its score: with hybrid evidence, the
+certificate warning question (`s07-reader`) got "A renewed certificate was
+written to disk but never loaded because the web server was not reloaded."
+The passage mentions that only as one problem an outside probe catches. Its
+main point, that the certificate expired, is not in the answer.
+
+The failures, and where each one comes from:
+
+| Question | Evidence | Outcome | Cause |
+| --- | --- | --- | --- |
+| `s04-reader`, saved copies of the data | BM25 | Cited read replicas: "Promote a replica in another region…" | Retrieval missed the backups section. The model then answered from a related section instead of abstaining. The claim is true to its passage but does not answer the question. |
+| `s07-reader`, security warning | BM25 | Cited structured logging: "Keep personal data and secrets out of logs…" | Retrieval missed the certificate section. The model made a claim unrelated to the question instead of abstaining. |
+| `h4`, disk filled with old output | BM25 | Abstained | Retrieval missed the log rotation section. Abstaining was the right response to that evidence. |
+| `c2-two-sections`, readiness check during shutdown | Both | Cited graceful shutdown only | Both sections were in the evidence. The answer covers the readiness step from the shutdown section and omits the separate health-check citation required by the benchmark. |
+| `p6`, deleting a log file doesn't free space | One location | Abstained | The answering sentence ("deleting it does not free the space") was in the evidence. The model overlooked it, probably because the question says "free any disk". |
+
+The three cases where the model went wrong with the evidence it had
+(`s04-reader` and `s07-reader` with BM25, and `p6`) were generated again
+with the same evidence and gave the same result, at the app's temperature of 0.
+
+Hybrid supplied all required evidence for the supported questions in this
+run. The two off-topic BM25 answers came from retrieval misses and answered
+a nearby topic. The model also abstained on all six deliberately unsupported
+questions even though five had a related section in the evidence.
+
+### Saved results
+
+The evaluation artifacts are in
+[`benchmarks/epub-retrieval/results/2026-12-07/`](../benchmarks/epub-retrieval/results/2026-12-07/):
+
+- `run-1-retrieval.json`: the BM25 and hybrid retrieval run.
+- `run-2-answers.json`: the answer run as recorded.
+- `run-2-answers-rescored.json`: the same claims scored with the current
+  evidence groups. Each answer keeps `outcome_before` and lists which evidence
+  groups were in the evidence.
+- `answer-review.md`: every claim next to the passages it cites.
+- `recheck.json`: the three model failures, generated again.
+- `rescore.py` and `recheck.py`: the scripts that produced the last three.
+  They take the repository path, the benchmark's `--data-dir` and file paths
+  as arguments. Run the hybrid retrieval command first to prepare the
+  benchmark library for rescoring.
+
+A new `--answers` run with the current code scores against evidence groups
+directly. To reproduce this historical rescore after preparing the benchmark
+library with the hybrid retrieval command above:
+
+```sh
+results_dir=benchmarks/epub-retrieval/results/2026-12-07
+uv run --locked python -I "$results_dir/rescore.py" "$PWD" \
+  "$foliotrace_epub_eval/library" "$results_dir/run-2-answers.json" \
+  "$foliotrace_epub_eval/rescored.json" "$foliotrace_epub_eval/answer-review.md"
+uv run --locked python -I "$results_dir/recheck.py" "$PWD" \
+  "$foliotrace_epub_eval/library" "$foliotrace_epub_eval/recheck.json"
+```
+
+### Limits
+
+- One synthetic book, and the same author wrote the book and the questions.
+  Real books have longer locations, more sections and less regular wording.
+- The sets are small: one question is about 4 percentage points in the supported set
+  and 17 percentage points in the unsupported set.
+- The unsupported questions are clearly outside the book. Questions that the
+  book answers only partly, which are more likely to produce overconfident
+  answers, are not tested.
+- One answer model (`qwen3.5:4b`) at temperature 0, on CPU.
+- Scoring counts cited locations. Whether a claim is supported by its cited
+  text was judged by one reviewer reading `answer-review.md`, not
+  automatically.
+- Hybrid was measured with a 30 s embedding timeout. In the app, hybrid is
+  opt-in and falls back to BM25 when the index is missing or a question takes
+  more than 3 s to embed, so readers see the BM25 column in those cases.
+- Highlighting was checked as anchor text against stored location text, not
+  in a browser.
 
 ## Decision
 
-Keep the current hybrid ranking for this fixture. It found all 42 expected
-evidence sets in the top five. Complete the answer-model evaluation before
-choosing the next change. Check unsupported answers for abstention, and
-inspect the claims behind off-target citations to distinguish a retrieval
-miss from an answer that used the evidence poorly. Use browser checks to
-evaluate highlighting separately.
+Keep the current EPUB ranking for this fixture. Hybrid retrieval put the expected
+evidence in the top five for all 42 questions, and its answers cited that
+evidence for 25 of 26 supported questions.
+
+The next change belongs in answer generation: make whole-book answers abstain
+when the passages are about a related topic but do not answer the question.
+Both wrong answers in this run did that, and both are reproducible. They
+appeared with BM25 evidence in the original run and the recheck. BM25 is the
+default and also serves as the fallback when hybrid search is unavailable. Measure the change with this benchmark's
+`--answers` run: `s04-reader` and `s07-reader` with BM25 evidence should
+abstain, while the 6 unsupported abstentions and the 22 BM25 and 25 hybrid
+fully cited answers stay as they are. Before changing the prompt, add a
+separate set of partly answerable questions and annotate which parts the
+book supports.
+
+Evaluate citation highlighting separately in the browser.

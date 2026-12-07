@@ -1,0 +1,48 @@
+[
+  {
+    "id": "s04-reader",
+    "method": "bm25",
+    "outcome": "cited elsewhere",
+    "claims": [
+      {
+        "text": "Promote a replica in another region to take over if the primary's region fails, but practice this promotion beforehand because any writes that had not yet reached the replica are lost.",
+        "pages": [
+          10
+        ],
+        "page_highlights": {
+          "10": [
+            "A replica in another region can take over if the primary's region fails, but promoting it is a decision with consequences: any writes that had not yet reached the replica are lost. Practise the promotion before you need it.\n\nEvery replica holds a full copy of the data. Replicas spread the reading work; they do nothing to reduce the size of the data each server must store."
+          ]
+        }
+      }
+    ],
+    "seconds": 13.0
+  },
+  {
+    "id": "s07-reader",
+    "method": "bm25",
+    "outcome": "cited elsewhere",
+    "claims": [
+      {
+        "text": "Keep personal data and secrets out of logs; never log passwords, tokens, or full request bodies from login and payment forms.",
+        "pages": [
+          33
+        ],
+        "page_highlights": {
+          "33": [
+            "Choose levels consistently. Error means someone may need to act. Warning means something unusual happened that the service handled. Info records normal events worth keeping, such as a deploy or a job finishing. Debug is for detail that is usually switched off.\n\nKeep personal data and secrets out of logs. Logs are copied to many systems and kept for a long time, often with wider access than the database. Log a user ID rather than an email address, and never log passwords, tokens, or full request bodies from login and payment forms."
+          ]
+        }
+      }
+    ],
+    "seconds": 7.8
+  },
+  {
+    "id": "p6",
+    "method": "one-location",
+    "outcome": "abstained",
+    "claims": [],
+    "seconds": 1.9,
+    "phrase_in_evidence": true
+  }
+]
