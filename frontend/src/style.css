@@ -213,7 +213,9 @@ main:focus { outline: none; }
 
 /* Library */
 .library { overflow: auto; }
-.library-content { display: grid; gap: 0.5rem; padding: 1rem; align-content: start; }
+/* minmax(0, 1fr): an auto column grows to its widest child's min-content,
+   which pushed the column past the panel and scrolled it sideways. */
+.library-content { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; padding: 1rem; align-content: start; }
 .library-content h2 { margin-block: 0.5rem 0.25rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
 .import-button { justify-self: stretch; }
 .library-content .hint { margin: 0; }
@@ -249,7 +251,7 @@ main:focus { outline: none; }
 .contents a .hint { flex: none; }
 
 /* Rename and delete */
-.book-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; padding: 0.35rem 0 0.25rem 0.5rem; }
+.book-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; padding: 0.35rem 0 0.25rem 0.75rem; }
 .danger { color: var(--danger); border-color: var(--danger); }
 .danger:enabled:hover { background: color-mix(in srgb, var(--danger) 12%, var(--surface)); }
 .danger-strong { border-color: var(--danger); background: var(--danger); color: var(--surface); font-weight: 600; }
@@ -261,7 +263,7 @@ main:focus { outline: none; }
 
 /* Semantic index */
 .retrieval-note { margin: 0; }
-.semantic-index { display: grid; gap: 0.3rem; padding: 0.35rem 0 0.5rem 0.5rem; }
+.semantic-index { display: grid; gap: 0.3rem; padding: 0.35rem 0 0.5rem 0.75rem; }
 .semantic-index label { font-size: 0.9rem; font-weight: 600; }
 .semantic-index progress { inline-size: 100%; }
 .semantic-index .field-error { font-size: 0.9rem; }
@@ -294,10 +296,10 @@ dialog:modal { overscroll-behavior: contain; }
 dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 
 /* Find in book */
-.find { display: grid; gap: 0.4rem; margin-block-start: 0.5rem; }
+.find { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.4rem; margin-block-start: 0.5rem; }
 .find h2 { margin-block-end: 0; }
 .find-form { display: flex; gap: 0.4rem; }
-.find-form input { flex: 1; min-inline-size: 0; }
+.find-form input { flex: 1 1 0px; min-inline-size: 0; }
 .find-form button { flex: none; }
 .find-results {
   list-style: none;
