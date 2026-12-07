@@ -34,7 +34,10 @@ class RetrievalMissTests(TestCase):
             *((page, FILLER) for page in range(3, 11)),
         ]
         with self.library.connect() as db, db:
-            db.execute("INSERT INTO books VALUES (?, 'Sample', 10)", (self.book_id,))
+            db.execute(
+                "INSERT INTO books (id, title, pages) VALUES (?, 'Sample', 10)",
+                (self.book_id,),
+            )
             db.executemany(
                 "INSERT INTO passages VALUES (?, ?, '', ?)",
                 [(self.book_id, page, body) for page, body in pages],

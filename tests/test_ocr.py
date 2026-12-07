@@ -44,7 +44,10 @@ class OcrImportTests(TestCase):
                 legacy.execute("INSERT INTO book_ocr VALUES (?, ?)", (book_id, "eng"))
             legacy.close()
             with library.connect() as db, db:
-                db.execute("INSERT INTO books VALUES (?, ?, ?)", (book_id, "Book", 1))
+                db.execute(
+                    "INSERT INTO books (id, title, pages) VALUES (?, ?, ?)",
+                    (book_id, "Book", 1),
+                )
                 db.execute("INSERT INTO pages VALUES (?, 1, NULL)", (book_id,))
             library.pdf_path(book_id).write_bytes(original)
             self.assertEqual(library.search(book_id, "sundial"), [])

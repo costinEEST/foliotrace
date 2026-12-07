@@ -244,7 +244,9 @@ class SettingsTests(TestCase):
         pdf = directory / f"{book_id}.pdf"
         pdf.write_bytes(b"%PDF-1.7")
         with (
-            patch.object(main.library, "book", return_value={"id": book_id}),
+            patch.object(
+                main.library, "book", return_value={"id": book_id, "format": "pdf"}
+            ),
             patch.object(main.library, "pdf_path", return_value=pdf),
         ):
             response = request(

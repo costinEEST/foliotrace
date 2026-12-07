@@ -29,10 +29,12 @@ class ReadingPositionTests(TestCase):
         self.other_id = "c" * 64
         with self.library.connect() as db, db:
             db.execute(
-                "INSERT INTO books VALUES (?, 'Reading book', 40)", (self.book_id,)
+                "INSERT INTO books (id, title, pages) VALUES (?, 'Reading book', 40)",
+                (self.book_id,),
             )
             db.execute(
-                "INSERT INTO books VALUES (?, 'Another book', 9)", (self.other_id,)
+                "INSERT INTO books (id, title, pages) VALUES (?, 'Another book', 9)",
+                (self.other_id,),
             )
         self.enterContext(patch("backend.main.library", self.library))
 

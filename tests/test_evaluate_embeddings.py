@@ -63,7 +63,10 @@ class EmbeddingExperimentTests(TestCase):
             "A list can be long.",
         ]
         with self.library.connect() as db, db:
-            db.execute("INSERT INTO books VALUES (?, 'Synthetic', 3)", (self.book_id,))
+            db.execute(
+                "INSERT INTO books (id, title, pages) VALUES (?, 'Synthetic', 3)",
+                (self.book_id,),
+            )
             db.executemany(
                 "INSERT INTO passages VALUES (?, ?, '', ?)",
                 [(self.book_id, page, body) for page, body in enumerate(pages, 1)],

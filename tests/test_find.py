@@ -66,9 +66,13 @@ class FindTests(TestCase):
             (self.other_id, 1, "Elsewhere", "Another decorator in another book."),
         ]
         with self.library.connect() as db, db:
-            db.execute("INSERT INTO books VALUES (?, 'Find book', 3)", (self.book_id,))
             db.execute(
-                "INSERT INTO books VALUES (?, 'Other book', 1)", (self.other_id,)
+                "INSERT INTO books (id, title, pages) VALUES (?, 'Find book', 3)",
+                (self.book_id,),
+            )
+            db.execute(
+                "INSERT INTO books (id, title, pages) VALUES (?, 'Other book', 1)",
+                (self.other_id,),
             )
             db.executemany("INSERT INTO passages VALUES (?, ?, ?, ?)", pages)
         self.enterContext(patch("backend.main.library", self.library))

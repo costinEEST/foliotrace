@@ -39,7 +39,10 @@ class BookManagementTests(TestCase):
 
     def add_book(self, book_id: str, title: str) -> None:
         with self.library.connect() as db, db:
-            db.execute("INSERT INTO books VALUES (?, ?, 2)", (book_id, title))
+            db.execute(
+                "INSERT INTO books (id, title, pages) VALUES (?, ?, 2)",
+                (book_id, title),
+            )
             db.executemany(
                 "INSERT INTO pages VALUES (?, ?, NULL)", [(book_id, 1), (book_id, 2)]
             )

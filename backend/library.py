@@ -15,6 +15,7 @@ from typing import BinaryIO
 from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 
+from backend.epub import LOCATION_VERSION, EpubBook, EpubReader, looks_like_epub
 from backend.ocr import OcrWord, PdfOcr, has_searchable_text
 
 OCR_LAYOUT_VERSION = 1
@@ -98,10 +99,17 @@ def strip_running_heads(body: str) -> str:
     return "\n".join(lines)
 
 
-def page_passages(body: str) -> list[str]:
+def page_passages(body: str, *, running_heads: bool = True) -> list[str]:
+    """Split page text into search passages.
+
+    running_heads strips PDF headers and footers; EPUB text has none, and a
+    heading such as "2 Getting Started" must stay.
+    """
     passages: list[str] = []
     previous_code = False
-    for block in re.split(r"\n(?:[ \t]*\n)+", strip_running_heads(body)):
+    if running_heads:
+        body = strip_running_heads(body)
+    for block in re.split(r"\n(?:[ \t]*\n)+", body):
         if not block.strip():
             continue
         block = block.strip("\n")
@@ -208,8 +216,11 @@ def find_query(text: str) -> str:
 
 
 PASSAGE_TABLE_VERSION = 2
-# A PDF being deleted is renamed to this first, so it can be put back.
+# A book file being deleted is renamed to "<id>.<format>.deleted" first, so
+# it can be put back. DELETED_SUFFIX is the PDF form, kept for old libraries.
 DELETED_SUFFIX = ".pdf.deleted"
+DELETED_FILE = re.compile(r"([a-f0-9]{64})\.(pdf|epub)\.deleted")
+BOOK_FORMATS = ("pdf", "epub")
 # Tables with one or more rows per book, keyed by book_id.
 BOOK_TABLES = (
     "pages",
@@ -218,6 +229,15 @@ BOOK_TABLES = (
     "question_history",
     "reading_positions",
     "passages",
+)
+# Rows for EPUB books only, keyed by book_id.
+EPUB_BOOK_TABLES = (
+    "epub_books",
+    "epub_locations",
+    "epub_anchors",
+    "epub_contents",
+    "epub_page_markers",
+    "epub_resources",
 )
 # Built only on request, so a book may have no rows in these.
 OPTIONAL_BOOK_TABLES = ("semantic_jobs", "semantic_vectors")
@@ -297,6 +317,8 @@ def book_passage_table(db: sqlite3.Connection, book_id: str) -> str | None:
 
 
 def populate_passage_table(db: sqlite3.Connection, table: str, book_id: str) -> None:
+    book = db.execute("SELECT format FROM books WHERE id = ?", (book_id,)).fetchone()
+    running_heads = book is None or book["format"] == "pdf"
     pages = db.execute(
         "SELECT page, section, body FROM passages WHERE book_id = ? ORDER BY page",
         (book_id,),
@@ -306,7 +328,9 @@ def populate_passage_table(db: sqlite3.Connection, table: str, book_id: str) -> 
         (
             (row["page"], position, row["section"], passage)
             for row in pages
-            for position, passage in enumerate(page_passages(row["body"]))
+            for position, passage in enumerate(
+                page_passages(row["body"], running_heads=running_heads)
+            )
         ),
     )
 
@@ -325,6 +349,18 @@ def is_overview_question(question: str) -> bool:
 
 def evidence_hit(row: sqlite3.Row) -> dict:
     return {"page": row["page"], "section": row["section"], "excerpt": row["excerpt"]}
+
+
+def add_column(
+    db: sqlite3.Connection, table: str, column: str, definition: str
+) -> None:
+    """Add a column to an existing library, once, under the write lock."""
+    exists = f"SELECT 1 FROM pragma_table_info('{table}') WHERE name = '{column}'"
+    if not db.execute(exists).fetchone():
+        with db:
+            db.execute("BEGIN IMMEDIATE")
+            if not db.execute(exists).fetchone():
+                db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
 
 
 class StaleSemanticIndex(Exception):
@@ -445,20 +481,54 @@ class Library:
                     book_id UNINDEXED, page UNINDEXED, section, body,
                     tokenize='porter unicode61'
                 );
+                -- EPUB books. Each location is one integer "page" in the
+                -- tables above; these keep what the reader and links need.
+                CREATE TABLE IF NOT EXISTS epub_books (
+                    book_id TEXT PRIMARY KEY, creators TEXT NOT NULL,
+                    language TEXT, location_version INTEGER NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS epub_locations (
+                    book_id TEXT NOT NULL, location INTEGER NOT NULL,
+                    linear INTEGER NOT NULL, href TEXT NOT NULL,
+                    content TEXT NOT NULL,
+                    PRIMARY KEY (book_id, location)
+                );
+                CREATE TABLE IF NOT EXISTS epub_anchors (
+                    book_id TEXT NOT NULL, href TEXT NOT NULL,
+                    fragment TEXT NOT NULL, location INTEGER NOT NULL,
+                    block INTEGER NOT NULL,
+                    PRIMARY KEY (book_id, href, fragment)
+                ) WITHOUT ROWID;
+                CREATE TABLE IF NOT EXISTS epub_contents (
+                    book_id TEXT NOT NULL, position INTEGER NOT NULL,
+                    depth INTEGER NOT NULL, title TEXT NOT NULL,
+                    location INTEGER, block INTEGER,
+                    PRIMARY KEY (book_id, position)
+                );
+                CREATE TABLE IF NOT EXISTS epub_page_markers (
+                    book_id TEXT NOT NULL, position INTEGER NOT NULL,
+                    label TEXT NOT NULL, location INTEGER NOT NULL,
+                    block INTEGER NOT NULL,
+                    PRIMARY KEY (book_id, position)
+                );
+                CREATE TABLE IF NOT EXISTS epub_resources (
+                    book_id TEXT NOT NULL, resource TEXT NOT NULL,
+                    path TEXT NOT NULL, media_type TEXT NOT NULL,
+                    width INTEGER NOT NULL, height INTEGER NOT NULL,
+                    PRIMARY KEY (book_id, resource)
+                );
             """)
-            columns = "SELECT 1 FROM pragma_table_info('book_ocr') WHERE name = 'layout_version'"
-            if not db.execute(columns).fetchone():
-                with db:
-                    db.execute("BEGIN IMMEDIATE")
-                    if not db.execute(columns).fetchone():
-                        db.execute(
-                            "ALTER TABLE book_ocr ADD COLUMN layout_version "
-                            "INTEGER NOT NULL DEFAULT 0"
-                        )
+            add_column(db, "book_ocr", "layout_version", "INTEGER NOT NULL DEFAULT 0")
+            add_column(db, "books", "format", "TEXT NOT NULL DEFAULT 'pdf'")
             yield db
 
     def pdf_path(self, book_id: str) -> Path:
         return self.directory / f"{book_id}.pdf"
+
+    def book_path(self, book_id: str, book_format: str) -> Path:
+        if book_format not in BOOK_FORMATS:
+            raise ValueError(f"Unknown book format {book_format!r}.")
+        return self.directory / f"{book_id}.{book_format}"
 
     def question_history(self, book_id: str) -> list[dict]:
         with self.connect() as db:
@@ -531,7 +601,8 @@ class Library:
 
     # The last page read, or null for a book that hasn't been opened yet.
     BOOK_COLUMNS = (
-        "SELECT books.id, books.title, books.pages, reading_positions.page AS last_page "
+        "SELECT books.id, books.title, books.pages, books.format, "
+        "reading_positions.page AS last_page "
         "FROM books LEFT JOIN reading_positions ON reading_positions.book_id = books.id"
     )
 
@@ -562,32 +633,33 @@ class Library:
             )
 
     def delete_book(self, book_id: str) -> bool:
-        """Remove a book, its PDF and everything derived from it.
+        """Remove a book, its file and everything derived from it.
 
-        The PDF is renamed aside inside the database transaction. If anything
+        The file is renamed aside inside the database transaction. If anything
         fails before the commit, it is renamed back and the book stays whole.
         If only the final removal of the renamed file fails, the book is gone
         and remove_deleted_files() clears the file on the next start.
         """
-        pdf = self.pdf_path(book_id)
-        aside = self.directory / f"{book_id}{DELETED_SUFFIX}"
         moved = False
         with self.connect() as db:
             with db:
                 db.execute("BEGIN IMMEDIATE")
+                row = db.execute(
+                    "SELECT format FROM books WHERE id = ?", (book_id,)
+                ).fetchone()
+                if row is None:
+                    return False
+                original = self.book_path(book_id, row["format"])
+                aside = original.with_name(f"{original.name}.deleted")
                 try:
-                    if not db.execute(
-                        "SELECT 1 FROM books WHERE id = ?", (book_id,)
-                    ).fetchone():
-                        return False
                     # Fails while another program holds the file open on
                     # Windows, before any row has been removed.
-                    if pdf.exists():
-                        pdf.replace(aside)
+                    if original.exists():
+                        original.replace(aside)
                         moved = True
                     # Removing the job also stops a running build from saving
                     # another batch for this book.
-                    for table in BOOK_TABLES + OPTIONAL_BOOK_TABLES:
+                    for table in BOOK_TABLES + EPUB_BOOK_TABLES + OPTIONAL_BOOK_TABLES:
                         db.execute(f"DELETE FROM {table} WHERE book_id = ?", (book_id,))
                     for version in range(1, PASSAGE_TABLE_VERSION + 1):
                         db.execute(
@@ -598,7 +670,7 @@ class Library:
                 except BaseException:
                     if moved:
                         try:
-                            aside.replace(pdf)
+                            aside.replace(original)
                         except OSError:
                             logger.exception(
                                 "Could not restore %s; recovery will retry.", aside
@@ -610,15 +682,15 @@ class Library:
     def recover_deleted_file(
         self, db: sqlite3.Connection, aside: Path, book_id: str
     ) -> None:
+        original = aside.with_name(aside.name.removesuffix(".deleted"))
         try:
             with db:
                 db.execute("BEGIN IMMEDIATE")
-                pdf = self.pdf_path(book_id)
                 present = db.execute(
                     "SELECT 1 FROM books WHERE id = ?", (book_id,)
                 ).fetchone()
-                if present and not pdf.exists() and aside.exists():
-                    aside.replace(pdf)
+                if present and not original.exists() and aside.exists():
+                    aside.replace(original)
                 else:
                     aside.unlink(missing_ok=True)
         except OSError, sqlite3.OperationalError:
@@ -627,14 +699,13 @@ class Library:
             )
 
     def remove_deleted_files(self) -> None:
-        """Finish deletions that were interrupted after renaming the PDF aside."""
+        """Finish deletions that were interrupted after renaming a file aside."""
         if not self.directory.is_dir():
             return
-        for aside in self.directory.glob(f"*{DELETED_SUFFIX}"):
-            book_id = aside.name.removesuffix(DELETED_SUFFIX)
-            if aside.is_file() and re.fullmatch(r"[a-f0-9]{64}", book_id):
+        for aside in self.directory.glob("*.deleted"):
+            if aside.is_file() and (match := DELETED_FILE.fullmatch(aside.name)):
                 with self.connect() as db:
-                    self.recover_deleted_file(db, aside, book_id)
+                    self.recover_deleted_file(db, aside, match.group(1))
 
     def book(self, book_id: str) -> dict | None:
         with self.connect() as db:
@@ -652,6 +723,180 @@ class Library:
                     )
                 ]
             }
+
+    def import_book_events(
+        self, stream: BinaryIO, filename: str, *, allow_epub: bool = True
+    ) -> Iterator[dict]:
+        """Import a PDF or EPUB, chosen from the upload's bytes, not its name."""
+        head = stream.read(8)
+        stream.seek(0)
+        if looks_like_epub(head):
+            if not allow_epub:
+                raise ValueError(
+                    "EPUB import is not available yet. Import a PDF for now."
+                )
+            yield from self.import_epub_events(stream, filename)
+        else:
+            yield from self.import_pdf_events(stream, filename)
+
+    def import_book(
+        self, stream: BinaryIO, filename: str, *, allow_epub: bool = True
+    ) -> dict:
+        for event in self.import_book_events(stream, filename, allow_epub=allow_epub):
+            if event["type"] == "complete":
+                return event["book"]
+        raise RuntimeError("The import finished without a book.")
+
+    def remove_unsaved_file(self, destination: Path, book_id: str) -> None:
+        """Remove a file written by an import whose save rolled back."""
+        try:
+            # Another import may have committed after our rollback.
+            with self.connect() as db, db:
+                db.execute("BEGIN IMMEDIATE")
+                if not db.execute(
+                    "SELECT 1 FROM books WHERE id = ?", (book_id,)
+                ).fetchone():
+                    destination.unlink(missing_ok=True)
+        except OSError, sqlite3.Error:
+            logger.exception("Could not clean up the failed import.")
+
+    def import_epub(self, stream: BinaryIO, filename: str) -> dict:
+        for event in self.import_epub_events(stream, filename):
+            if event["type"] == "complete":
+                return event["book"]
+        raise RuntimeError("The EPUB import finished without a book.")
+
+    def import_epub_events(self, stream: BinaryIO, filename: str) -> Iterator[dict]:
+        """Import a reflowable EPUB as numbered locations.
+
+        Progress events are {"type": "progress", "unit": "sections", ...}:
+        one step per spine file. The whole book is read and validated before
+        anything is saved, and identical bytes reuse the saved locations.
+        """
+        self.directory.mkdir(parents=True, exist_ok=True)
+        with NamedTemporaryFile(
+            dir=self.directory, suffix=".epub", delete_on_close=False
+        ) as upload:
+            copyfileobj(stream, upload)
+            upload.flush()
+            with open(upload.name, "rb") as source:
+                book_id = hashlib.file_digest(source, "sha256").hexdigest()
+            if existing := self.book(book_id):
+                yield {"type": "complete", "book": existing}
+                return
+
+            # Reopened by name, as for PDFs, so Windows can share the file.
+            reader = EpubReader(upload.name)
+            try:
+                yield {
+                    "type": "progress",
+                    "unit": "sections",
+                    "processed": 0,
+                    "total": reader.total,
+                }
+                for processed in reader.read_documents():
+                    yield {
+                        "type": "progress",
+                        "unit": "sections",
+                        "processed": processed,
+                        "total": reader.total,
+                    }
+                parsed = reader.finish()
+            finally:
+                reader.close()
+            title = parsed.title or Path(filename).stem or "Untitled EPUB"
+
+            yield {"type": "saving"}
+            destination = self.book_path(book_id, "epub")
+            copied = False
+            try:
+                with self.connect() as db, db:
+                    db.execute("BEGIN IMMEDIATE")
+                    # A concurrent import of the same bytes may have won.
+                    if not db.execute(
+                        "SELECT 1 FROM books WHERE id = ?", (book_id,)
+                    ).fetchone():
+                        self.save_epub(db, book_id, title, parsed)
+                        upload.seek(0)
+                        # Written inside the transaction, so a failed save
+                        # must not leave an EPUB without its book row.
+                        copied = True
+                        with destination.open("wb") as output:
+                            copyfileobj(upload, output)
+            except BaseException:
+                if copied:
+                    self.remove_unsaved_file(destination, book_id)
+                raise
+            book = self.book(book_id)
+            if book is None:
+                raise RuntimeError("The EPUB was saved but could not be read back.")
+            yield {"type": "complete", "book": book}
+
+    @staticmethod
+    def save_epub(
+        db: sqlite3.Connection, book_id: str, title: str, parsed: EpubBook
+    ) -> None:
+        locations = parsed.locations
+        db.execute(
+            "INSERT INTO books (id, title, pages, format) VALUES (?, ?, ?, 'epub')",
+            (book_id, title, len(locations)),
+        )
+        db.executemany(
+            "INSERT INTO pages VALUES (?, ?, NULL)",
+            ((book_id, number) for number in range(1, len(locations) + 1)),
+        )
+        db.executemany(
+            "INSERT INTO passages VALUES (?, ?, ?, ?)",
+            (
+                (book_id, number, location.section, location.text)
+                for number, location in enumerate(locations, start=1)
+                if location.text.strip()
+            ),
+        )
+        db.execute(
+            "INSERT INTO epub_books VALUES (?, ?, ?, ?)",
+            (
+                book_id,
+                json.dumps(parsed.creators, ensure_ascii=False),
+                parsed.language,
+                LOCATION_VERSION,
+            ),
+        )
+        db.executemany(
+            "INSERT INTO epub_locations VALUES (?, ?, ?, ?, ?)",
+            (
+                (
+                    book_id,
+                    number,
+                    int(location.linear),
+                    location.href,
+                    json.dumps(location.blocks, ensure_ascii=False),
+                )
+                for number, location in enumerate(locations, start=1)
+            ),
+        )
+        db.executemany(
+            "INSERT INTO epub_anchors VALUES (?, ?, ?, ?, ?)",
+            ((book_id, *anchor) for anchor in parsed.anchors),
+        )
+        db.executemany(
+            "INSERT INTO epub_contents VALUES (?, ?, ?, ?, ?, ?)",
+            (
+                (book_id, position, *entry)
+                for position, entry in enumerate(parsed.contents)
+            ),
+        )
+        db.executemany(
+            "INSERT INTO epub_page_markers VALUES (?, ?, ?, ?, ?)",
+            (
+                (book_id, position, *marker)
+                for position, marker in enumerate(parsed.page_markers)
+            ),
+        )
+        db.executemany(
+            "INSERT INTO epub_resources VALUES (?, ?, ?, ?, ?, ?)",
+            ((book_id, *resource) for resource in parsed.resources),
+        )
 
     def import_pdf(self, stream: BinaryIO, filename: str) -> dict:
         for event in self.import_pdf_events(stream, filename):
@@ -745,7 +990,8 @@ class Library:
                     ).fetchone()
                     if not saved:
                         db.execute(
-                            "INSERT INTO books VALUES (?, ?, ?)",
+                            "INSERT INTO books (id, title, pages, format) "
+                            "VALUES (?, ?, ?, 'pdf')",
                             (book_id, title, page_count),
                         )
                         db.executemany(
@@ -833,16 +1079,7 @@ class Library:
                             )
             except BaseException:
                 if copied:
-                    try:
-                        # Another import may have committed after our rollback.
-                        with self.connect() as db, db:
-                            db.execute("BEGIN IMMEDIATE")
-                            if not db.execute(
-                                "SELECT 1 FROM books WHERE id = ?", (book_id,)
-                            ).fetchone():
-                                destination.unlink(missing_ok=True)
-                    except OSError, sqlite3.Error:
-                        logger.exception("Could not clean up the failed PDF import.")
+                    self.remove_unsaved_file(destination, book_id)
                 raise
             yield {
                 "type": "complete",

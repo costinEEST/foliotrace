@@ -144,7 +144,8 @@ class AccidentalPhraseTests(TestCase):
         book_id = "8" * 64
         with library.connect() as db, db:
             db.execute(
-                "INSERT INTO books VALUES (?, 'Synthetic', ?)", (book_id, len(pages))
+                "INSERT INTO books (id, title, pages) VALUES (?, 'Synthetic', ?)",
+                (book_id, len(pages)),
             )
             db.executemany(
                 "INSERT INTO passages VALUES (?, ?, '', ?)",

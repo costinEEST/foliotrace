@@ -64,7 +64,10 @@ class SemanticFixture(TestCase):
 
     def add_book(self, book_id: str) -> None:
         with self.library.connect() as db, db:
-            db.execute("INSERT INTO books VALUES (?, 'Synthetic', ?)", (book_id, PAGES))
+            db.execute(
+                "INSERT INTO books (id, title, pages) VALUES (?, 'Synthetic', ?)",
+                (book_id, PAGES),
+            )
             db.executemany(
                 "INSERT INTO passages VALUES (?, ?, 'Chapter', ?)",
                 [(book_id, page, f"Passage on page {page}.") for page in range(1, 31)],
@@ -435,7 +438,10 @@ class SemanticIndexApiTests(TestCase):
         self.library = Library(self.directory)
         self.book_id = "4" * 64
         with self.library.connect() as db, db:
-            db.execute("INSERT INTO books VALUES (?, 'Synthetic', 1)", (self.book_id,))
+            db.execute(
+                "INSERT INTO books (id, title, pages) VALUES (?, 'Synthetic', 1)",
+                (self.book_id,),
+            )
             db.execute(
                 "INSERT INTO passages VALUES (?, 1, '', 'Some text.')", (self.book_id,)
             )

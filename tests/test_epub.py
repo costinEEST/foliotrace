@@ -1,0 +1,744 @@
+import asyncio
+import json
+import sqlite3
+import warnings
+import zipfile
+from io import BytesIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+from unittest.mock import patch
+
+import httpx
+from PIL import Image
+
+from backend import epub, main
+from backend.epub import EpubError, EpubReader
+from backend.library import EPUB_BOOK_TABLES, Library
+
+XHTML = (
+    '<?xml version="1.0" encoding="utf-8"?>\n'
+    '<html xmlns="http://www.w3.org/1999/xhtml" '
+    'xmlns:epub="http://www.idpf.org/2007/ops"><head><title>t</title></head>'
+    "<body>{body}</body></html>"
+)
+FILLER = " ".join(["Decorators wrap a function to add behaviour."] * 6)
+
+
+def request(method: str, url: str, **kwargs) -> httpx.Response:
+    async def send() -> httpx.Response:
+        transport = httpx.ASGITransport(app=main.app)
+        async with httpx.AsyncClient(
+            transport=transport, base_url="http://127.0.0.1:8000"
+        ) as client:
+            return await client.request(method, url, **kwargs)
+
+    return asyncio.run(send())
+
+
+def png(width=4, height=3) -> bytes:
+    output = BytesIO()
+    Image.new("RGB", (width, height), "white").save(output, "PNG")
+    return output.getvalue()
+
+
+def make_epub(
+    chapters: list[tuple[str, str]] | None = None,
+    *,
+    nav: str | None = None,
+    ncx: str | None = None,
+    extra_files: dict[str, bytes | str] | None = None,
+    extra_manifest: str = "",
+    spine: str | None = None,
+    metadata: str = "",
+    mimetype: bytes | None = b"application/epub+zip",
+    member_names: list[str] | None = None,
+) -> bytes:
+    """Build an EPUB in memory. chapters are (file name, body XHTML)."""
+    chapters = chapters or [
+        ("ch1.xhtml", f"<h1>Chapter 1</h1><p>{FILLER}</p>"),
+    ]
+    files: dict[str, bytes | str] = {
+        "META-INF/container.xml": (
+            '<?xml version="1.0"?><container version="1.0" '
+            'xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles>'
+            '<rootfile full-path="OEBPS/content.opf" '
+            'media-type="application/oebps-package+xml"/></rootfiles></container>'
+        )
+    }
+    manifest = [
+        f'<item id="c{number}" href="{name}" media-type="application/xhtml+xml"/>'
+        for number, (name, _) in enumerate(chapters)
+    ]
+    for name, body in chapters:
+        files[f"OEBPS/{name}"] = XHTML.format(body=body)
+    if nav is not None:
+        files["OEBPS/nav.xhtml"] = XHTML.format(body=nav)
+        manifest.append(
+            '<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" '
+            'properties="nav"/>'
+        )
+    if ncx is not None:
+        files["OEBPS/toc.ncx"] = (
+            '<?xml version="1.0"?><ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" '
+            f'version="2005-1">{ncx}</ncx>'
+        )
+        manifest.append(
+            '<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>'
+        )
+    files |= extra_files or {}
+    spine = spine or "".join(
+        f'<itemref idref="c{number}"/>' for number in range(len(chapters))
+    )
+    files["OEBPS/content.opf"] = (
+        '<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" '
+        'version="3.0" unique-identifier="id"><metadata '
+        'xmlns:dc="http://purl.org/dc/elements/1.1/">'
+        '<dc:identifier id="id">x</dc:identifier><dc:title>Test Book</dc:title>'
+        "<dc:creator>Ada Lovelace</dc:creator><dc:creator>Charles Babbage</dc:creator>"
+        f"<dc:language>en</dc:language>{metadata}</metadata>"
+        f"<manifest>{''.join(manifest)}{extra_manifest}</manifest>"
+        f"<spine{' toc="ncx"' if ncx is not None else ''}>{spine}</spine></package>"
+    )
+    output = BytesIO()
+    with zipfile.ZipFile(output, "w") as archive, warnings.catch_warnings():
+        # Some cases write duplicate names on purpose.
+        warnings.simplefilter("ignore", UserWarning)
+        if mimetype is not None:
+            archive.writestr("mimetype", mimetype, zipfile.ZIP_STORED)
+        names = iter(member_names or [])
+        for name, content in files.items():
+            archive.writestr(next(names, name), content, zipfile.ZIP_DEFLATED)
+    return output.getvalue()
+
+
+def read(data: bytes) -> epub.EpubBook:
+    reader = EpubReader(BytesIO(data))
+    try:
+        for _ in reader.read_documents():
+            pass
+        return reader.finish()
+    finally:
+        reader.close()
+
+
+def all_runs(blocks: list[dict]):
+    for block in blocks:
+        yield from (run for runs in epub.inline_lists(block) for run in runs)
+        yield from all_runs(list(epub.child_blocks(block)))
+
+
+class EpubReaderTests(TestCase):
+    def test_metadata_headingless_chapters_and_reading_order(self):
+        book = read(
+            make_epub(
+                [
+                    ("one.xhtml", f"<h1>Start</h1><p>{FILLER}</p>"),
+                    ("two.xhtml", f"<div><p>No heading here. {FILLER}</p></div>"),
+                ]
+            )
+        )
+        self.assertEqual(book.title, "Test Book")
+        self.assertEqual(book.creators, ["Ada Lovelace", "Charles Babbage"])
+        self.assertEqual(book.language, "en")
+        self.assertEqual(
+            [location.href for location in book.locations],
+            ["OEBPS/one.xhtml", "OEBPS/two.xhtml"],
+        )
+        self.assertIn("No heading here.", book.locations[1].text)
+        self.assertEqual(book.locations[1].blocks[0]["type"], "paragraph")
+
+    def test_epub3_navigation_resolves_nested_entries_and_same_location_anchors(self):
+        nav = (
+            '<nav epub:type="toc"><ol>'
+            '<li><a href="ch1.xhtml">Chapter 1</a><ol>'
+            '<li><a href="ch1.xhtml#later">Later</a></li>'
+            '<li><a href="ch1.xhtml#missing">Missing anchor</a></li></ol></li>'
+            "<li><span>Part without link</span></li>"
+            '<li><a href="gone.xhtml">Gone</a></li>'
+            "</ol></nav>"
+        )
+        book = read(
+            make_epub(
+                [
+                    (
+                        "ch1.xhtml",
+                        '<h1>Chapter 1</h1><p>Intro.</p><p id="later">Later.</p>'
+                        f"<p>{FILLER}</p>",
+                    )
+                ],
+                nav=nav,
+                spine='<itemref idref="c0"/><itemref idref="nav" linear="no"/>',
+            )
+        )
+        contents = {
+            title: (depth, location, block)
+            for depth, title, location, block in book.contents
+        }
+        self.assertEqual(contents["Chapter 1"], (0, 1, 0))
+        # Same location, different block: the anchor is kept exactly.
+        self.assertEqual(contents["Later"], (1, 1, 2))
+        # A missing fragment falls back to the start of its file.
+        self.assertEqual(contents["Missing anchor"], (1, 1, 0))
+        # Entries without a resolvable target stay in Contents without a link.
+        self.assertEqual(contents["Part without link"], (0, None, None))
+        self.assertEqual(contents["Gone"], (0, None, None))
+        anchors = {
+            (href, fragment): (location, block)
+            for href, fragment, location, block in book.anchors
+        }
+        self.assertEqual(anchors[("OEBPS/ch1.xhtml", "later")], (1, 2))
+
+    def test_epub2_ncx_is_the_fallback_for_contents_and_page_list(self):
+        ncx = (
+            '<navMap><navPoint id="a"><navLabel><text>Chapter One</text></navLabel>'
+            '<content src="ch1.xhtml"/><navPoint id="b"><navLabel><text>Section</text>'
+            '</navLabel><content src="ch1.xhtml#s"/></navPoint></navPoint></navMap>'
+            '<pageList><pageTarget type="normal" value="7"><navLabel><text>vii</text>'
+            '</navLabel><content src="ch1.xhtml#s"/></pageTarget></pageList>'
+        )
+        book = read(
+            make_epub(
+                [
+                    (
+                        "ch1.xhtml",
+                        f'<p>{FILLER}</p><h2 id="s">Section</h2><p>{FILLER}</p>',
+                    )
+                ],
+                ncx=ncx,
+            )
+        )
+        self.assertEqual(
+            [(depth, title) for depth, title, *_ in book.contents],
+            [(0, "Chapter One"), (1, "Section")],
+        )
+        self.assertEqual(book.page_markers, [("vii", 1, 1)])
+        self.assertEqual(book.locations[0].section, "Chapter One")
+
+    def test_page_breaks_become_markers_without_entering_the_text(self):
+        book = read(
+            make_epub(
+                [
+                    (
+                        "ch1.xhtml",
+                        f'<p>{FILLER}</p><span epub:type="pagebreak" id="p12" '
+                        f'title="12"/><p>After the break. {FILLER}</p>'
+                        f'<div role="doc-pagebreak" aria-label="13">13</div><p>End.</p>',
+                    )
+                ]
+            )
+        )
+        self.assertEqual([label for label, *_ in book.page_markers], ["12", "13"])
+        self.assertEqual(book.page_markers[0][1:], (1, 1))
+        self.assertNotIn("13\n", book.locations[0].text)
+        self.assertNotIn("\n\n13", book.locations[0].text)
+
+    def test_non_linear_files_follow_and_links_resolve_or_degrade(self):
+        chapters = [
+            (
+                "ch1.xhtml",
+                '<h1>Body</h1><p>See <a href="notes.xhtml#n1">note 1</a>, '
+                '<a href="ch1.xhtml#nowhere">a stale link</a>, '
+                '<a href="other.xhtml">a missing file</a>, '
+                '<a href="https://example.com/x">the web</a> and '
+                '<a href="javascript:alert(1)">a script</a>.</p>'
+                f"<p>{FILLER}</p>",
+            ),
+            ("notes.xhtml", '<aside id="n1"><p>The note text.</p></aside>'),
+        ]
+        book = read(
+            make_epub(
+                chapters,
+                spine='<itemref idref="c1" linear="no"/><itemref idref="c0"/>',
+            )
+        )
+        self.assertEqual(
+            [location.linear for location in book.locations], [True, False]
+        )
+        runs = {
+            run["text"]: run
+            for run in all_runs(book.locations[0].blocks)
+            if "text" in run
+        }
+        self.assertEqual(runs["note 1"]["link"], {"location": 2, "block": 0})
+        self.assertEqual(runs["a stale link"]["link"], {"location": 1, "block": 0})
+        self.assertNotIn("link", runs["a missing file"])
+        self.assertEqual(runs["the web"]["url"], "https://example.com/x")
+        self.assertEqual(
+            {key for run in runs.values() for key in run} - {"text", "marks"},
+            {"link", "url"},
+        )
+        self.assertIn("a script", book.locations[0].text)
+
+    def test_unsafe_markup_never_reaches_blocks_or_search_text(self):
+        body = (
+            '<h1 onclick="steal()">Title</h1><script>evil()</script>'
+            '<style>p{color:red}</style><iframe src="https://x">frame</iframe>'
+            '<form action="https://x"><input value="secret"/><p>in form</p></form>'
+            '<p style="x" class="y">Safe <b>bold</b> <i>it</i> <code>code()</code>'
+            f'<img src="https://tracker.example/p.png" alt=""/>. {FILLER}</p>'
+            '<object data="x">obj</object><math><mi>x</mi></math>'
+        )
+        book = read(make_epub([("ch1.xhtml", body)]))
+        stored = json.dumps([location.blocks for location in book.locations])
+        for forbidden in (
+            "steal",
+            "evil",
+            "color:red",
+            "frame",
+            "secret",
+            "in form",
+            "tracker",
+            "style",
+            "class",
+            "obj",
+        ):
+            self.assertNotIn(forbidden, stored)
+            self.assertNotIn(forbidden, book.locations[0].text)
+        allowed = {
+            "heading",
+            "paragraph",
+            "code",
+            "list",
+            "quote",
+            "table",
+            "figure",
+            "image",
+            "rule",
+        }
+        self.assertTrue(
+            all(block["type"] in allowed for block in book.locations[0].blocks)
+        )
+        marks = {
+            tuple(run.get("marks", ())): run["text"]
+            for run in all_runs(book.locations[0].blocks)
+            if "text" in run
+        }
+        self.assertEqual(marks[("strong",)], "bold")
+        self.assertEqual(marks[("em",)], "it")
+        self.assertEqual(marks[("code",)], "code()")
+
+    def test_structures_keep_their_shape(self):
+        body = (
+            '<ol start="3"><li>three</li><li><p>four</p><ul><li>nested</li></ul></li></ol>'
+            "<blockquote><p>quoted</p></blockquote><pre>def f():\n    return 1</pre>"
+            "<table><caption>Sizes</caption><tr><th>Name</th><th>Size</th></tr>"
+            "<tr><td>a</td><td>1</td></tr></table><hr/>"
+            f"<dl><dt>Term</dt><dd>Meaning</dd></dl><p>{FILLER}</p>"
+        )
+        blocks = read(make_epub([("ch1.xhtml", body)])).locations[0].blocks
+        kinds = [block["type"] for block in blocks]
+        self.assertEqual(kinds[:5], ["list", "quote", "code", "table", "rule"])
+        self.assertEqual(blocks[0]["start"], 3)
+        self.assertEqual(blocks[0]["items"][1][1]["type"], "list")
+        self.assertEqual(blocks[2]["text"], "def f():\n    return 1")
+        self.assertTrue(blocks[3]["rows"][0][0]["header"])
+        self.assertEqual(epub.runs_text(blocks[3]["caption"]), "Sizes")
+        self.assertEqual(blocks[5]["content"][0]["marks"], ["strong"])
+
+    def test_publisher_code_lists_and_spacers_read_cleanly(self):
+        # Springer and Apress markup: no <pre>, one div per code line, item
+        # labels written by the book, spacer divs holding a no-break space.
+        body = (
+            '<div class="Para">Compile it:<div class="ProgramCode"><div class="LineGroup">'
+            '<div class="FixedLine">int main()</div><div class="FixedLine">{</div>'
+            '<div class="FixedLine">    return 0;   </div>'
+            '<div class="FixedLine">}</div></div></div></div>'
+            '<div class="OrderedList"><ol><li><div class="ItemNumber">a.</div>'
+            '<div class="ItemContent"><p>First</p></div><div class="ClearBoth">\u00a0</div></li>'
+            '<li><div class="ItemNumber">b.</div><div class="ItemContent"><p>Second</p>'
+            "</div></li></ol></div>"
+            '<p>Use <span class="EmphasisFontCategoryNonProportional ">gcc</span> and '
+            '<span class="ListingTitle">plain</span>.</p>'
+            '<div class="ListingTitle">Listing 1-1 is prose</div>'
+            f"<p>{FILLER}</p>"
+        )
+        blocks = read(make_epub([("ch1.xhtml", body)])).locations[0].blocks
+        self.assertEqual(epub.runs_text(blocks[0]["content"]), "Compile it:")
+        self.assertEqual(
+            blocks[1], {"type": "code", "text": "int main()\n{\n    return 0;\n}"}
+        )
+        listing = blocks[2]
+        self.assertEqual(listing["labels"], ["a.", "b."])
+        self.assertEqual(
+            [[epub.block_text(b) for b in item] for item in listing["items"]],
+            [["First"], ["Second"]],
+        )
+        self.assertEqual(epub.block_text(listing), "a. First\nb. Second")
+        runs = blocks[3]["content"]
+        self.assertEqual(
+            [run.get("marks") for run in runs if run["text"] == "gcc"], [["code"]]
+        )
+        self.assertEqual(blocks[4]["type"], "paragraph")
+
+    def test_lists_without_book_labels_keep_automatic_numbers(self):
+        body = f"<ol><li>a. starts like a label</li><li>but this one does not</li></ol><p>{FILLER}</p>"
+        listing = read(make_epub([("ch1.xhtml", body)])).locations[0].blocks[0]
+        self.assertNotIn("labels", listing)
+
+    def test_long_chapters_split_at_block_boundaries(self):
+        paragraphs = "".join(f"<p>Paragraph {n}. {FILLER}</p>" for n in range(40))
+        giant = "word " * 3000
+        body = f"<h1>Long</h1>{paragraphs}<h2>Next part</h2><p>{giant}</p>"
+        book = read(make_epub([("ch1.xhtml", body)]))
+        self.assertGreater(len(book.locations), 5)
+        for location in book.locations:
+            self.assertLessEqual(len(location.text), epub.LOCATION_MAXIMUM + 100)
+        texts = [location.text for location in book.locations]
+        self.assertTrue(any(text.startswith("Next part") for text in texts))
+        # No paragraph is cut between locations except the oversized one.
+        for n in range(40):
+            self.assertEqual(sum(f"Paragraph {n}." in text for text in texts), 1)
+
+    def test_images_are_validated_and_given_opaque_ids(self):
+        body = (
+            '<img src="images/a.png" alt="Diagram"/>'
+            '<img src="images/liar.jpg" alt="Mislabelled"/>'
+            '<img src="images/unlisted.png" alt=""/>'
+            '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">'
+            '<image xlink:href="images/a.png"/></svg>'
+            f"<p>{FILLER}</p>"
+        )
+        book = read(
+            make_epub(
+                [("ch1.xhtml", body)],
+                extra_files={
+                    "OEBPS/images/a.png": png(),
+                    "OEBPS/images/liar.jpg": png(),
+                    "OEBPS/images/unlisted.png": png(),
+                },
+                extra_manifest=(
+                    '<item id="a" href="images/a.png" media-type="image/png"/>'
+                    '<item id="b" href="images/liar.jpg" media-type="image/jpeg"/>'
+                ),
+            )
+        )
+        self.assertEqual(
+            book.resources, [("r1", "OEBPS/images/a.png", "image/png", 4, 3)]
+        )
+        blocks = book.locations[0].blocks
+        self.assertEqual(
+            blocks[0], {"type": "image", "resource": "r1", "alt": "Diagram"}
+        )
+        # A rejected image keeps its alt text; one without alt disappears.
+        self.assertEqual(epub.runs_text(blocks[1]["content"]), "Mislabelled")
+        self.assertEqual(blocks[2], {"type": "image", "resource": "r1", "alt": ""})
+
+    def test_xhtml_named_entities_and_doctype_are_accepted(self):
+        doctype = (
+            '<?xml version="1.0"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.1//EN" '
+            '"http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd">'
+            '<html xmlns="http://www.w3.org/1999/xhtml"><body>'
+            f"<p>A&nbsp;B &mdash; &amp; {FILLER}</p></body></html>"
+        )
+        data = make_epub(extra_files={"OEBPS/ch1.xhtml": doctype})
+        self.assertIn("A\u00a0B \u2014 &", read(data).locations[0].text)
+
+    def test_rejected_books_say_why(self):
+        entity_bomb = (
+            '<?xml version="1.0"?><!DOCTYPE html [<!ENTITY a "aaaa">]>'
+            '<html xmlns="http://www.w3.org/1999/xhtml"><body><p>&a;</p></body></html>'
+        )
+        external = (
+            '<?xml version="1.0"?><!DOCTYPE html [<!ENTITY x SYSTEM "file:///etc/passwd">]>'
+            '<html xmlns="http://www.w3.org/1999/xhtml"><body><p>&x;</p></body></html>'
+        )
+        drm = (
+            '<encryption xmlns="urn:oasis:names:tc:opendocument:xmlns:container" '
+            'xmlns:enc="http://www.w3.org/2001/04/xmlenc#"><enc:EncryptedData>'
+            '<enc:EncryptionMethod Algorithm="http://www.w3.org/2001/04/xmlenc#aes128-cbc"/>'
+            '<enc:CipherData><enc:CipherReference URI="OEBPS/ch1.xhtml"/></enc:CipherData>'
+            "</enc:EncryptedData></encryption>"
+        )
+        cases = {
+            "not a zip": (b"PK\x03\x04 not really", "not a valid EPUB"),
+            "no mimetype": (make_epub(mimetype=None), "no mimetype"),
+            "wrong mimetype": (make_epub(mimetype=b"application/zip"), "not an EPUB"),
+            "drm": (make_epub(extra_files={"META-INF/encryption.xml": drm}), "DRM"),
+            "fixed layout": (
+                make_epub(
+                    metadata='<meta property="rendition:layout">pre-paginated</meta>'
+                ),
+                "fixed-layout",
+            ),
+            "image only": (
+                make_epub(
+                    [("ch1.xhtml", '<img src="a.png" alt=""/>')],
+                    extra_files={"OEBPS/a.png": png()},
+                    extra_manifest='<item id="a" href="a.png" media-type="image/png"/>',
+                ),
+                "mostly images",
+            ),
+            "empty": (make_epub([("ch1.xhtml", "")]), "no readable text"),
+            "entities": (
+                make_epub(extra_files={"OEBPS/ch1.xhtml": entity_bomb}),
+                "well-formed",
+            ),
+            "external entity": (
+                make_epub(extra_files={"OEBPS/ch1.xhtml": external}),
+                "well-formed",
+            ),
+            "traversal": (
+                make_epub(member_names=["../evil.xml"]),
+                "unsafe name",
+            ),
+            "absolute": (make_epub(member_names=["/etc/evil.xml"]), "unsafe name"),
+            "dot duplicate": (
+                make_epub(
+                    member_names=["META-INF/container.xml", "./META-INF/container.xml"]
+                ),
+                "same name",
+            ),
+            "duplicate": (
+                make_epub(
+                    member_names=["META-INF/container.xml", "META-INF/container.xml"]
+                ),
+                "same name",
+            ),
+            "no linear chapters": (
+                make_epub(spine='<itemref idref="c0" linear="no"/>'),
+                "no readable chapters",
+            ),
+        }
+        for name, (data, message) in cases.items():
+            with self.subTest(name), self.assertRaisesRegex(EpubError, message):
+                read(data)
+
+    def test_dot_segments_in_member_names_are_normalized(self):
+        data = make_epub(member_names=["./META-INF/container.xml", "OEBPS/./ch1.xhtml"])
+        self.assertEqual(len(read(data).locations), 1)
+
+    def test_font_obfuscation_alone_is_not_drm(self):
+        obfuscation = (
+            '<encryption xmlns="urn:oasis:names:tc:opendocument:xmlns:container" '
+            'xmlns:enc="http://www.w3.org/2001/04/xmlenc#"><enc:EncryptedData>'
+            '<enc:EncryptionMethod Algorithm="http://www.idpf.org/2008/embedding"/>'
+            '<enc:CipherData><enc:CipherReference URI="OEBPS/font.otf"/></enc:CipherData>'
+            "</enc:EncryptedData></encryption>"
+        )
+        book = read(
+            make_epub(
+                extra_manifest='<item id="font" href="font.otf" media-type="font/otf"/>',
+                extra_files={
+                    "META-INF/encryption.xml": obfuscation,
+                    "OEBPS/font.otf": b"font",
+                },
+            )
+        )
+        self.assertEqual(len(book.locations), 1)
+        with self.assertRaisesRegex(EpubError, "DRM"):
+            read(
+                make_epub(
+                    extra_files={
+                        "META-INF/encryption.xml": obfuscation.replace(
+                            "font.otf", "ch1.xhtml"
+                        ),
+                    }
+                )
+            )
+
+    def test_short_text_only_book_can_be_read(self):
+        book = read(make_epub([("ch1.xhtml", "<p>A short poem.</p>")]))
+        self.assertEqual(book.locations[0].text, "A short poem.")
+
+    def test_xml_element_limit_applies_before_block_conversion(self):
+        with (
+            patch.object(epub, "MAX_XML_ELEMENTS", 32),
+            self.assertRaisesRegex(EpubError, "too many elements"),
+        ):
+            read(make_epub([("ch1.xhtml", "<p>text</p>" * 40)]))
+
+    def test_limits_count_the_bytes_actually_read(self):
+        with (
+            patch.object(epub, "MAX_XML_BYTES", 300),
+            self.assertRaisesRegex(EpubError, "too large"),
+        ):
+            read(make_epub([("ch1.xhtml", f"<p>{FILLER * 3}</p>")]))
+        with (
+            patch.object(epub, "MAX_ENTRIES", 3),
+            self.assertRaisesRegex(EpubError, "too many files"),
+        ):
+            read(make_epub())
+        with patch.object(epub, "MAX_NESTING", 5):
+            deep = "<div>" * 10 + f"<p>{FILLER}</p>" + "</div>" * 10
+            with self.assertRaisesRegex(EpubError, "too deeply"):
+                read(make_epub([("ch1.xhtml", deep)]))
+
+
+class EpubLibraryTests(TestCase):
+    def setUp(self):
+        self.directory = Path(self.enterContext(TemporaryDirectory()))
+        self.library = Library(self.directory)
+        self.data = make_epub(
+            [
+                ("ch1.xhtml", f"<h1>2 Getting Started</h1><p>{FILLER}</p>"),
+                (
+                    "ch2.xhtml",
+                    f"<h1>Metaclasses</h1><p>Metaclasses customise classes. {FILLER}</p>",
+                ),
+            ],
+            nav='<nav epub:type="toc"><ol><li><a href="ch1.xhtml">Start</a></li>'
+            '<li><a href="ch2.xhtml">Meta</a></li></ol></nav>',
+            spine='<itemref idref="c0"/><itemref idref="c1"/>',
+            extra_files={"OEBPS/a.png": png()},
+            extra_manifest='<item id="a" href="a.png" media-type="image/png"/>',
+        )
+
+    def counts(self, book_id: str) -> dict[str, int]:
+        with self.library.connect() as db:
+            return {
+                table: db.execute(
+                    f"SELECT count(*) FROM {table} WHERE book_id = ?", (book_id,)
+                ).fetchone()[0]
+                for table in (*EPUB_BOOK_TABLES, "pages", "passages")
+            }
+
+    def test_import_saves_locations_search_and_the_original(self):
+        events = list(self.library.import_book_events(BytesIO(self.data), "book.epub"))
+        self.assertEqual(
+            events[0],
+            {"type": "progress", "unit": "sections", "processed": 0, "total": 2},
+        )
+        self.assertEqual(events[-2], {"type": "saving"})
+        book = events[-1]["book"]
+        self.assertEqual(book["format"], "epub")
+        self.assertEqual(book["title"], "Test Book")
+        self.assertEqual(book["pages"], 2)
+        self.assertEqual(book["labels"], [None, None])
+        self.assertEqual(
+            self.library.book_path(book["id"], "epub").read_bytes(), self.data
+        )
+        self.assertFalse(self.library.pdf_path(book["id"]).exists())
+        counts = self.counts(book["id"])
+        self.assertEqual(counts["epub_locations"], 2)
+        self.assertEqual(counts["epub_contents"], 2)
+        self.assertEqual(counts["epub_resources"], 0)
+        with self.library.connect() as db:
+            creators = db.execute(
+                "SELECT creators, location_version FROM epub_books WHERE book_id = ?",
+                (book["id"],),
+            ).fetchone()
+        self.assertEqual(json.loads(creators[0]), ["Ada Lovelace", "Charles Babbage"])
+        self.assertEqual(creators[1], epub.LOCATION_VERSION)
+        found = self.library.find(book["id"], "metaclasses")
+        self.assertEqual({hit["page"] for hit in found["results"]}, {2})
+        # A leading number is a heading in an EPUB, not a PDF running head.
+        found = self.library.find(book["id"], "getting started")
+        self.assertEqual({hit["page"] for hit in found["results"]}, {1})
+
+    def test_identical_bytes_reuse_the_saved_book(self):
+        first = self.library.import_epub(BytesIO(self.data), "book.epub")
+        before = self.counts(first["id"])
+        with patch.object(
+            EpubReader, "__init__", side_effect=AssertionError("reparsed")
+        ):
+            again = self.library.import_epub(BytesIO(self.data), "renamed.epub")
+        self.assertEqual(again["id"], first["id"])
+        self.assertEqual(self.counts(first["id"]), before)
+
+    def test_a_concurrent_import_that_saved_first_wins(self):
+        first = self.library.import_epub(BytesIO(self.data), "book.epub")
+        before = self.counts(first["id"])
+        real_book = self.library.book
+        calls = iter([None])
+        with patch.object(
+            self.library,
+            "book",
+            side_effect=lambda book_id: next(calls, None) or real_book(book_id),
+        ):
+            again = self.library.import_epub(BytesIO(self.data), "book.epub")
+        self.assertEqual(again["id"], first["id"])
+        self.assertEqual(self.counts(first["id"]), before)
+        self.assertTrue(self.library.book_path(first["id"], "epub").exists())
+
+    def test_a_failed_save_leaves_nothing_behind(self):
+        with (
+            patch.object(
+                Library, "save_epub", side_effect=sqlite3.OperationalError("disk")
+            ),
+            self.assertRaises(sqlite3.OperationalError),
+        ):
+            self.library.import_epub(BytesIO(self.data), "book.epub")
+        self.assertEqual(self.library.books(), [])
+        self.assertEqual(list(self.directory.glob("*.epub")), [])
+        with self.library.connect() as db:
+            for table in EPUB_BOOK_TABLES:
+                self.assertEqual(
+                    db.execute(f"SELECT count(*) FROM {table}").fetchone()[0], 0
+                )
+
+    def test_a_failed_copy_rolls_back_the_rows(self):
+        real_open = Path.open
+
+        def failing_open(path, *args, **kwargs):
+            if path.suffix == ".epub" and args and args[0] == "wb":
+                raise OSError("disk full")
+            return real_open(path, *args, **kwargs)
+
+        with patch.object(Path, "open", failing_open), self.assertRaises(OSError):
+            self.library.import_epub(BytesIO(self.data), "book.epub")
+        self.assertEqual(self.library.books(), [])
+        self.assertEqual(list(self.directory.glob("*.epub")), [])
+
+    def test_delete_removes_every_epub_trace(self):
+        book = self.library.import_epub(BytesIO(self.data), "book.epub")
+        self.assertTrue(self.library.delete_book(book["id"]))
+        self.assertEqual(set(self.counts(book["id"]).values()), {0})
+        self.assertEqual(
+            list(self.directory.iterdir()), [self.directory / "library.sqlite3"]
+        )
+
+    def test_interrupted_epub_delete_is_recovered_on_start(self):
+        book = self.library.import_epub(BytesIO(self.data), "book.epub")
+        original = self.library.book_path(book["id"], "epub")
+        aside = original.with_name(original.name + ".deleted")
+        # The rollback was interrupted: the book is still saved.
+        original.replace(aside)
+        self.library.remove_deleted_files()
+        self.assertEqual(original.read_bytes(), self.data)
+        self.assertFalse(aside.exists())
+        # The commit happened but the file was not removed yet.
+        with self.library.connect() as db, db:
+            db.execute("DELETE FROM books WHERE id = ?", (book["id"],))
+        original.replace(aside)
+        self.library.remove_deleted_files()
+        self.assertFalse(aside.exists())
+        self.assertFalse(original.exists())
+
+    def test_old_libraries_gain_the_format_column(self):
+        with sqlite3.connect(self.directory / "library.sqlite3") as db:
+            db.execute(
+                "CREATE TABLE books (id TEXT PRIMARY KEY, title TEXT NOT NULL, "
+                "pages INTEGER NOT NULL)"
+            )
+            db.execute("INSERT INTO books VALUES (?, 'Old', 3)", ("a" * 64,))
+        db.close()
+        self.assertEqual(
+            [(book["title"], book["format"]) for book in self.library.books()],
+            [("Old", "pdf")],
+        )
+
+
+class EpubRouteTests(TestCase):
+    def setUp(self):
+        self.directory = Path(self.enterContext(TemporaryDirectory()))
+        self.library = Library(self.directory)
+        self.enterContext(patch("backend.main.library", self.library))
+
+    def test_both_import_routes_detect_and_hold_back_epubs(self):
+        data = make_epub()
+        response = request("POST", "/api/books", files={"file": ("book.pdf", data)})
+        self.assertEqual(response.status_code, 422)
+        self.assertIn("EPUB import is not available yet", response.json()["detail"])
+        response = request(
+            "POST", "/api/books/import", files={"file": ("book.pdf", data)}
+        )
+        events = [json.loads(line) for line in response.text.splitlines()]
+        self.assertEqual(events[-1]["type"], "error")
+        self.assertIn("EPUB import is not available yet", events[-1]["message"])
+        self.assertEqual(self.library.books(), [])
+
+    def test_the_pdf_endpoint_refuses_an_epub_book(self):
+        book = self.library.import_epub(BytesIO(make_epub()), "book.epub")
+        response = request("GET", f"/api/books/{book['id']}/pdf")
+        self.assertEqual(response.status_code, 404)

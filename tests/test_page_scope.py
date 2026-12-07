@@ -81,7 +81,8 @@ class PageScopeTests(TestCase):
         self.book_id = "a" * 64
         with library.connect() as db, db:
             db.execute(
-                "INSERT INTO books VALUES (?, 'Example book', 3)", (self.book_id,)
+                "INSERT INTO books (id, title, pages) VALUES (?, 'Example book', 3)",
+                (self.book_id,),
             )
             db.executemany(
                 "INSERT INTO passages VALUES (?, ?, '', ?)",

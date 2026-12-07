@@ -154,37 +154,44 @@ def list_books() -> list[dict]:
     return library.books()
 
 
-def check_pdf_size(file: UploadFile) -> None:
+def check_upload_size(file: UploadFile) -> None:
     if file.size is not None and file.size > MAX_UPLOAD_MB * MEGABYTE:
         raise HTTPException(
-            413, f"The PDF is larger than the {MAX_UPLOAD_MB} MB import limit."
+            413, f"The file is larger than the {MAX_UPLOAD_MB} MB import limit."
         )
+
+
+# EPUB import stays off until the EPUB reader and its content boundary ship.
+# The format is detected from the upload's bytes on both import routes.
+EPUB_IMPORT = False
 
 
 @app.post("/api/books", max_body_size=UPLOAD_BODY_BYTES)
 def import_book(file: Annotated[UploadFile, File()]) -> dict:
-    check_pdf_size(file)
+    check_upload_size(file)
     try:
-        return library.import_pdf(file.file, file.filename or "Book.pdf")
+        return library.import_book(
+            file.file, file.filename or "Book", allow_epub=EPUB_IMPORT
+        )
     except (PdfReadError, ValueError) as error:
         raise HTTPException(422, str(error)) from error
 
 
 @app.post("/api/books/import", max_body_size=UPLOAD_BODY_BYTES)
 def import_book_with_progress(file: Annotated[UploadFile, File()]) -> StreamingResponse:
-    check_pdf_size(file)
+    check_upload_size(file)
 
     def events() -> Iterator[str]:
         try:
-            for event in library.import_pdf_events(
-                file.file, file.filename or "Book.pdf"
+            for event in library.import_book_events(
+                file.file, file.filename or "Book", allow_epub=EPUB_IMPORT
             ):
                 yield json.dumps(event) + "\n"
         except (PdfReadError, ValueError) as error:
             yield json.dumps({"type": "error", "message": str(error)}) + "\n"
         except Exception:
-            logger.exception("PDF import failed")
-            yield json.dumps({"type": "error", "message": "PDF import failed."}) + "\n"
+            logger.exception("Book import failed")
+            yield json.dumps({"type": "error", "message": "Import failed."}) + "\n"
 
     return StreamingResponse(events(), media_type="application/x-ndjson")
 
@@ -259,7 +266,8 @@ def find_in_book(
 
 @app.get("/api/books/{book_id}/pdf")
 def get_pdf(book_id: BookId) -> FileResponse:
-    get_book(book_id)
+    if get_book(book_id)["format"] != "pdf":
+        raise HTTPException(404, "This book is not a PDF.")
     return FileResponse(library.pdf_path(book_id), media_type="application/pdf")
 
 

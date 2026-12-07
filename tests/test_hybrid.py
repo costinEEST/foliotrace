@@ -101,7 +101,7 @@ class HybridFixture(TestCase):
         self.book_id = "6" * 64
         with self.library.connect() as db, db:
             db.execute(
-                "INSERT INTO books VALUES (?, 'Synthetic', ?)",
+                "INSERT INTO books (id, title, pages) VALUES (?, 'Synthetic', ?)",
                 (self.book_id, len(PAGES)),
             )
             db.executemany(
