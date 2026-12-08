@@ -109,6 +109,26 @@ class FixtureTests(TestCase):
             for case in self.cases[kind]
         }
         self.assertLessEqual(set(self.cases["answer_controls"]), known)
+        # The general-only set: each case names its supported section, the
+        # general answer it supports and the detail the book leaves open.
+        for case in self.cases["general_held_out"]:
+            self.assertEqual(case["kind"], "general-only", case["id"])
+            self.assertTrue(case["evidence"], case["id"])
+            for group in case["evidence"]:
+                self.assertLessEqual(set(group), sections, case["id"])
+            for field in ("supported", "unsupported", "traps"):
+                self.assertTrue(case[field].strip(), case["id"])
+        controls = self.cases["general_controls"]
+        self.assertEqual(set(controls), {"general-only", "answerable", "unsupported"})
+        held_out = {case["id"]: case for case in self.cases["answer_held_out"]}
+        for key in controls["general-only"]:
+            self.assertEqual(held_out[key]["kind"], "general-only", key)
+        answerable = {case["id"] for case in self.cases["whole_book"]}
+        self.assertLessEqual(set(controls["answerable"]), answerable)
+        unsupported = {case["id"] for case in self.cases["unsupported"]} | {
+            key for key, case in held_out.items() if not case["evidence"]
+        }
+        self.assertLessEqual(set(controls["unsupported"]), unsupported)
         for case in self.cases["one_location"]:
             hits = [
                 location
@@ -139,6 +159,7 @@ class FixtureTests(TestCase):
                 "unsupported",
                 "partial",
                 "answer_held_out",
+                "general_held_out",
             )
             for case in self.cases[kind]
         ]

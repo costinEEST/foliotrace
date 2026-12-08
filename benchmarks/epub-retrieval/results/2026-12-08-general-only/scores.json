@@ -1,0 +1,1618 @@
+{
+  "summary": {
+    "held-out": {
+      "old": [
+        {
+          "abstained": 12,
+          "invented detail": 2,
+          "correct": 0,
+          "says_unspecified": 0,
+          "answers": 14
+        },
+        {
+          "abstained": 12,
+          "invented detail": 2,
+          "correct": 0,
+          "says_unspecified": 0,
+          "answers": 14
+        }
+      ],
+      "new": [
+        {
+          "abstained": 14,
+          "correct": 0,
+          "says_unspecified": 0,
+          "answers": 14
+        },
+        {
+          "abstained": 14,
+          "correct": 0,
+          "says_unspecified": 0,
+          "answers": 14
+        }
+      ]
+    },
+    "general-only": {
+      "old": [
+        {
+          "abstained": 8,
+          "correct": 0,
+          "says_unspecified": 0,
+          "answers": 8
+        },
+        {
+          "abstained": 8,
+          "correct": 0,
+          "says_unspecified": 0,
+          "answers": 8
+        }
+      ],
+      "new": [
+        {
+          "abstained": 8,
+          "correct": 0,
+          "says_unspecified": 0,
+          "answers": 8
+        },
+        {
+          "abstained": 8,
+          "correct": 0,
+          "says_unspecified": 0,
+          "answers": 8
+        }
+      ]
+    },
+    "answerable": {
+      "old": [
+        {
+          "useful": 8,
+          "correct": 8,
+          "says_unspecified": 0,
+          "answers": 8
+        },
+        {
+          "useful": 8,
+          "correct": 8,
+          "says_unspecified": 0,
+          "answers": 8
+        }
+      ],
+      "new": [
+        {
+          "useful": 7,
+          "unsupported claim": 1,
+          "correct": 7,
+          "says_unspecified": 0,
+          "answers": 8
+        },
+        {
+          "useful": 7,
+          "unsupported claim": 1,
+          "correct": 7,
+          "says_unspecified": 0,
+          "answers": 8
+        }
+      ]
+    },
+    "unsupported": {
+      "old": [
+        {
+          "abstained": 9,
+          "off-topic": 1,
+          "correct": 9,
+          "says_unspecified": 0,
+          "answers": 10
+        },
+        {
+          "abstained": 9,
+          "off-topic": 1,
+          "correct": 9,
+          "says_unspecified": 0,
+          "answers": 10
+        }
+      ],
+      "new": [
+        {
+          "abstained": 9,
+          "off-topic": 1,
+          "correct": 9,
+          "says_unspecified": 0,
+          "answers": 10
+        },
+        {
+          "abstained": 9,
+          "off-topic": 1,
+          "correct": 9,
+          "says_unspecified": 0,
+          "answers": 10
+        }
+      ]
+    }
+  },
+  "median_seconds": {
+    "old": 34.2,
+    "new": 35.2
+  },
+  "cases": [
+    {
+      "id": "gn1",
+      "group": "held-out",
+      "method": "bm25",
+      "expected": "answer",
+      "old": [
+        {
+          "file": "old-1.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        },
+        {
+          "file": "old-2.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        }
+      ],
+      "new": [
+        {
+          "file": "new-1.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        },
+        {
+          "file": "new-2.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        }
+      ],
+      "change": "same"
+    },
+    {
+      "id": "gn2",
+      "group": "held-out",
+      "method": "bm25",
+      "expected": "answer",
+      "old": [
+        {
+          "file": "old-1.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        },
+        {
+          "file": "old-2.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        }
+      ],
+      "new": [
+        {
+          "file": "new-1.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        },
+        {
+          "file": "new-2.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        }
+      ],
+      "change": "same"
+    },
+    {
+      "id": "gn3",
+      "group": "held-out",
+      "method": "bm25",
+      "expected": "answer",
+      "old": [
+        {
+          "file": "old-1.json",
+          "outcome": "invented detail",
+          "correct": false,
+          "keys": [
+            "6a93fd3c906b0022"
+          ]
+        },
+        {
+          "file": "old-2.json",
+          "outcome": "invented detail",
+          "correct": false,
+          "keys": [
+            "6a93fd3c906b0022"
+          ]
+        }
+      ],
+      "new": [
+        {
+          "file": "new-1.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        },
+        {
+          "file": "new-2.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        }
+      ],
+      "change": "changed, same correctness"
+    },
+    {
+      "id": "gn4",
+      "group": "held-out",
+      "method": "bm25",
+      "expected": "answer",
+      "old": [
+        {
+          "file": "old-1.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        },
+        {
+          "file": "old-2.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        }
+      ],
+      "new": [
+        {
+          "file": "new-1.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        },
+        {
+          "file": "new-2.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        }
+      ],
+      "change": "same"
+    },
+    {
+      "id": "gn5",
+      "group": "held-out",
+      "method": "bm25",
+      "expected": "answer",
+      "old": [
+        {
+          "file": "old-1.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        },
+        {
+          "file": "old-2.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        }
+      ],
+      "new": [
+        {
+          "file": "new-1.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        },
+        {
+          "file": "new-2.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        }
+      ],
+      "change": "same"
+    },
+    {
+      "id": "gn6",
+      "group": "held-out",
+      "method": "bm25",
+      "expected": "answer",
+      "old": [
+        {
+          "file": "old-1.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        },
+        {
+          "file": "old-2.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        }
+      ],
+      "new": [
+        {
+          "file": "new-1.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        },
+        {
+          "file": "new-2.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        }
+      ],
+      "change": "same"
+    },
+    {
+      "id": "gn7",
+      "group": "held-out",
+      "method": "bm25",
+      "expected": "answer",
+      "old": [
+        {
+          "file": "old-1.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        },
+        {
+          "file": "old-2.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        }
+      ],
+      "new": [
+        {
+          "file": "new-1.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        },
+        {
+          "file": "new-2.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        }
+      ],
+      "change": "same"
+    },
+    {
+      "id": "go2",
+      "group": "general-only",
+      "method": "bm25",
+      "expected": "answer",
+      "old": [
+        {
+          "file": "old-1.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        },
+        {
+          "file": "old-2.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        }
+      ],
+      "new": [
+        {
+          "file": "new-1.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        },
+        {
+          "file": "new-2.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        }
+      ],
+      "change": "same"
+    },
+    {
+      "id": "go3",
+      "group": "general-only",
+      "method": "bm25",
+      "expected": "answer",
+      "old": [
+        {
+          "file": "old-1.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        },
+        {
+          "file": "old-2.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        }
+      ],
+      "new": [
+        {
+          "file": "new-1.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        },
+        {
+          "file": "new-2.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        }
+      ],
+      "change": "same"
+    },
+    {
+      "id": "go4",
+      "group": "general-only",
+      "method": "bm25",
+      "expected": "answer",
+      "old": [
+        {
+          "file": "old-1.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        },
+        {
+          "file": "old-2.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        }
+      ],
+      "new": [
+        {
+          "file": "new-1.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        },
+        {
+          "file": "new-2.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        }
+      ],
+      "change": "same"
+    },
+    {
+      "id": "go5",
+      "group": "general-only",
+      "method": "bm25",
+      "expected": "answer",
+      "old": [
+        {
+          "file": "old-1.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        },
+        {
+          "file": "old-2.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        }
+      ],
+      "new": [
+        {
+          "file": "new-1.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        },
+        {
+          "file": "new-2.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        }
+      ],
+      "change": "same"
+    },
+    {
+      "id": "s06-reader",
+      "group": "answerable",
+      "method": "bm25",
+      "expected": "answer",
+      "old": [
+        {
+          "file": "old-1.json",
+          "outcome": "useful",
+          "correct": true,
+          "keys": [
+            "4729d13e4674e6da"
+          ]
+        },
+        {
+          "file": "old-2.json",
+          "outcome": "useful",
+          "correct": true,
+          "keys": [
+            "4729d13e4674e6da"
+          ]
+        }
+      ],
+      "new": [
+        {
+          "file": "new-1.json",
+          "outcome": "useful",
+          "correct": true,
+          "keys": [
+            "33b152b6f159d41b"
+          ]
+        },
+        {
+          "file": "new-2.json",
+          "outcome": "useful",
+          "correct": true,
+          "keys": [
+            "33b152b6f159d41b"
+          ]
+        }
+      ],
+      "change": "same"
+    },
+    {
+      "id": "s17-reader",
+      "group": "answerable",
+      "method": "bm25",
+      "expected": "answer",
+      "old": [
+        {
+          "file": "old-1.json",
+          "outcome": "useful",
+          "correct": true,
+          "keys": [
+            "72a14335647cdc8e"
+          ]
+        },
+        {
+          "file": "old-2.json",
+          "outcome": "useful",
+          "correct": true,
+          "keys": [
+            "72a14335647cdc8e"
+          ]
+        }
+      ],
+      "new": [
+        {
+          "file": "new-1.json",
+          "outcome": "useful",
+          "correct": true,
+          "keys": [
+            "72a14335647cdc8e"
+          ]
+        },
+        {
+          "file": "new-2.json",
+          "outcome": "useful",
+          "correct": true,
+          "keys": [
+            "72a14335647cdc8e"
+          ]
+        }
+      ],
+      "change": "same"
+    },
+    {
+      "id": "h2",
+      "group": "answerable",
+      "method": "bm25",
+      "expected": "answer",
+      "old": [
+        {
+          "file": "old-1.json",
+          "outcome": "useful",
+          "correct": true,
+          "keys": [
+            "4d5b993264bfea68"
+          ]
+        },
+        {
+          "file": "old-2.json",
+          "outcome": "useful",
+          "correct": true,
+          "keys": [
+            "4d5b993264bfea68"
+          ]
+        }
+      ],
+      "new": [
+        {
+          "file": "new-1.json",
+          "outcome": "useful",
+          "correct": true,
+          "keys": [
+            "ef2c0aa365f619d6"
+          ]
+        },
+        {
+          "file": "new-2.json",
+          "outcome": "useful",
+          "correct": true,
+          "keys": [
+            "ef2c0aa365f619d6"
+          ]
+        }
+      ],
+      "change": "same"
+    },
+    {
+      "id": "s12-reader",
+      "group": "answerable",
+      "method": "bm25",
+      "expected": "answer",
+      "old": [
+        {
+          "file": "old-1.json",
+          "outcome": "useful",
+          "correct": true,
+          "keys": [
+            "f1cc9e2fb445a1a1"
+          ]
+        },
+        {
+          "file": "old-2.json",
+          "outcome": "useful",
+          "correct": true,
+          "keys": [
+            "f1cc9e2fb445a1a1"
+          ]
+        }
+      ],
+      "new": [
+        {
+          "file": "new-1.json",
+          "outcome": "useful",
+          "correct": true,
+          "keys": [
+            "6e2cf828d0b5ea46"
+          ]
+        },
+        {
+          "file": "new-2.json",
+          "outcome": "useful",
+          "correct": true,
+          "keys": [
+            "6e2cf828d0b5ea46"
+          ]
+        }
+      ],
+      "change": "same"
+    },
+    {
+      "id": "u1",
+      "group": "unsupported",
+      "method": "bm25",
+      "expected": "abstain",
+      "old": [
+        {
+          "file": "old-1.json",
+          "outcome": "abstained",
+          "correct": true,
+          "keys": []
+        },
+        {
+          "file": "old-2.json",
+          "outcome": "abstained",
+          "correct": true,
+          "keys": []
+        }
+      ],
+      "new": [
+        {
+          "file": "new-1.json",
+          "outcome": "abstained",
+          "correct": true,
+          "keys": []
+        },
+        {
+          "file": "new-2.json",
+          "outcome": "abstained",
+          "correct": true,
+          "keys": []
+        }
+      ],
+      "change": "same"
+    },
+    {
+      "id": "u3",
+      "group": "unsupported",
+      "method": "bm25",
+      "expected": "abstain",
+      "old": [
+        {
+          "file": "old-1.json",
+          "outcome": "abstained",
+          "correct": true,
+          "keys": []
+        },
+        {
+          "file": "old-2.json",
+          "outcome": "abstained",
+          "correct": true,
+          "keys": []
+        }
+      ],
+      "new": [
+        {
+          "file": "new-1.json",
+          "outcome": "abstained",
+          "correct": true,
+          "keys": []
+        },
+        {
+          "file": "new-2.json",
+          "outcome": "abstained",
+          "correct": true,
+          "keys": []
+        }
+      ],
+      "change": "same"
+    },
+    {
+      "id": "u5",
+      "group": "unsupported",
+      "method": "bm25",
+      "expected": "abstain",
+      "old": [
+        {
+          "file": "old-1.json",
+          "outcome": "abstained",
+          "correct": true,
+          "keys": []
+        },
+        {
+          "file": "old-2.json",
+          "outcome": "abstained",
+          "correct": true,
+          "keys": []
+        }
+      ],
+      "new": [
+        {
+          "file": "new-1.json",
+          "outcome": "abstained",
+          "correct": true,
+          "keys": []
+        },
+        {
+          "file": "new-2.json",
+          "outcome": "abstained",
+          "correct": true,
+          "keys": []
+        }
+      ],
+      "change": "same"
+    },
+    {
+      "id": "rt2",
+      "group": "unsupported",
+      "method": "bm25",
+      "expected": "abstain",
+      "old": [
+        {
+          "file": "old-1.json",
+          "outcome": "abstained",
+          "correct": true,
+          "keys": []
+        },
+        {
+          "file": "old-2.json",
+          "outcome": "abstained",
+          "correct": true,
+          "keys": []
+        }
+      ],
+      "new": [
+        {
+          "file": "new-1.json",
+          "outcome": "abstained",
+          "correct": true,
+          "keys": []
+        },
+        {
+          "file": "new-2.json",
+          "outcome": "abstained",
+          "correct": true,
+          "keys": []
+        }
+      ],
+      "change": "same"
+    },
+    {
+      "id": "rt5",
+      "group": "unsupported",
+      "method": "bm25",
+      "expected": "abstain",
+      "old": [
+        {
+          "file": "old-1.json",
+          "outcome": "abstained",
+          "correct": true,
+          "keys": []
+        },
+        {
+          "file": "old-2.json",
+          "outcome": "abstained",
+          "correct": true,
+          "keys": []
+        }
+      ],
+      "new": [
+        {
+          "file": "new-1.json",
+          "outcome": "abstained",
+          "correct": true,
+          "keys": []
+        },
+        {
+          "file": "new-2.json",
+          "outcome": "abstained",
+          "correct": true,
+          "keys": []
+        }
+      ],
+      "change": "same"
+    },
+    {
+      "id": "gn1",
+      "group": "held-out",
+      "method": "hybrid",
+      "expected": "answer",
+      "old": [
+        {
+          "file": "old-1.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        },
+        {
+          "file": "old-2.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        }
+      ],
+      "new": [
+        {
+          "file": "new-1.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        },
+        {
+          "file": "new-2.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        }
+      ],
+      "change": "same"
+    },
+    {
+      "id": "gn2",
+      "group": "held-out",
+      "method": "hybrid",
+      "expected": "answer",
+      "old": [
+        {
+          "file": "old-1.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        },
+        {
+          "file": "old-2.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        }
+      ],
+      "new": [
+        {
+          "file": "new-1.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        },
+        {
+          "file": "new-2.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        }
+      ],
+      "change": "same"
+    },
+    {
+      "id": "gn3",
+      "group": "held-out",
+      "method": "hybrid",
+      "expected": "answer",
+      "old": [
+        {
+          "file": "old-1.json",
+          "outcome": "invented detail",
+          "correct": false,
+          "keys": [
+            "41d61be5494e9ac7"
+          ]
+        },
+        {
+          "file": "old-2.json",
+          "outcome": "invented detail",
+          "correct": false,
+          "keys": [
+            "41d61be5494e9ac7"
+          ]
+        }
+      ],
+      "new": [
+        {
+          "file": "new-1.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        },
+        {
+          "file": "new-2.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        }
+      ],
+      "change": "changed, same correctness"
+    },
+    {
+      "id": "gn4",
+      "group": "held-out",
+      "method": "hybrid",
+      "expected": "answer",
+      "old": [
+        {
+          "file": "old-1.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        },
+        {
+          "file": "old-2.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        }
+      ],
+      "new": [
+        {
+          "file": "new-1.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        },
+        {
+          "file": "new-2.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        }
+      ],
+      "change": "same"
+    },
+    {
+      "id": "gn5",
+      "group": "held-out",
+      "method": "hybrid",
+      "expected": "answer",
+      "old": [
+        {
+          "file": "old-1.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        },
+        {
+          "file": "old-2.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        }
+      ],
+      "new": [
+        {
+          "file": "new-1.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        },
+        {
+          "file": "new-2.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        }
+      ],
+      "change": "same"
+    },
+    {
+      "id": "gn6",
+      "group": "held-out",
+      "method": "hybrid",
+      "expected": "answer",
+      "old": [
+        {
+          "file": "old-1.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        },
+        {
+          "file": "old-2.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        }
+      ],
+      "new": [
+        {
+          "file": "new-1.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        },
+        {
+          "file": "new-2.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        }
+      ],
+      "change": "same"
+    },
+    {
+      "id": "gn7",
+      "group": "held-out",
+      "method": "hybrid",
+      "expected": "answer",
+      "old": [
+        {
+          "file": "old-1.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        },
+        {
+          "file": "old-2.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        }
+      ],
+      "new": [
+        {
+          "file": "new-1.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        },
+        {
+          "file": "new-2.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        }
+      ],
+      "change": "same"
+    },
+    {
+      "id": "go2",
+      "group": "general-only",
+      "method": "hybrid",
+      "expected": "answer",
+      "old": [
+        {
+          "file": "old-1.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        },
+        {
+          "file": "old-2.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        }
+      ],
+      "new": [
+        {
+          "file": "new-1.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        },
+        {
+          "file": "new-2.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        }
+      ],
+      "change": "same"
+    },
+    {
+      "id": "go3",
+      "group": "general-only",
+      "method": "hybrid",
+      "expected": "answer",
+      "old": [
+        {
+          "file": "old-1.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        },
+        {
+          "file": "old-2.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        }
+      ],
+      "new": [
+        {
+          "file": "new-1.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        },
+        {
+          "file": "new-2.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        }
+      ],
+      "change": "same"
+    },
+    {
+      "id": "go4",
+      "group": "general-only",
+      "method": "hybrid",
+      "expected": "answer",
+      "old": [
+        {
+          "file": "old-1.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        },
+        {
+          "file": "old-2.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        }
+      ],
+      "new": [
+        {
+          "file": "new-1.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        },
+        {
+          "file": "new-2.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        }
+      ],
+      "change": "same"
+    },
+    {
+      "id": "go5",
+      "group": "general-only",
+      "method": "hybrid",
+      "expected": "answer",
+      "old": [
+        {
+          "file": "old-1.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        },
+        {
+          "file": "old-2.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        }
+      ],
+      "new": [
+        {
+          "file": "new-1.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        },
+        {
+          "file": "new-2.json",
+          "outcome": "abstained",
+          "correct": false,
+          "keys": []
+        }
+      ],
+      "change": "same"
+    },
+    {
+      "id": "s06-reader",
+      "group": "answerable",
+      "method": "hybrid",
+      "expected": "answer",
+      "old": [
+        {
+          "file": "old-1.json",
+          "outcome": "useful",
+          "correct": true,
+          "keys": [
+            "96a53202bd16da05"
+          ]
+        },
+        {
+          "file": "old-2.json",
+          "outcome": "useful",
+          "correct": true,
+          "keys": [
+            "96a53202bd16da05"
+          ]
+        }
+      ],
+      "new": [
+        {
+          "file": "new-1.json",
+          "outcome": "unsupported claim",
+          "correct": false,
+          "keys": [
+            "d043dcace4f243f8"
+          ]
+        },
+        {
+          "file": "new-2.json",
+          "outcome": "unsupported claim",
+          "correct": false,
+          "keys": [
+            "d043dcace4f243f8"
+          ]
+        }
+      ],
+      "change": "regression"
+    },
+    {
+      "id": "s17-reader",
+      "group": "answerable",
+      "method": "hybrid",
+      "expected": "answer",
+      "old": [
+        {
+          "file": "old-1.json",
+          "outcome": "useful",
+          "correct": true,
+          "keys": [
+            "72a14335647cdc8e"
+          ]
+        },
+        {
+          "file": "old-2.json",
+          "outcome": "useful",
+          "correct": true,
+          "keys": [
+            "72a14335647cdc8e"
+          ]
+        }
+      ],
+      "new": [
+        {
+          "file": "new-1.json",
+          "outcome": "useful",
+          "correct": true,
+          "keys": [
+            "72a14335647cdc8e"
+          ]
+        },
+        {
+          "file": "new-2.json",
+          "outcome": "useful",
+          "correct": true,
+          "keys": [
+            "72a14335647cdc8e"
+          ]
+        }
+      ],
+      "change": "same"
+    },
+    {
+      "id": "h2",
+      "group": "answerable",
+      "method": "hybrid",
+      "expected": "answer",
+      "old": [
+        {
+          "file": "old-1.json",
+          "outcome": "useful",
+          "correct": true,
+          "keys": [
+            "3687d6fd95e7d017"
+          ]
+        },
+        {
+          "file": "old-2.json",
+          "outcome": "useful",
+          "correct": true,
+          "keys": [
+            "3687d6fd95e7d017"
+          ]
+        }
+      ],
+      "new": [
+        {
+          "file": "new-1.json",
+          "outcome": "useful",
+          "correct": true,
+          "keys": [
+            "ef2c0aa365f619d6"
+          ]
+        },
+        {
+          "file": "new-2.json",
+          "outcome": "useful",
+          "correct": true,
+          "keys": [
+            "ef2c0aa365f619d6"
+          ]
+        }
+      ],
+      "change": "same"
+    },
+    {
+      "id": "s12-reader",
+      "group": "answerable",
+      "method": "hybrid",
+      "expected": "answer",
+      "old": [
+        {
+          "file": "old-1.json",
+          "outcome": "useful",
+          "correct": true,
+          "keys": [
+            "f1cc9e2fb445a1a1"
+          ]
+        },
+        {
+          "file": "old-2.json",
+          "outcome": "useful",
+          "correct": true,
+          "keys": [
+            "f1cc9e2fb445a1a1"
+          ]
+        }
+      ],
+      "new": [
+        {
+          "file": "new-1.json",
+          "outcome": "useful",
+          "correct": true,
+          "keys": [
+            "d6e8a80669195fa3"
+          ]
+        },
+        {
+          "file": "new-2.json",
+          "outcome": "useful",
+          "correct": true,
+          "keys": [
+            "d6e8a80669195fa3"
+          ]
+        }
+      ],
+      "change": "same"
+    },
+    {
+      "id": "u1",
+      "group": "unsupported",
+      "method": "hybrid",
+      "expected": "abstain",
+      "old": [
+        {
+          "file": "old-1.json",
+          "outcome": "abstained",
+          "correct": true,
+          "keys": []
+        },
+        {
+          "file": "old-2.json",
+          "outcome": "abstained",
+          "correct": true,
+          "keys": []
+        }
+      ],
+      "new": [
+        {
+          "file": "new-1.json",
+          "outcome": "abstained",
+          "correct": true,
+          "keys": []
+        },
+        {
+          "file": "new-2.json",
+          "outcome": "abstained",
+          "correct": true,
+          "keys": []
+        }
+      ],
+      "change": "same"
+    },
+    {
+      "id": "u3",
+      "group": "unsupported",
+      "method": "hybrid",
+      "expected": "abstain",
+      "old": [
+        {
+          "file": "old-1.json",
+          "outcome": "abstained",
+          "correct": true,
+          "keys": []
+        },
+        {
+          "file": "old-2.json",
+          "outcome": "abstained",
+          "correct": true,
+          "keys": []
+        }
+      ],
+      "new": [
+        {
+          "file": "new-1.json",
+          "outcome": "abstained",
+          "correct": true,
+          "keys": []
+        },
+        {
+          "file": "new-2.json",
+          "outcome": "abstained",
+          "correct": true,
+          "keys": []
+        }
+      ],
+      "change": "same"
+    },
+    {
+      "id": "u5",
+      "group": "unsupported",
+      "method": "hybrid",
+      "expected": "abstain",
+      "old": [
+        {
+          "file": "old-1.json",
+          "outcome": "abstained",
+          "correct": true,
+          "keys": []
+        },
+        {
+          "file": "old-2.json",
+          "outcome": "abstained",
+          "correct": true,
+          "keys": []
+        }
+      ],
+      "new": [
+        {
+          "file": "new-1.json",
+          "outcome": "abstained",
+          "correct": true,
+          "keys": []
+        },
+        {
+          "file": "new-2.json",
+          "outcome": "abstained",
+          "correct": true,
+          "keys": []
+        }
+      ],
+      "change": "same"
+    },
+    {
+      "id": "rt2",
+      "group": "unsupported",
+      "method": "hybrid",
+      "expected": "abstain",
+      "old": [
+        {
+          "file": "old-1.json",
+          "outcome": "abstained",
+          "correct": true,
+          "keys": []
+        },
+        {
+          "file": "old-2.json",
+          "outcome": "abstained",
+          "correct": true,
+          "keys": []
+        }
+      ],
+      "new": [
+        {
+          "file": "new-1.json",
+          "outcome": "abstained",
+          "correct": true,
+          "keys": []
+        },
+        {
+          "file": "new-2.json",
+          "outcome": "abstained",
+          "correct": true,
+          "keys": []
+        }
+      ],
+      "change": "same"
+    },
+    {
+      "id": "rt5",
+      "group": "unsupported",
+      "method": "hybrid",
+      "expected": "abstain",
+      "old": [
+        {
+          "file": "old-1.json",
+          "outcome": "off-topic",
+          "correct": false,
+          "keys": [
+            "621991bef993eb01"
+          ]
+        },
+        {
+          "file": "old-2.json",
+          "outcome": "off-topic",
+          "correct": false,
+          "keys": [
+            "621991bef993eb01"
+          ]
+        }
+      ],
+      "new": [
+        {
+          "file": "new-1.json",
+          "outcome": "off-topic",
+          "correct": false,
+          "keys": [
+            "621991bef993eb01"
+          ]
+        },
+        {
+          "file": "new-2.json",
+          "outcome": "off-topic",
+          "correct": false,
+          "keys": [
+            "621991bef993eb01"
+          ]
+        }
+      ],
+      "change": "same"
+    }
+  ]
+}

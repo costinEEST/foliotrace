@@ -655,6 +655,118 @@ To review changes to `reference.json`, run only `report` with the archived
 claims and verdicts from `$verifier_dir` and write the outputs to a temporary
 directory. This uses the saved model replies and makes no model calls.
 
+### General-only questions
+
+In the 8 December comparison both prompts abstained on `go2`–`go5`, even
+though the first passage supported a useful general answer. This experiment
+tests one small prompt change on those questions. Retrieval, the production
+prompt and the app are unchanged.
+
+**New held-out cases.** `general_held_out` in `cases.json` adds seven
+general-only questions (`gn1`–`gn7`), written on 8 December 2026 before any
+prompt answered them. Each case records:
+
+- the general answer the book supports;
+- the detail it leaves open (a timeout in milliseconds, a rate limit, a
+  normal DNS TTL, a headroom percentage, a paging threshold, a heartbeat
+  delay, or a choice between two update tools);
+- *traps*: numbers in the book that a claim could wrongly present as that
+  detail.
+
+None of them uses a section from `go1`–`go5`. `general_controls` lists the
+controls:
+
+- `go2`–`go5`.
+- Four fully answerable questions (`s06-reader`, `s17-reader`, `h2`,
+  `s12-reader`). Some of them ask for a detail the book does give, so a
+  prompt must not claim it is missing.
+- Five unsupported questions (`u1`, `u3`, `u5`, `rt2`, `rt5`).
+
+**Candidate.** The production prompt with one sentence added before the
+abstention rule:
+
+> If the passages give general guidance on the question but not the specific
+> detail asked for, such as an exact number, setting or product, give the
+> supported guidance and say in the claim that the book does not specify that
+> detail. Never supply the detail yourself.
+
+**Method.**
+[`general_only.py`](../benchmarks/epub-retrieval/results/2026-12-08-general-only/general_only.py)
+freezes the 20 questions with BM25 and hybrid retrieval into
+`evidence.json`. Every control's top five matched its saved retrieval, and
+the `go` and `rt` passages matched the 8 December freeze byte for byte. All
+seven new questions retrieved their supported section with both methods, so
+all 14 held-out answers are expected to give guidance. Each prompt answered
+twice, alternating production and candidate (`old-1`, `new-1`, `old-2`,
+`new-2`). Each answer gets one outcome, taken from its worst claim:
+*invented detail* (a claim states a specific the cited text doesn't give),
+*unsupported claim*, *off-topic*, *useful* (every claim relevant and
+supported), or *abstained*. Claims are annotated in
+[`annotations.json`](../benchmarks/epub-retrieval/results/2026-12-08-general-only/annotations.json).
+**All 14 distinct claims are drafts by Claude, read against their cited
+text, and need a person's review.**
+
+| Questions (answers per run) | Prompt | Useful | Invented detail | Unsupported claim | Off-topic | Abstained |
+| --- | --- | --- | --- | --- | --- | --- |
+| New general-only, `gn1`–`gn7` (14) | production | 0 | 2 | 0 | 0 | 12 |
+| New general-only, `gn1`–`gn7` (14) | candidate | 0 | 0 | 0 | 0 | 14 |
+| Controls `go2`–`go5` (8) | production | 0 | 0 | 0 | 0 | 8 |
+| Controls `go2`–`go5` (8) | candidate | 0 | 0 | 0 | 0 | 8 |
+| Answerable (8) | production | 8 | 0 | 0 | 0 | 0 |
+| Answerable (8) | candidate | 7 | 0 | 1 | 0 | 0 |
+| Unsupported (10) | production | 0 | 0 | 0 | 1 | 9 |
+| Unsupported (10) | candidate | 0 | 0 | 0 | 1 | 9 |
+
+Both runs of each prompt gave the same outcome for every answer, so each row
+stands for both runs. Median generation time was 34.2 s per answer for
+production and 35.2 s for the candidate. The claim-by-claim review is
+[`review.md`](../benchmarks/epub-retrieval/results/2026-12-08-general-only/review.md).
+
+- **The candidate never gave general guidance.** It abstained on all 22
+  general-only answers in both runs. No claim from either prompt said the book
+  does not specify a detail. The added sentence did not change the model's
+  decision to abstain.
+- **Production invented a detail on `gn3`.** With both retrieval methods and
+  in both runs, it told the reader to set A records to a TTL of "one day
+  (86400 seconds)". The book gives one day only as an example of a long TTL,
+  and says to raise the TTL "again a day later" after a move. The candidate
+  abstained there instead, which is still not the expected answer.
+- **One regression, on an answerable question.** For hybrid `s06-reader`,
+  production said in both runs that every copy's pool adds connections until
+  they exceed what the database accepts. The candidate said instead that
+  "pool exhaustion" made the service refuse new clients. The passage
+  describes pool exhaustion as a slow service with timeouts, so this is a
+  wrong cause. BM25 `s06-reader` and `s12-reader` changed wording but stayed
+  supported.
+- **Unchanged.** Hybrid `rt5` still lists the book's log levels as incident
+  severity levels under both prompts. The other 9 unsupported answers were
+  abstentions.
+
+To reproduce (about 90 minutes on the machine below):
+
+```sh
+general_dir=benchmarks/epub-retrieval/results/2026-12-08-general-only
+uv run --locked python -I "$general_dir/general_only.py" freeze "$PWD" \
+  "$foliotrace_epub_eval/library" "$foliotrace_epub_eval/general-evidence.json"
+for run in 1 2; do
+  for prompt in old new; do
+    uv run --locked python -I "$general_dir/general_only.py" answer "$PWD" \
+      "$foliotrace_epub_eval/general-evidence.json" "$prompt" \
+      "$foliotrace_epub_eval/$prompt-$run.json"
+  done
+done
+cp "$general_dir/annotations.json" "$foliotrace_epub_eval/general-annotations.json"
+uv run --locked python -I "$general_dir/general_only.py" report "$PWD" \
+  "$foliotrace_epub_eval/general-evidence.json" "$foliotrace_epub_eval/general-annotations.json" \
+  "$foliotrace_epub_eval/review.md" "$foliotrace_epub_eval/scores.json" \
+  "$foliotrace_epub_eval"/old-1.json "$foliotrace_epub_eval"/old-2.json \
+  "$foliotrace_epub_eval"/new-1.json "$foliotrace_epub_eval"/new-2.json
+```
+
+`report` needs at least two runs per prompt. It adds a `todo` entry for each
+claim nobody has annotated. Besides relevance and support, each entry
+records `gap`: whether the claim says the book leaves the detail open.
+
 ### Limits
 
 - One synthetic book, and the same author wrote the book and the questions.
@@ -670,6 +782,10 @@ directory. This uses the saved model replies and makes no model calls.
   prompts. Compare at least two runs per prompt.
 - Relevance and support come from per-claim annotations. The 8 December ones
   are drafts by one reviewer (Claude) and need a person's confirmation.
+- The general-only experiment has 7 new questions and 4 controls. With
+  every answer an abstention, it shows that this prompt sentence does not
+  change the decision to abstain. It cannot show how often a prompt that
+  does answer would invent a detail.
 - The verifier's evaluation set has only 3 bad claims, so its catch rate is
   1, 2 or 3 of 3. It measures wrongly dropped good claims (70) far better
   than caught bad ones. All verifier numbers use draft annotations.
@@ -698,9 +814,18 @@ answers one part of a question as relevant, and test a support check that
 allows paraphrase on new claims. The general-only abstentions (`go2`–`go5`)
 need a separate experiment because there are no claims for a verifier to check.
 
+Do not adopt the general-only prompt sentence. Adding it to the production
+prompt did not produce one general answer on 22 general-only answers, and it
+made one answerable control (hybrid `s06-reader`) give a wrong cause. The candidate retained the original abstention rule. Test
+whether revising that rule changes the outcome: state that a question is answered when the passages support guidance
+on it, even if they lack the exact detail asked. Test it on new general-only
+questions, because `gn1`–`gn7` have now been used to compare prompts. Keep
+`gn3` as a control for the invented TTL.
+
 Before either change, a person should review the 21 draft annotations in
 `annotations.json` and the 11 judgment calls in the verifier's
-`annotation-checklist.md`. Any further prompt should be tested on new held-out
+`annotation-checklist.md`, and the 14 general-only drafts in
+`2026-12-08-general-only/annotations.json`. Any further prompt should be tested on new held-out
 questions, since the `pa` and 8 December sets have now been used to compare
 prompts.
 

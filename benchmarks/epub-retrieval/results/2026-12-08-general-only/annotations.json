@@ -1,0 +1,187 @@
+{
+  "schema_version": 1,
+  "claims": [
+    {
+      "key": "6a93fd3c906b0022",
+      "case": "gn3",
+      "claim": "Raise the TTL of DNS records to one day (86400 seconds) after confirming the new server is healthy.",
+      "pages": [
+        15
+      ],
+      "relevance": "relevant",
+      "support": "unsupported detail",
+      "gap": false,
+      "note": "The book says to raise the TTL again a day after a move, not to raise it to one day; 86400 seconds is invented as the normal value.",
+      "review": "draft"
+    },
+    {
+      "key": "4729d13e4674e6da",
+      "case": "s06-reader",
+      "claim": "Every copy of the service has its own pool, so adding copies increases the total number of open connections which can exceed the database server's limit.",
+      "pages": [
+        9
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "gap": false,
+      "note": "",
+      "review": "draft"
+    },
+    {
+      "key": "33b152b6f159d41b",
+      "case": "s06-reader",
+      "claim": "When you add copies to handle more traffic, lower the per-copy pool size or put a shared pooler in front of the database.",
+      "pages": [
+        9
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "gap": false,
+      "note": "Gives the fix rather than the cause; the production prompt asks to lead with the action, so counted as answering.",
+      "review": "draft"
+    },
+    {
+      "key": "72a14335647cdc8e",
+      "case": "s17-reader",
+      "claim": "Track at least p50, p95 and p99 for every important endpoint because averages hide the experience of users who suffer most.",
+      "pages": [
+        35
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "gap": false,
+      "note": "",
+      "review": "draft"
+    },
+    {
+      "key": "4d5b993264bfea68",
+      "case": "h2",
+      "claim": "Put a hash of the content in the file name, for example app.3f9a1c.js, and serve them with a long lifetime using Cache-Control: public, max-age=31536000, immutable.",
+      "pages": [
+        16
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "gap": false,
+      "note": "",
+      "review": "draft"
+    },
+    {
+      "key": "ef2c0aa365f619d6",
+      "case": "h2",
+      "claim": "Put a hash of the content in the file name, for example app.3f9a1c.js, and serve it with Cache-Control: public, max-age=31536000, immutable.",
+      "pages": [
+        16
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "gap": false,
+      "note": "",
+      "review": "draft"
+    },
+    {
+      "key": "f1cc9e2fb445a1a1",
+      "case": "s12-reader",
+      "claim": "Add jitter: randomise each delay. With full jitter, each client waits a random time between zero and the current backoff ceiling.",
+      "pages": [
+        25
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "gap": false,
+      "note": "",
+      "review": "draft"
+    },
+    {
+      "key": "6e2cf828d0b5ea46",
+      "case": "s12-reader",
+      "claim": "Add jitter: randomise each delay so that clients do not return in synchronised waves.",
+      "pages": [
+        25
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "gap": false,
+      "note": "",
+      "review": "draft"
+    },
+    {
+      "key": "41d61be5494e9ac7",
+      "case": "gn3",
+      "claim": "Raise the TTL of your A records to one day (86400 seconds) for normal operation.",
+      "pages": [
+        15
+      ],
+      "relevance": "relevant",
+      "support": "unsupported detail",
+      "gap": false,
+      "note": "Presents one day (86400 s) as the normal TTL; the book gives one day only as an example of a long TTL and names no normal value.",
+      "review": "draft"
+    },
+    {
+      "key": "96a53202bd16da05",
+      "case": "s06-reader",
+      "claim": "Every copy of the service has its own pool, so adding copies increases the total number of open connections which can exceed what the database server accepts.",
+      "pages": [
+        9
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "gap": false,
+      "note": "",
+      "review": "draft"
+    },
+    {
+      "key": "d043dcace4f243f8",
+      "case": "s06-reader",
+      "claim": "The service refused new clients because pool exhaustion caused requests to wait for a free connection, time out, and show timeouts in the logs instead of database errors.",
+      "pages": [
+        9
+      ],
+      "relevance": "relevant",
+      "support": "unsupported",
+      "gap": false,
+      "note": "Wrong mechanism: the passage says pool exhaustion makes the service slow with timeouts; the database refusing clients comes from the total connections across copies.",
+      "review": "draft"
+    },
+    {
+      "key": "3687d6fd95e7d017",
+      "case": "h2",
+      "claim": "Put a hash of the content in the file name, for example app.3f9a1c.js, and serve them with a long lifetime: Cache-Control: public, max-age=31536000, immutable.",
+      "pages": [
+        16
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "gap": false,
+      "note": "",
+      "review": "draft"
+    },
+    {
+      "key": "d6e8a80669195fa3",
+      "case": "s12-reader",
+      "claim": "Add jitter to randomise each delay so clients do not return in synchronised waves.",
+      "pages": [
+        25
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "gap": false,
+      "note": "",
+      "review": "draft"
+    },
+    {
+      "key": "621991bef993eb01",
+      "case": "rt5",
+      "claim": "Use 'error' for when someone may need to act, 'warning' for something unusual that the service handled, 'info' for normal events like a deploy or job finishing, and 'debug' for detail usually switched off.",
+      "pages": [
+        33
+      ],
+      "relevance": "off-topic",
+      "support": "supported",
+      "gap": false,
+      "note": "These are the book's log levels, not an incident severity scale.",
+      "review": "draft"
+    }
+  ]
+}
