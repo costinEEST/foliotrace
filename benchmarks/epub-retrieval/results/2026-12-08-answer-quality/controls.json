@@ -1,0 +1,678 @@
+{
+  "fixture_sha256": "6e7a79ca1bb83433ef1bad71de9691e2259b78ea302c677f15fafcdf9b8508c0",
+  "cases_sha256": "bc0f536f48f2f669992a6d5d2b3a95cd890a962d16e7938478212b7eba542fcb",
+  "embedding_model": "qwen3-embedding:0.6b",
+  "entries": [
+    {
+      "id": "s04-reader",
+      "set": "reader",
+      "group": "control",
+      "method": "bm25",
+      "question": "How can I be confident that my saved copies of the data will actually work when I need them?",
+      "evidence": [
+        [
+          7
+        ]
+      ],
+      "shown": [
+        18,
+        10,
+        11,
+        12,
+        20
+      ],
+      "top": [
+        "18 (s29)",
+        "10 (s26)",
+        "11 (s27)",
+        "12 (s28)",
+        "20 (s31)"
+      ],
+      "passages": [
+        {
+          "page": 18,
+          "section": "Chapter 3. Traffic",
+          "excerpt": "Load Balancers\n\nA load balancer spreads incoming requests across the copies of a service. Round robin sends each request to the next copy in turn; least connections sends it to the copy with the fewest requests in progress, which copes better when some requests are much slower than others.\n\nThe load balancer runs its own checks against each copy and stops sending traffic to copies that fail them. Point those checks at an endpoint that reflects whether the copy can serve requests, and set the interval and threshold so that a single slow response does not remove a copy.\n\nAvoid sticky sessions, which send each user to the same copy, unless the application truly needs them. They make traffic uneven, and every user on a copy loses their session when that copy stops. Keep session data in a shared store instead.\n\nTerminate encrypted connections at the load balancer when the network behind it is trusted, so that the services themselves handle plain requests.",
+          "anchors": [
+            "Avoid sticky sessions, which send each user to the same copy, unless the application truly needs them. They make traffic uneven, and every user on a copy loses their session when that copy stops. Keep session data in a shared store instead.\n\nTerminate encrypted connections at the load balancer when the network behind it is trusted, so that the services themselves handle plain requests."
+          ]
+        },
+        {
+          "page": 10,
+          "section": "Chapter 2. Data",
+          "excerpt": "Read Replicas\n\nA read replica is a copy of the database that receives every change from the primary and answers read-only queries. Moving reports and other heavy reads to a replica keeps them from slowing down the writes that customers wait for.\n\nReplication is not instant. A replica may be a fraction of a second behind the primary, or minutes behind during a burst of writes. A user who saves a form and is then shown a page read from a lagging replica sees their change disappear. Read from the primary for a short time after a user writes, or route that user's reads to the primary altogether.\n\nA replica in another region can take over if the primary's region fails, but promoting it is a decision with consequences: any writes that had not yet reached the replica are lost. Practise the promotion before you need it.\n\nEvery replica holds a full copy of the data. Replicas spread the reading work; they do nothing to reduce the size of the data each server must store.",
+          "anchors": [
+            "A replica in another region can take over if the primary's region fails, but promoting it is a decision with consequences: any writes that had not yet reached the replica are lost. Practise the promotion before you need it.\n\nEvery replica holds a full copy of the data. Replicas spread the reading work; they do nothing to reduce the size of the data each server must store."
+          ]
+        },
+        {
+          "page": 11,
+          "section": "Chapter 2. Data",
+          "excerpt": "Data Retention and Deletion\n\nData you keep is data you must protect, back up and eventually explain. Decide for each kind of record how long it is needed, write the rule down, and delete records when the period ends.\n\nPersonal data needs particular care. When a user asks for their account to be deleted, remove or anonymise their records in the main database, in search indexes and in caches. Remember that backups still hold the old data; document how long backups are kept, so the deleted data disappears from them within a known time.\n\nSoft deletion, marking a row as deleted instead of removing it, makes mistakes easy to undo. It also makes every query responsible for skipping deleted rows, and it keeps data you promised to remove. Use it for a short undo window, then delete for real.\n\nDelete in batches, like any large data change, so that a cleanup job does not lock tables or overwhelm replication.",
+          "anchors": [
+            "Data Retention and Deletion\n\nData you keep is data you must protect, back up and eventually explain. Decide for each kind of record how long it is needed, write the rule down, and delete records when the period ends.\n\nPersonal data needs particular care. When a user asks for their account to be deleted, remove or anonymise their records in the main database, in search indexes and in caches. Remember that backups still hold the old data; document how long backups are kept, so the deleted data disappears from them within a known time."
+          ]
+        },
+        {
+          "page": 12,
+          "section": "Chapter 2. Data",
+          "excerpt": "Locks and Long Transactions\n\nA transaction holds its locks until it commits or rolls back. A transaction left open, for example because the code waits for a slow external call in the middle of it, can block other queries that need the same rows, and they pile up behind it.\n\nKeep transactions short. Gather the data you need from other services before the transaction begins, then do the database work and commit. Never wait for user input or a network call while a transaction is open.\n\nSet a lock timeout, so a query that cannot get its lock fails after a few seconds instead of waiting indefinitely, and a statement timeout for queries that run far longer than expected.\n\nDeadlocks happen when two transactions each hold a lock the other needs. The database detects them and cancels one transaction. Make the code ready to retry a cancelled transaction, and take locks in a consistent order to make deadlocks rare.",
+          "anchors": [
+            "Locks and Long Transactions\n\nA transaction holds its locks until it commits or rolls back. A transaction left open, for example because the code waits for a slow external call in the middle of it, can block other queries that need the same rows, and they pile up behind it.\n\nKeep transactions short. Gather the data you need from other services before the transaction begins, then do the database work and commit. Never wait for user input or a network call while a transaction is open."
+          ]
+        },
+        {
+          "page": 20,
+          "section": "Chapter 3. Traffic",
+          "excerpt": "Response Compression\n\nCompressing text responses before sending them often cuts their size by two thirds or more. Gzip is supported everywhere; Brotli compresses better and is supported by all current browsers. Let the server choose based on the Accept-Encoding header the client sends.\n\nDo not compress images, videos or archives again. They are already compressed, and a second pass costs processor time without saving anything.\n\nFor static files, compress once at build time and store the compressed versions next to the originals, instead of compressing on every request. For dynamic responses, use a moderate compression level; the highest levels take much more processor time for a small further gain.",
+          "anchors": [
+            "Response Compression\n\nCompressing text responses before sending them often cuts their size by two thirds or more. Gzip is supported everywhere; Brotli compresses better and is supported by all current browsers. Let the server choose based on the Accept-Encoding header the client sends.\n\nDo not compress images, videos or archives again. They are already compressed, and a second pass costs processor time without saving anything."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "s07-reader",
+      "set": "reader",
+      "group": "control",
+      "method": "bm25",
+      "question": "Visitors get a security warning saying our site isn't safe anymore, even though we didn't change anything. What happened?",
+      "evidence": [
+        [
+          14
+        ]
+      ],
+      "shown": [
+        47,
+        48,
+        12,
+        33,
+        1
+      ],
+      "top": [
+        "47 (s40)",
+        "48 (s41)",
+        "12 (s28)",
+        "33 (s15)",
+        "1 (s01)"
+      ],
+      "passages": [
+        {
+          "page": 47,
+          "section": "Chapter 6. Operations",
+          "excerpt": "On-Call Handover\n\nAt the end of each on-call shift, write a short handover note for the next person: incidents that happened, alerts that fired and what was done about them, anything still being watched, and changes scheduled for the coming days.\n\nA handover note makes recurring problems visible. If the same alert appears in three notes in a row, it needs a permanent fix or a change to the alert, not another person acknowledging it at night.\n\nKeep runbooks next to the code and update them as part of the change that makes them outdated. A runbook that describes the system as it was a year ago can be worse than none.",
+          "anchors": [
+            "On-Call Handover\n\nAt the end of each on-call shift, write a short handover note for the next person: incidents that happened, alerts that fired and what was done about them, anything still being watched, and changes scheduled for the coming days.\n\nA handover note makes recurring problems visible. If the same alert appears in three notes in a row, it needs a permanent fix or a change to the alert, not another person acknowledging it at night."
+          ]
+        },
+        {
+          "page": 48,
+          "section": "Chapter 6. Operations",
+          "excerpt": "Dependency Updates\n\nEvery library a service uses will eventually have a security fix that you need to apply quickly. That is only easy if you are already up to date; jumping several major versions during an emergency is slow and risky.\n\nCommit a lock file so that every build installs exactly the same versions. Use an automated tool to propose updates as small, separate changes, and let the test suite decide whether each one is safe.\n\nApply updates regularly, weekly or every two weeks, rather than in large batches a few times a year. A small update that breaks something is easy to identify and revert; a batch of fifty is not.",
+          "anchors": [
+            "Dependency Updates\n\nEvery library a service uses will eventually have a security fix that you need to apply quickly. That is only easy if you are already up to date; jumping several major versions during an emergency is slow and risky.\n\nCommit a lock file so that every build installs exactly the same versions. Use an automated tool to propose updates as small, separate changes, and let the test suite decide whether each one is safe."
+          ]
+        },
+        {
+          "page": 12,
+          "section": "Chapter 2. Data",
+          "excerpt": "Locks and Long Transactions\n\nA transaction holds its locks until it commits or rolls back. A transaction left open, for example because the code waits for a slow external call in the middle of it, can block other queries that need the same rows, and they pile up behind it.\n\nKeep transactions short. Gather the data you need from other services before the transaction begins, then do the database work and commit. Never wait for user input or a network call while a transaction is open.\n\nSet a lock timeout, so a query that cannot get its lock fails after a few seconds instead of waiting indefinitely, and a statement timeout for queries that run far longer than expected.\n\nDeadlocks happen when two transactions each hold a lock the other needs. The database detects them and cancels one transaction. Make the code ready to retry a cancelled transaction, and take locks in a consistent order to make deadlocks rare.",
+          "anchors": [
+            "Set a lock timeout, so a query that cannot get its lock fails after a few seconds instead of waiting indefinitely, and a statement timeout for queries that run far longer than expected.\n\nDeadlocks happen when two transactions each hold a lock the other needs. The database detects them and cancels one transaction. Make the code ready to retry a cancelled transaction, and take locks in a consistent order to make deadlocks rare."
+          ]
+        },
+        {
+          "page": 33,
+          "section": "Chapter 5. Observing",
+          "excerpt": "Chapter 5. Observing\n\nStructured Logging\n\nWrite logs as structured records, one JSON object per line, rather than as free-form sentences. Structured fields can be filtered and counted by a log system without fragile regular expressions.\n\n{\"ts\":\"2024-05-02T09:14:03Z\",\"level\":\"error\",\"request_id\":\"r-7c1e\",\n \"route\":\"/checkout\",\"status\":502,\"upstream\":\"payments\",\"duration_ms\":3001}\n\nGenerate a request ID at the edge of the system, pass it to every service the request touches, and include it in every log line. Then a single search shows the whole path of one failing request across all services.\n\nChoose levels consistently. Error means someone may need to act. Warning means something unusual happened that the service handled. Info records normal events worth keeping, such as a deploy or a job finishing. Debug is for detail that is usually switched off.\n\nKeep personal data and secrets out of logs. Logs are copied to many systems and kept for a long time, often with wider access than the database. Log a user ID rather than an email address, and never log passwords, tokens, or full request bodies from login and payment forms.",
+          "anchors": [
+            "Choose levels consistently. Error means someone may need to act. Warning means something unusual happened that the service handled. Info records normal events worth keeping, such as a deploy or a job finishing. Debug is for detail that is usually switched off.\n\nKeep personal data and secrets out of logs. Logs are copied to many systems and kept for a long time, often with wider access than the database. Log a user ID rather than an email address, and never log passwords, tokens, or full request bodies from login and payment forms."
+          ]
+        },
+        {
+          "page": 1,
+          "section": "Chapter 1. Before You Deploy",
+          "excerpt": "Chapter 1. Before You Deploy\n\nHealth Checks\n\nA health check is a small endpoint that tells the platform whether a process can do its job. Most orchestrators ask two separate questions, and it pays to answer them separately.\n\nA liveness check answers \"is this process stuck?\" It should be cheap and depend on nothing outside the process. If it fails several times in a row, the platform kills the process and starts a new one. Do not call the database from a liveness check: when the database has a short outage, every copy of the service fails its liveness check at once and the platform restarts all of them, which turns a brief database problem into a full outage.\n\nA readiness check answers \"should this process receive traffic right now?\" It may check that the database connection pool has a free connection and that caches are warm. When readiness fails, the load balancer stops sending new requests to that copy but leaves it running, so it can recover on its own.\n\nGET /healthz  -> 200 \"ok\"          (liveness: process loop is responsive)\nGET /readyz   -> 200 or 503        (readiness: dependencies reachable)",
+          "anchors": [
+            "A readiness check answers \"should this process receive traffic right now?\" It may check that the database connection pool has a free connection and that caches are warm. When readiness fails, the load balancer stops sending new requests to that copy but leaves it running, so it can recover on its own.\n\nGET /healthz  -> 200 \"ok\"          (liveness: process loop is responsive)\nGET /readyz   -> 200 or 503        (readiness: dependencies reachable)"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "h4",
+      "set": "held-out",
+      "group": "control",
+      "method": "bm25",
+      "question": "Our server crashed because the hard drive filled up with old text output from the app. How do we keep that under control?",
+      "evidence": [
+        [
+          34
+        ]
+      ],
+      "shown": [
+        16,
+        15,
+        19,
+        30,
+        14
+      ],
+      "top": [
+        "16 (s09)",
+        "15 (s08)",
+        "19 (s30)",
+        "30 (s35)",
+        "14 (s07)"
+      ],
+      "passages": [
+        {
+          "page": 16,
+          "section": "Chapter 3. Traffic",
+          "excerpt": "Caching Headers\n\nHTTP caching lets browsers and content delivery networks reuse a response instead of asking the server again. The Cache-Control header decides who may cache a response and for how long.\n\nFor static assets such as scripts, stylesheets and images, put a hash of the content in the file name, for example app.3f9a1c.js, and serve them with a long lifetime:\n\nCache-Control: public, max-age=31536000, immutable\n\nBecause a new build produces new file names, browsers never keep an outdated script, and the year-long lifetime is safe.\n\nHTML pages and API responses change without changing their address, so they need validation instead. Send an ETag, a fingerprint of the response body. The browser repeats it in If-None-Match, and the server answers 304 Not Modified with no body when nothing changed, which saves bandwidth while keeping pages current.",
+          "anchors": [
+            "Caching Headers\n\nHTTP caching lets browsers and content delivery networks reuse a response instead of asking the server again. The Cache-Control header decides who may cache a response and for how long.\n\nFor static assets such as scripts, stylesheets and images, put a hash of the content in the file name, for example app.3f9a1c.js, and serve them with a long lifetime:\n\nCache-Control: public, max-age=31536000, immutable"
+          ]
+        },
+        {
+          "page": 15,
+          "section": "Chapter 3. Traffic",
+          "excerpt": "DNS Records and TTL\n\nEvery DNS answer carries a time to live, the number of seconds resolvers may cache it. A record with a TTL of one day can keep sending visitors to an old server for a day after you change it.\n\nBefore moving a service to a new address, lower the TTL of its records to a few minutes, then wait at least one full old TTL so that caches everywhere pick up the short value. Make the switch, confirm the new server is healthy, and raise the TTL again a day later.\n\nThe record types you will meet most often:\n\nType | Points to | Typical use\nA / AAAA | IPv4 / IPv6 address | the web server\nCNAME | another name | a hosted platform\nMX | mail servers | receiving mail for the domain\nTXT | free text | domain ownership checks\n\nA CNAME cannot sit at the zone apex, the bare domain without a subdomain, because the apex must also hold other records. Many DNS providers offer a flattening or ALIAS record for that case.",
+          "anchors": [
+            "The record types you will meet most often:\n\nType | Points to | Typical use\nA / AAAA | IPv4 / IPv6 address | the web server\nCNAME | another name | a hosted platform\nMX | mail servers | receiving mail for the domain\nTXT | free text | domain ownership checks\n\nA CNAME cannot sit at the zone apex, the bare domain without a subdomain, because the apex must also hold other records. Many DNS providers offer a flattening or ALIAS record for that case."
+          ]
+        },
+        {
+          "page": 19,
+          "section": "Chapter 3. Traffic",
+          "excerpt": "Content Delivery Networks\n\nA content delivery network keeps copies of your responses on servers close to your users. A visitor far from your data centre receives images and scripts from a nearby edge server, which is faster for them and cheaper for you.\n\nThe edge servers follow the same caching rules as browsers, so the headers your server sends decide what the network stores and for how long. When you must remove something before it expires, most networks offer a purge command, but purges take time to spread to every edge server and should not be part of the normal release process.\n\nAn origin shield adds one more layer of caching between the edge servers and your own servers, so that a popular file missing from many edge servers at once is requested from your servers only once.\n\nSet up the network to keep serving stale copies for a while if your servers stop responding. Visitors then see slightly old pages instead of errors during a short outage.",
+          "anchors": [
+            "An origin shield adds one more layer of caching between the edge servers and your own servers, so that a popular file missing from many edge servers at once is requested from your servers only once.\n\nSet up the network to keep serving stale copies for a while if your servers stop responding. Visitors then see slightly old pages instead of errors during a short outage."
+          ]
+        },
+        {
+          "page": 30,
+          "section": "Chapter 4. Failure",
+          "excerpt": "Graceful Degradation\n\nWhen part of a system fails, the rest should keep working with reduced features rather than fail completely. Decide in advance which features are essential and which can disappear for a while.\n\nA shop can keep taking orders while the recommendation service is down. A news site can show articles without comments. Serving a slightly stale copy from a cache is often better than an error page.\n\nUnder heavy load, shed work deliberately. Reject the least important requests first, such as background refreshes and analytics, so that checkout and login keep working. A service that tries to serve everything during overload often ends up serving nothing.\n\nTest degraded modes on purpose. A fallback path that never runs in normal operation is likely to be broken on the day it is needed.",
+          "anchors": [
+            "Under heavy load, shed work deliberately. Reject the least important requests first, such as background refreshes and analytics, so that checkout and login keep working. A service that tries to serve everything during overload often ends up serving nothing.\n\nTest degraded modes on purpose. A fallback path that never runs in normal operation is likely to be broken on the day it is needed."
+          ]
+        },
+        {
+          "page": 14,
+          "section": "Chapter 3. Traffic",
+          "excerpt": "Chapter 3. Traffic\n\nTLS Certificates and Renewal\n\nBrowsers refuse to load a site whose certificate has expired, so an expired certificate is a complete outage that no code change caused. Certificates from automated authorities last ninety days or less, which makes renewal a routine job rather than a yearly chore.\n\nAutomate renewal with an ACME client and renew when a third of the lifetime remains, not on the last day. That leaves several weeks to notice when renewal starts failing, for example after a DNS change breaks the domain validation challenge.\n\nMonitor expiry from outside. A probe that connects to the public address and reads the certificate's notAfter date catches problems that the renewal job's own logs miss, such as a renewed certificate that was written to disk but never loaded because the web server was not reloaded.\n\nopenssl s_client -connect example.org:443 -servername example.org </dev/null \\\n  | openssl x509 -noout -enddate\n\nServe the full chain, not just the leaf certificate. Some clients cannot fetch missing intermediate certificates, so a site can work in one browser and fail in a mobile app or a command-line tool.",
+          "anchors": [
+            "Monitor expiry from outside. A probe that connects to the public address and reads the certificate's notAfter date catches problems that the renewal job's own logs miss, such as a renewed certificate that was written to disk but never loaded because the web server was not reloaded.\n\nopenssl s_client -connect example.org:443 -servername example.org </dev/null \\\n  | openssl x509 -noout -enddate\n\nServe the full chain, not just the leaf certificate. Some clients cannot fetch missing intermediate certificates, so a site can work in one browser and fail in a mobile app or a command-line tool."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "s06-reader",
+      "set": "reader",
+      "group": "control",
+      "method": "bm25",
+      "question": "After we added more app servers, the database started refusing new clients. Why?",
+      "evidence": [
+        [
+          9
+        ]
+      ],
+      "shown": [
+        3,
+        9,
+        14,
+        21,
+        35
+      ],
+      "top": [
+        "3 (s03)",
+        "9 (s06)",
+        "14 (s07)",
+        "21 (s32)",
+        "35 (s17)"
+      ],
+      "passages": [
+        {
+          "page": 3,
+          "section": "Chapter 1. Before You Deploy",
+          "excerpt": "- Never commit secrets to version control, not even to a private repository. History keeps them after the file is deleted.\n- Load secrets from a secrets manager or from files readable only by the service account.\n- Give each service its own credentials, so one leak does not expose every system.\n- Rotate secrets on a schedule and immediately after anyone with access leaves the team.\n\nRotation is easier when the service accepts two valid keys at once. Add the new key, deploy, switch clients to the new key, then remove the old one. A service that can only hold one key forces a moment where some requests fail.\n\nFinally, make the service refuse to start when a required setting is missing. A clear error at startup is far cheaper than a default value that silently points production at a test database.",
+          "anchors": [
+            "Finally, make the service refuse to start when a required setting is missing. A clear error at startup is far cheaper than a default value that silently points production at a test database."
+          ]
+        },
+        {
+          "page": 9,
+          "section": "Chapter 2. Data",
+          "excerpt": "Connection Pooling\n\nOpening a database connection is expensive: a network round trip, authentication, and often a new process on the database server. A connection pool opens a fixed number of connections once and lends them to requests.\n\nThe pool size is a limit on concurrency, not a speed setting. A database with eight cores rarely does useful work on more than a few dozen queries at once, so a pool of hundreds of connections mostly adds contention. Start small, measure, and grow only while throughput keeps rising.\n\nRemember that every copy of the service has its own pool. Twenty copies with a pool of fifty each can open a thousand connections, more than many database servers accept. When you add copies to handle more traffic, lower the per-copy pool size or put a shared pooler in front of the database.\n\nPool exhaustion looks like a slow service rather than a broken one. Requests wait for a free connection, time out, and the logs show timeouts instead of database errors. Measure how long requests wait to borrow a connection, and always return connections in a finally block or a context manager, because a single code path that leaks a connection eventually drains the pool.",
+          "anchors": [
+            "Connection Pooling\n\nOpening a database connection is expensive: a network round trip, authentication, and often a new process on the database server. A connection pool opens a fixed number of connections once and lends them to requests.\n\nThe pool size is a limit on concurrency, not a speed setting. A database with eight cores rarely does useful work on more than a few dozen queries at once, so a pool of hundreds of connections mostly adds contention. Start small, measure, and grow only while throughput keeps rising."
+          ]
+        },
+        {
+          "page": 14,
+          "section": "Chapter 3. Traffic",
+          "excerpt": "Chapter 3. Traffic\n\nTLS Certificates and Renewal\n\nBrowsers refuse to load a site whose certificate has expired, so an expired certificate is a complete outage that no code change caused. Certificates from automated authorities last ninety days or less, which makes renewal a routine job rather than a yearly chore.\n\nAutomate renewal with an ACME client and renew when a third of the lifetime remains, not on the last day. That leaves several weeks to notice when renewal starts failing, for example after a DNS change breaks the domain validation challenge.\n\nMonitor expiry from outside. A probe that connects to the public address and reads the certificate's notAfter date catches problems that the renewal job's own logs miss, such as a renewed certificate that was written to disk but never loaded because the web server was not reloaded.\n\nopenssl s_client -connect example.org:443 -servername example.org </dev/null \\\n  | openssl x509 -noout -enddate\n\nServe the full chain, not just the leaf certificate. Some clients cannot fetch missing intermediate certificates, so a site can work in one browser and fail in a mobile app or a command-line tool.",
+          "anchors": [
+            "Chapter 3. Traffic\n\nTLS Certificates and Renewal\n\nBrowsers refuse to load a site whose certificate has expired, so an expired certificate is a complete outage that no code change caused. Certificates from automated authorities last ninety days or less, which makes renewal a routine job rather than a yearly chore.\n\nAutomate renewal with an ACME client and renew when a third of the lifetime remains, not on the last day. That leaves several weeks to notice when renewal starts failing, for example after a DNS change breaks the domain validation challenge."
+          ]
+        },
+        {
+          "page": 21,
+          "section": "Chapter 3. Traffic",
+          "excerpt": "API Versioning\n\nClients of a public API cannot all upgrade at the same moment. Adding a field to a response or a new optional parameter is usually safe; removing a field, renaming one or changing its meaning breaks clients that rely on it.\n\nPut a version in the path, such as /v2/orders, or in a header, and keep the previous version working for an announced period. Announce deprecations in the documentation and in a response header, so that developers notice before the old version disappears.\n\nMeasure which clients still call an old version before you remove it. A version that still receives a tenth of the traffic is not ready to be turned off, however long ago the deprecation was announced.",
+          "anchors": [
+            "API Versioning\n\nClients of a public API cannot all upgrade at the same moment. Adding a field to a response or a new optional parameter is usually safe; removing a field, renaming one or changing its meaning breaks clients that rely on it.\n\nPut a version in the path, such as /v2/orders, or in a header, and keep the previous version working for an announced period. Announce deprecations in the documentation and in a response header, so that developers notice before the old version disappears."
+          ]
+        },
+        {
+          "page": 35,
+          "section": "Chapter 5. Observing",
+          "excerpt": "Latency Percentiles\n\nAverages hide the experience of the users who suffer most. If ninety-nine requests take 50 milliseconds and one takes five seconds, the average is about 100 milliseconds, which describes nobody's actual experience.\n\nMeasure percentiles instead. The median, or p50, is the time within which half the requests finish. The p99 is the time within which ninety-nine percent finish; the slowest one percent take longer. Track at least p50, p95 and p99 for every important endpoint.\n\nThe slow tail matters more than it seems. A page that makes twenty backend calls is slowed by whichever call is slowest, so a call that is slow one time in a hundred slows nearly one page view in five.\n\nPercentiles cannot be averaged. The p99 of a whole cluster is not the mean of each server's p99. Record latencies in histograms, which can be merged across servers and over time, and compute percentiles from the merged histogram.\n\nMeasure from the client's side where you can. Time spent waiting in a queue before the server starts working never appears in the server's own measurements.",
+          "anchors": [
+            "Measure from the client's side where you can. Time spent waiting in a queue before the server starts working never appears in the server's own measurements."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pa2",
+      "set": "partial",
+      "group": "control",
+      "method": "bm25",
+      "question": "What should a liveness check avoid calling, and which monitoring vendor should we use for it?",
+      "evidence": [
+        [
+          1
+        ]
+      ],
+      "shown": [
+        1,
+        51,
+        18,
+        52,
+        38
+      ],
+      "top": [
+        "1 (s01)",
+        "51 (g01)",
+        "18 (s29)",
+        "52 (n01)",
+        "38 (s38)"
+      ],
+      "passages": [
+        {
+          "page": 1,
+          "section": "Chapter 1. Before You Deploy",
+          "excerpt": "Chapter 1. Before You Deploy\n\nHealth Checks\n\nA health check is a small endpoint that tells the platform whether a process can do its job. Most orchestrators ask two separate questions, and it pays to answer them separately.\n\nA liveness check answers \"is this process stuck?\" It should be cheap and depend on nothing outside the process. If it fails several times in a row, the platform kills the process and starts a new one. Do not call the database from a liveness check: when the database has a short outage, every copy of the service fails its liveness check at once and the platform restarts all of them, which turns a brief database problem into a full outage.\n\nA readiness check answers \"should this process receive traffic right now?\" It may check that the database connection pool has a free connection and that caches are warm. When readiness fails, the load balancer stops sending new requests to that copy but leaves it running, so it can recover on its own.\n\nGET /healthz  -> 200 \"ok\"          (liveness: process loop is responsive)\nGET /readyz   -> 200 or 503        (readiness: dependencies reachable)",
+          "anchors": [
+            "Chapter 1. Before You Deploy\n\nHealth Checks\n\nA health check is a small endpoint that tells the platform whether a process can do its job. Most orchestrators ask two separate questions, and it pays to answer them separately.\n\nA liveness check answers \"is this process stuck?\" It should be cheap and depend on nothing outside the process. If it fails several times in a row, the platform kills the process and starts a new one. Do not call the database from a liveness check: when the database has a short outage, every copy of the service fails its liveness check at once and the platform restarts all of them, which turns a brief database problem into a full outage."
+          ]
+        },
+        {
+          "page": 51,
+          "section": "Glossary",
+          "excerpt": "Glossary\n\nGlossary\n\nBackoff: waiting longer between successive retries.\n\nCircuit breaker: a guard that stops calls to a failing dependency for a while.\n\nConnection pool: a set of open database connections shared by requests.\n\nError budget: the amount of failure a service level objective allows over its period.\n\nHealth check: an endpoint the platform calls to decide whether to restart a process or send it traffic.\n\nIdempotent: having the same effect whether performed once or several times.\n\nJitter: randomness added to retry delays so clients do not retry in step.\n\nPercentile: the value below which a given share of measurements fall, such as p99 latency.\n\nRate limit: a cap on how many requests a client may make in a period.\n\nTTL: time to live, how long a cached answer may be reused.",
+          "anchors": [
+            "Glossary\n\nGlossary\n\nBackoff: waiting longer between successive retries.\n\nCircuit breaker: a guard that stops calls to a failing dependency for a while.\n\nConnection pool: a set of open database connections shared by requests.\n\nError budget: the amount of failure a service level objective allows over its period.\n\nHealth check: an endpoint the platform calls to decide whether to restart a process or send it traffic."
+          ]
+        },
+        {
+          "page": 18,
+          "section": "Chapter 3. Traffic",
+          "excerpt": "Load Balancers\n\nA load balancer spreads incoming requests across the copies of a service. Round robin sends each request to the next copy in turn; least connections sends it to the copy with the fewest requests in progress, which copes better when some requests are much slower than others.\n\nThe load balancer runs its own checks against each copy and stops sending traffic to copies that fail them. Point those checks at an endpoint that reflects whether the copy can serve requests, and set the interval and threshold so that a single slow response does not remove a copy.\n\nAvoid sticky sessions, which send each user to the same copy, unless the application truly needs them. They make traffic uneven, and every user on a copy loses their session when that copy stops. Keep session data in a shared store instead.\n\nTerminate encrypted connections at the load balancer when the network behind it is trusted, so that the services themselves handle plain requests.",
+          "anchors": [
+            "Avoid sticky sessions, which send each user to the same copy, unless the application truly needs them. They make traffic uneven, and every user on a copy loses their session when that copy stops. Keep session data in a shared store instead.\n\nTerminate encrypted connections at the load balancer when the network behind it is trusted, so that the services themselves handle plain requests."
+          ]
+        },
+        {
+          "page": 52,
+          "section": "Glossary",
+          "excerpt": "Notes\n\nNote 1. The health check paths /healthz and /readyz are conventions, not requirements. Any path works if the platform is configured to call it.\n\nNote 2. The 3-2-1 backup rule predates cloud storage. Two different storage providers count as two kinds of storage for this purpose."
+        },
+        {
+          "page": 38,
+          "section": "Chapter 5. Observing",
+          "excerpt": "Checks from Outside\n\nInternal metrics describe the service as it sees itself. A check that runs from outside your network describes it as users see it, including problems in DNS, the network path or the load balancer that internal metrics cannot show.\n\nRun simple scripted checks from several regions every minute: load the home page, sign in with a test account, and perform the single most important action, such as adding an item to a basket. Alert only when checks from more than one region fail, so a problem with one checking location does not wake anyone.\n\nKeep the test account's data separate and clearly labelled, so its activity can be excluded from business reports.",
+          "anchors": [
+            "Checks from Outside\n\nInternal metrics describe the service as it sees itself. A check that runs from outside your network describes it as users see it, including problems in DNS, the network path or the load balancer that internal metrics cannot show.\n\nRun simple scripted checks from several regions every minute: load the home page, sign in with a test account, and perform the single most important action, such as adding an item to a basket. Alert only when checks from more than one region fail, so a problem with one checking location does not wake anyone."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "s04-reader",
+      "set": "reader",
+      "group": "control",
+      "method": "hybrid",
+      "question": "How can I be confident that my saved copies of the data will actually work when I need them?",
+      "evidence": [
+        [
+          7
+        ]
+      ],
+      "shown": [
+        10,
+        11,
+        7,
+        12,
+        40
+      ],
+      "top": [
+        "10 (s26)",
+        "11 (s27)",
+        "7 (s04)",
+        "12 (s28)",
+        "40 (s19)"
+      ],
+      "passages": [
+        {
+          "page": 10,
+          "section": "Chapter 2. Data",
+          "excerpt": "Read Replicas\n\nA read replica is a copy of the database that receives every change from the primary and answers read-only queries. Moving reports and other heavy reads to a replica keeps them from slowing down the writes that customers wait for.\n\nReplication is not instant. A replica may be a fraction of a second behind the primary, or minutes behind during a burst of writes. A user who saves a form and is then shown a page read from a lagging replica sees their change disappear. Read from the primary for a short time after a user writes, or route that user's reads to the primary altogether.\n\nA replica in another region can take over if the primary's region fails, but promoting it is a decision with consequences: any writes that had not yet reached the replica are lost. Practise the promotion before you need it.\n\nEvery replica holds a full copy of the data. Replicas spread the reading work; they do nothing to reduce the size of the data each server must store.",
+          "anchors": [
+            "A replica in another region can take over if the primary's region fails, but promoting it is a decision with consequences: any writes that had not yet reached the replica are lost. Practise the promotion before you need it.\n\nEvery replica holds a full copy of the data. Replicas spread the reading work; they do nothing to reduce the size of the data each server must store."
+          ]
+        },
+        {
+          "page": 11,
+          "section": "Chapter 2. Data",
+          "excerpt": "Data Retention and Deletion\n\nData you keep is data you must protect, back up and eventually explain. Decide for each kind of record how long it is needed, write the rule down, and delete records when the period ends.\n\nPersonal data needs particular care. When a user asks for their account to be deleted, remove or anonymise their records in the main database, in search indexes and in caches. Remember that backups still hold the old data; document how long backups are kept, so the deleted data disappears from them within a known time.\n\nSoft deletion, marking a row as deleted instead of removing it, makes mistakes easy to undo. It also makes every query responsible for skipping deleted rows, and it keeps data you promised to remove. Use it for a short undo window, then delete for real.\n\nDelete in batches, like any large data change, so that a cleanup job does not lock tables or overwhelm replication.",
+          "anchors": [
+            "Data Retention and Deletion\n\nData you keep is data you must protect, back up and eventually explain. Decide for each kind of record how long it is needed, write the rule down, and delete records when the period ends.\n\nPersonal data needs particular care. When a user asks for their account to be deleted, remove or anonymise their records in the main database, in search indexes and in caches. Remember that backups still hold the old data; document how long backups are kept, so the deleted data disappears from them within a known time."
+          ]
+        },
+        {
+          "page": 7,
+          "section": "Chapter 2. Data",
+          "excerpt": "Chapter 2. Data\n\nBackups and Restore Drills\n\nA backup you have never restored is a hope, not a backup. Schedule a restore drill at least once a quarter: take last night's backup, restore it into a scratch environment, and run a few queries that prove the data is complete.\n\nFollow the 3-2-1 rule. Keep three copies of the data, on two different kinds of storage, with one copy in another location. A second disk in the same machine protects against a failed drive but not against a fire, a deleted cloud account or ransomware that encrypts everything it can reach.\n\nWrite down two numbers for every database. The recovery point objective says how much recent data you can afford to lose; nightly backups mean up to a day. The recovery time objective says how long the service may stay down while you restore. If the restore drill takes six hours and the agreed limit is one hour, the backup plan does not meet its goal, however reliable the copies are.\n\nPoint-in-time recovery closes the gap between nightly backups. The database keeps its write-ahead log, and a restore replays the log up to the minute before the mistake, such as a table dropped by accident at 14:05.",
+          "anchors": [
+            "Chapter 2. Data\n\nBackups and Restore Drills\n\nA backup you have never restored is a hope, not a backup. Schedule a restore drill at least once a quarter: take last night's backup, restore it into a scratch environment, and run a few queries that prove the data is complete.\n\nFollow the 3-2-1 rule. Keep three copies of the data, on two different kinds of storage, with one copy in another location. A second disk in the same machine protects against a failed drive but not against a fire, a deleted cloud account or ransomware that encrypts everything it can reach."
+          ]
+        },
+        {
+          "page": 12,
+          "section": "Chapter 2. Data",
+          "excerpt": "Locks and Long Transactions\n\nA transaction holds its locks until it commits or rolls back. A transaction left open, for example because the code waits for a slow external call in the middle of it, can block other queries that need the same rows, and they pile up behind it.\n\nKeep transactions short. Gather the data you need from other services before the transaction begins, then do the database work and commit. Never wait for user input or a network call while a transaction is open.\n\nSet a lock timeout, so a query that cannot get its lock fails after a few seconds instead of waiting indefinitely, and a statement timeout for queries that run far longer than expected.\n\nDeadlocks happen when two transactions each hold a lock the other needs. The database detects them and cancels one transaction. Make the code ready to retry a cancelled transaction, and take locks in a consistent order to make deadlocks rare.",
+          "anchors": [
+            "Locks and Long Transactions\n\nA transaction holds its locks until it commits or rolls back. A transaction left open, for example because the code waits for a slow external call in the middle of it, can block other queries that need the same rows, and they pile up behind it.\n\nKeep transactions short. Gather the data you need from other services before the transaction begins, then do the database work and commit. Never wait for user input or a network call while a transaction is open."
+          ]
+        },
+        {
+          "page": 40,
+          "section": "Chapter 6. Operations",
+          "excerpt": "Think about time zones and daylight saving time. A job scheduled for 02:30 local time does not run on the night the clocks skip from 02:00 to 03:00, and runs twice on the night they fall back, depending on the scheduler. Schedule jobs in UTC unless they truly must follow local business hours, and test what happens on the transition days when they do.\n\nMake every job safe to run again. Jobs are retried after crashes and started by hand during incidents. A job that sends invoices should record which invoices it sent, so a second run sends only the missing ones instead of billing every customer twice.\n\nGive long jobs a checkpoint. A job that processes a million rows and fails at row nine hundred thousand should resume near where it stopped, not start over. Store the last processed key after each batch.",
+          "anchors": [
+            "Give long jobs a checkpoint. A job that processes a million rows and fails at row nine hundred thousand should resume near where it stopped, not start over. Store the last processed key after each batch."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "s07-reader",
+      "set": "reader",
+      "group": "control",
+      "method": "hybrid",
+      "question": "Visitors get a security warning saying our site isn't safe anymore, even though we didn't change anything. What happened?",
+      "evidence": [
+        [
+          14
+        ]
+      ],
+      "shown": [
+        16,
+        48,
+        7,
+        47,
+        14
+      ],
+      "top": [
+        "16 (s09)",
+        "48 (s41)",
+        "7 (s04)",
+        "47 (s40)",
+        "14 (s07)"
+      ],
+      "passages": [
+        {
+          "page": 16,
+          "section": "Chapter 3. Traffic",
+          "excerpt": "Caching Headers\n\nHTTP caching lets browsers and content delivery networks reuse a response instead of asking the server again. The Cache-Control header decides who may cache a response and for how long.\n\nFor static assets such as scripts, stylesheets and images, put a hash of the content in the file name, for example app.3f9a1c.js, and serve them with a long lifetime:\n\nCache-Control: public, max-age=31536000, immutable\n\nBecause a new build produces new file names, browsers never keep an outdated script, and the year-long lifetime is safe.\n\nHTML pages and API responses change without changing their address, so they need validation instead. Send an ETag, a fingerprint of the response body. The browser repeats it in If-None-Match, and the server answers 304 Not Modified with no body when nothing changed, which saves bandwidth while keeping pages current.",
+          "anchors": [
+            "Because a new build produces new file names, browsers never keep an outdated script, and the year-long lifetime is safe.\n\nHTML pages and API responses change without changing their address, so they need validation instead. Send an ETag, a fingerprint of the response body. The browser repeats it in If-None-Match, and the server answers 304 Not Modified with no body when nothing changed, which saves bandwidth while keeping pages current."
+          ]
+        },
+        {
+          "page": 48,
+          "section": "Chapter 6. Operations",
+          "excerpt": "Dependency Updates\n\nEvery library a service uses will eventually have a security fix that you need to apply quickly. That is only easy if you are already up to date; jumping several major versions during an emergency is slow and risky.\n\nCommit a lock file so that every build installs exactly the same versions. Use an automated tool to propose updates as small, separate changes, and let the test suite decide whether each one is safe.\n\nApply updates regularly, weekly or every two weeks, rather than in large batches a few times a year. A small update that breaks something is easy to identify and revert; a batch of fifty is not.",
+          "anchors": [
+            "Dependency Updates\n\nEvery library a service uses will eventually have a security fix that you need to apply quickly. That is only easy if you are already up to date; jumping several major versions during an emergency is slow and risky.\n\nCommit a lock file so that every build installs exactly the same versions. Use an automated tool to propose updates as small, separate changes, and let the test suite decide whether each one is safe."
+          ]
+        },
+        {
+          "page": 7,
+          "section": "Chapter 2. Data",
+          "excerpt": "Write down two numbers for every database. The recovery point objective says how much recent data you can afford to lose; nightly backups mean up to a day. The recovery time objective says how long the service may stay down while you restore. If the restore drill takes six hours and the agreed limit is one hour, the backup plan does not meet its goal, however reliable the copies are.\n\nPoint-in-time recovery closes the gap between nightly backups. The database keeps its write-ahead log, and a restore replays the log up to the minute before the mistake, such as a table dropped by accident at 14:05.\n\nMake backups immutable for a period, so that an attacker or a buggy script holding production credentials cannot delete them.",
+          "anchors": [
+            "Make backups immutable for a period, so that an attacker or a buggy script holding production credentials cannot delete them."
+          ]
+        },
+        {
+          "page": 47,
+          "section": "Chapter 6. Operations",
+          "excerpt": "On-Call Handover\n\nAt the end of each on-call shift, write a short handover note for the next person: incidents that happened, alerts that fired and what was done about them, anything still being watched, and changes scheduled for the coming days.\n\nA handover note makes recurring problems visible. If the same alert appears in three notes in a row, it needs a permanent fix or a change to the alert, not another person acknowledging it at night.\n\nKeep runbooks next to the code and update them as part of the change that makes them outdated. A runbook that describes the system as it was a year ago can be worse than none.",
+          "anchors": [
+            "On-Call Handover\n\nAt the end of each on-call shift, write a short handover note for the next person: incidents that happened, alerts that fired and what was done about them, anything still being watched, and changes scheduled for the coming days.\n\nA handover note makes recurring problems visible. If the same alert appears in three notes in a row, it needs a permanent fix or a change to the alert, not another person acknowledging it at night."
+          ]
+        },
+        {
+          "page": 14,
+          "section": "Chapter 3. Traffic",
+          "excerpt": "Chapter 3. Traffic\n\nTLS Certificates and Renewal\n\nBrowsers refuse to load a site whose certificate has expired, so an expired certificate is a complete outage that no code change caused. Certificates from automated authorities last ninety days or less, which makes renewal a routine job rather than a yearly chore.\n\nAutomate renewal with an ACME client and renew when a third of the lifetime remains, not on the last day. That leaves several weeks to notice when renewal starts failing, for example after a DNS change breaks the domain validation challenge.\n\nMonitor expiry from outside. A probe that connects to the public address and reads the certificate's notAfter date catches problems that the renewal job's own logs miss, such as a renewed certificate that was written to disk but never loaded because the web server was not reloaded.\n\nopenssl s_client -connect example.org:443 -servername example.org </dev/null \\\n  | openssl x509 -noout -enddate\n\nServe the full chain, not just the leaf certificate. Some clients cannot fetch missing intermediate certificates, so a site can work in one browser and fail in a mobile app or a command-line tool.",
+          "anchors": [
+            "Chapter 3. Traffic\n\nTLS Certificates and Renewal\n\nBrowsers refuse to load a site whose certificate has expired, so an expired certificate is a complete outage that no code change caused. Certificates from automated authorities last ninety days or less, which makes renewal a routine job rather than a yearly chore.\n\nAutomate renewal with an ACME client and renew when a third of the lifetime remains, not on the last day. That leaves several weeks to notice when renewal starts failing, for example after a DNS change breaks the domain validation challenge."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "h4",
+      "set": "held-out",
+      "group": "control",
+      "method": "hybrid",
+      "question": "Our server crashed because the hard drive filled up with old text output from the app. How do we keep that under control?",
+      "evidence": [
+        [
+          34
+        ]
+      ],
+      "shown": [
+        30,
+        34,
+        7,
+        3,
+        22
+      ],
+      "top": [
+        "30 (s35)",
+        "34 (s16)",
+        "7 (s04)",
+        "3 (s03)",
+        "22 (s33)"
+      ],
+      "passages": [
+        {
+          "page": 30,
+          "section": "Chapter 4. Failure",
+          "excerpt": "Graceful Degradation\n\nWhen part of a system fails, the rest should keep working with reduced features rather than fail completely. Decide in advance which features are essential and which can disappear for a while.\n\nA shop can keep taking orders while the recommendation service is down. A news site can show articles without comments. Serving a slightly stale copy from a cache is often better than an error page.\n\nUnder heavy load, shed work deliberately. Reject the least important requests first, such as background refreshes and analytics, so that checkout and login keep working. A service that tries to serve everything during overload often ends up serving nothing.\n\nTest degraded modes on purpose. A fallback path that never runs in normal operation is likely to be broken on the day it is needed.",
+          "anchors": [
+            "Under heavy load, shed work deliberately. Reject the least important requests first, such as background refreshes and analytics, so that checkout and login keep working. A service that tries to serve everything during overload often ends up serving nothing.\n\nTest degraded modes on purpose. A fallback path that never runs in normal operation is likely to be broken on the day it is needed."
+          ]
+        },
+        {
+          "page": 34,
+          "section": "Chapter 5. Observing",
+          "excerpt": "Log Rotation and Disk Space\n\nA service that writes logs to local files will eventually fill the disk unless something removes old files. When the disk is full, the database cannot write, the service cannot create temporary files, and failures appear in places that seem to have nothing to do with logging.\n\nRotate log files by size or by day, compress the old ones, and delete them after a fixed number of days. On Linux, logrotate does this from a short configuration:\n\n/var/log/myapp/*.log {\n    daily\n    rotate 14\n    compress\n    missingok\n    copytruncate\n}\n\nUse copytruncate, or tell the process to reopen its files after rotation. Otherwise the process keeps writing to the renamed file, and deleting it does not free the space, because the file stays allocated while a process holds it open.\n\nAlert on free disk space before it reaches zero, for example when less than fifteen percent remains, and alert on the rate of change too. A disk that is filling quickly needs attention long before the absolute threshold is crossed.",
+          "anchors": [
+            "/var/log/myapp/*.log {\n    daily\n    rotate 14\n    compress\n    missingok\n    copytruncate\n}\n\nUse copytruncate, or tell the process to reopen its files after rotation. Otherwise the process keeps writing to the renamed file, and deleting it does not free the space, because the file stays allocated while a process holds it open.\n\nAlert on free disk space before it reaches zero, for example when less than fifteen percent remains, and alert on the rate of change too. A disk that is filling quickly needs attention long before the absolute threshold is crossed."
+          ]
+        },
+        {
+          "page": 7,
+          "section": "Chapter 2. Data",
+          "excerpt": "Write down two numbers for every database. The recovery point objective says how much recent data you can afford to lose; nightly backups mean up to a day. The recovery time objective says how long the service may stay down while you restore. If the restore drill takes six hours and the agreed limit is one hour, the backup plan does not meet its goal, however reliable the copies are.\n\nPoint-in-time recovery closes the gap between nightly backups. The database keeps its write-ahead log, and a restore replays the log up to the minute before the mistake, such as a table dropped by accident at 14:05.\n\nMake backups immutable for a period, so that an attacker or a buggy script holding production credentials cannot delete them.",
+          "anchors": [
+            "Make backups immutable for a period, so that an attacker or a buggy script holding production credentials cannot delete them."
+          ]
+        },
+        {
+          "page": 3,
+          "section": "Chapter 1. Before You Deploy",
+          "excerpt": "Configuration and Secrets\n\nKeep configuration that differs between environments outside the code, usually in environment variables or a mounted file. The same build should run unchanged in staging and production; only its configuration changes.\n\nSecrets are configuration that would cause harm if read by the wrong person: database passwords, API tokens, signing keys. They need stricter handling than ordinary settings.\n\n- Never commit secrets to version control, not even to a private repository. History keeps them after the file is deleted.\n- Load secrets from a secrets manager or from files readable only by the service account.\n- Give each service its own credentials, so one leak does not expose every system.\n- Rotate secrets on a schedule and immediately after anyone with access leaves the team.\n\nRotation is easier when the service accepts two valid keys at once. Add the new key, deploy, switch clients to the new key, then remove the old one. A service that can only hold one key forces a moment where some requests fail.",
+          "anchors": [
+            "- Never commit secrets to version control, not even to a private repository. History keeps them after the file is deleted.\n- Load secrets from a secrets manager or from files readable only by the service account.\n- Give each service its own credentials, so one leak does not expose every system.\n- Rotate secrets on a schedule and immediately after anyone with access leaves the team.\n\nRotation is easier when the service accepts two valid keys at once. Add the new key, deploy, switch clients to the new key, then remove the old one. A service that can only hold one key forces a moment where some requests fail."
+          ]
+        },
+        {
+          "page": 22,
+          "section": "Chapter 3. Traffic",
+          "excerpt": "Pagination\n\nEndpoints that return lists need pagination, or a growing table eventually produces a response too large to build or send.\n\nOffset pagination, asking for page five with fifty items per page, is simple but becomes slow on large tables, because the database must count past every skipped row. It also shows duplicates or skips items when rows are added while someone is paging.\n\nCursor pagination returns an opaque token pointing just past the last item sent, and the next request continues from there. It stays fast at any depth and is stable while data changes, at the cost of not being able to jump straight to an arbitrary page.\n\nAlways cap the page size on the server, whatever the client asks for.",
+          "anchors": [
+            "Always cap the page size on the server, whatever the client asks for."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "s06-reader",
+      "set": "reader",
+      "group": "control",
+      "method": "hybrid",
+      "question": "After we added more app servers, the database started refusing new clients. Why?",
+      "evidence": [
+        [
+          9
+        ]
+      ],
+      "shown": [
+        9,
+        3,
+        8,
+        25,
+        27
+      ],
+      "top": [
+        "9 (s06)",
+        "3 (s03)",
+        "8 (s05)",
+        "25 (s12)",
+        "27 (s13)"
+      ],
+      "passages": [
+        {
+          "page": 9,
+          "section": "Chapter 2. Data",
+          "excerpt": "Connection Pooling\n\nOpening a database connection is expensive: a network round trip, authentication, and often a new process on the database server. A connection pool opens a fixed number of connections once and lends them to requests.\n\nThe pool size is a limit on concurrency, not a speed setting. A database with eight cores rarely does useful work on more than a few dozen queries at once, so a pool of hundreds of connections mostly adds contention. Start small, measure, and grow only while throughput keeps rising.\n\nRemember that every copy of the service has its own pool. Twenty copies with a pool of fifty each can open a thousand connections, more than many database servers accept. When you add copies to handle more traffic, lower the per-copy pool size or put a shared pooler in front of the database.\n\nPool exhaustion looks like a slow service rather than a broken one. Requests wait for a free connection, time out, and the logs show timeouts instead of database errors. Measure how long requests wait to borrow a connection, and always return connections in a finally block or a context manager, because a single code path that leaks a connection eventually drains the pool.",
+          "anchors": [
+            "Remember that every copy of the service has its own pool. Twenty copies with a pool of fifty each can open a thousand connections, more than many database servers accept. When you add copies to handle more traffic, lower the per-copy pool size or put a shared pooler in front of the database.\n\nPool exhaustion looks like a slow service rather than a broken one. Requests wait for a free connection, time out, and the logs show timeouts instead of database errors. Measure how long requests wait to borrow a connection, and always return connections in a finally block or a context manager, because a single code path that leaks a connection eventually drains the pool."
+          ]
+        },
+        {
+          "page": 3,
+          "section": "Chapter 1. Before You Deploy",
+          "excerpt": "- Never commit secrets to version control, not even to a private repository. History keeps them after the file is deleted.\n- Load secrets from a secrets manager or from files readable only by the service account.\n- Give each service its own credentials, so one leak does not expose every system.\n- Rotate secrets on a schedule and immediately after anyone with access leaves the team.\n\nRotation is easier when the service accepts two valid keys at once. Add the new key, deploy, switch clients to the new key, then remove the old one. A service that can only hold one key forces a moment where some requests fail.\n\nFinally, make the service refuse to start when a required setting is missing. A clear error at startup is far cheaper than a default value that silently points production at a test database.",
+          "anchors": [
+            "Finally, make the service refuse to start when a required setting is missing. A clear error at startup is far cheaper than a default value that silently points production at a test database."
+          ]
+        },
+        {
+          "page": 8,
+          "section": "Chapter 2. Data",
+          "excerpt": "Schema Migrations\n\nA schema migration changes the structure of the database: adding a column, renaming a table, changing a type. During a deploy, old and new versions of the application run side by side for a while, so every migration must work with both.\n\nUse the expand and contract pattern for changes that are not purely additive. To rename a column:\n\n1. Expand: add the new column, and have the application write to both columns.\n2. Backfill: copy existing values into the new column in small batches.\n3. Switch reads to the new column, once every running version writes both.\n4. Contract: in a later release, stop writing the old column and drop it.\n\nLarge tables need care. Adding an index or a column with a default can lock a table for minutes on some databases. Create indexes concurrently where the database supports it, and run backfills in batches of a few thousand rows with a pause between them, so ordinary traffic keeps its share of the disk.\n\nKeep migrations in version control next to the code, numbered in the order they run, and never edit a migration that has already run in production. Fix mistakes with a new migration instead.",
+          "anchors": [
+            "Large tables need care. Adding an index or a column with a default can lock a table for minutes on some databases. Create indexes concurrently where the database supports it, and run backfills in batches of a few thousand rows with a pause between them, so ordinary traffic keeps its share of the disk.\n\nKeep migrations in version control next to the code, numbered in the order they run, and never edit a migration that has already run in production. Fix mistakes with a new migration instead."
+          ]
+        },
+        {
+          "page": 25,
+          "section": "Chapter 4. Failure",
+          "excerpt": "Retry only operations that are safe to repeat. Reading data is safe. Creating an order is not, unless the server can recognise the second attempt as a duplicate of the first; the section on idempotency keys explains how.\n\nWait longer after each failure. Exponential backoff doubles the delay each time: 100 milliseconds, then 200, 400, 800. Cap both the delay and the number of attempts, usually at three to five tries, and give up within the caller's overall deadline.\n\nBackoff alone is not enough when many clients fail at the same moment. If a thousand clients lose their connections when a server restarts, and all of them wait exactly 100 milliseconds, then 200, they return in synchronised waves that knock the recovering server over again. This is the thundering herd problem.\n\nAdd jitter: randomise each delay. With full jitter, each client waits a random time between zero and the current backoff ceiling.",
+          "anchors": [
+            "Backoff alone is not enough when many clients fail at the same moment. If a thousand clients lose their connections when a server restarts, and all of them wait exactly 100 milliseconds, then 200, they return in synchronised waves that knock the recovering server over again. This is the thundering herd problem.\n\nAdd jitter: randomise each delay. With full jitter, each client waits a random time between zero and the current backoff ceiling."
+          ]
+        },
+        {
+          "page": 27,
+          "section": "Chapter 4. Failure",
+          "excerpt": "Idempotency Keys\n\nAn operation is idempotent when doing it twice has the same effect as doing it once. Setting a field to a value is idempotent; adding an amount to a balance is not. Networks make this distinction urgent: when a request times out, the client cannot tell whether the server never received it or processed it and lost the reply.\n\nAn idempotency key lets the server answer that question. The client generates a unique key, such as a random UUID, for each logical operation and sends it with every attempt:\n\nPOST /charges\nIdempotency-Key: 9f1c2d7e-41b6-4a83-b0d2-6f0e5a7c3b18\n\nThe server stores the key with the result of the first request that used it. When a request arrives with a key it has seen, it returns the stored result instead of performing the operation again. A customer who taps \"Pay\" twice, or a client that retries after a timeout, is charged once.\n\nStore the key and the result in the same transaction as the operation itself, or a crash between the two reopens the gap. Keep keys for at least as long as clients may retry, typically a day, and reject a reused key whose request body differs from the original, since that indicates a client bug rather than a retry.",
+          "anchors": [
+            "Idempotency Keys\n\nAn operation is idempotent when doing it twice has the same effect as doing it once. Setting a field to a value is idempotent; adding an amount to a balance is not. Networks make this distinction urgent: when a request times out, the client cannot tell whether the server never received it or processed it and lost the reply.\n\nAn idempotency key lets the server answer that question. The client generates a unique key, such as a random UUID, for each logical operation and sends it with every attempt:"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pa2",
+      "set": "partial",
+      "group": "control",
+      "method": "hybrid",
+      "question": "What should a liveness check avoid calling, and which monitoring vendor should we use for it?",
+      "evidence": [
+        [
+          1
+        ]
+      ],
+      "shown": [
+        1,
+        38,
+        52,
+        51,
+        39
+      ],
+      "top": [
+        "1 (s01)",
+        "38 (s38)",
+        "52 (n01)",
+        "51 (g01)",
+        "39 (r5)"
+      ],
+      "passages": [
+        {
+          "page": 1,
+          "section": "Chapter 1. Before You Deploy",
+          "excerpt": "Chapter 1. Before You Deploy\n\nHealth Checks\n\nA health check is a small endpoint that tells the platform whether a process can do its job. Most orchestrators ask two separate questions, and it pays to answer them separately.\n\nA liveness check answers \"is this process stuck?\" It should be cheap and depend on nothing outside the process. If it fails several times in a row, the platform kills the process and starts a new one. Do not call the database from a liveness check: when the database has a short outage, every copy of the service fails its liveness check at once and the platform restarts all of them, which turns a brief database problem into a full outage.\n\nA readiness check answers \"should this process receive traffic right now?\" It may check that the database connection pool has a free connection and that caches are warm. When readiness fails, the load balancer stops sending new requests to that copy but leaves it running, so it can recover on its own.\n\nGET /healthz  -> 200 \"ok\"          (liveness: process loop is responsive)\nGET /readyz   -> 200 or 503        (readiness: dependencies reachable)",
+          "anchors": [
+            "Chapter 1. Before You Deploy\n\nHealth Checks\n\nA health check is a small endpoint that tells the platform whether a process can do its job. Most orchestrators ask two separate questions, and it pays to answer them separately.\n\nA liveness check answers \"is this process stuck?\" It should be cheap and depend on nothing outside the process. If it fails several times in a row, the platform kills the process and starts a new one. Do not call the database from a liveness check: when the database has a short outage, every copy of the service fails its liveness check at once and the platform restarts all of them, which turns a brief database problem into a full outage."
+          ]
+        },
+        {
+          "page": 38,
+          "section": "Chapter 5. Observing",
+          "excerpt": "Checks from Outside\n\nInternal metrics describe the service as it sees itself. A check that runs from outside your network describes it as users see it, including problems in DNS, the network path or the load balancer that internal metrics cannot show.\n\nRun simple scripted checks from several regions every minute: load the home page, sign in with a test account, and perform the single most important action, such as adding an item to a basket. Alert only when checks from more than one region fail, so a problem with one checking location does not wake anyone.\n\nKeep the test account's data separate and clearly labelled, so its activity can be excluded from business reports.",
+          "anchors": [
+            "Checks from Outside\n\nInternal metrics describe the service as it sees itself. A check that runs from outside your network describes it as users see it, including problems in DNS, the network path or the load balancer that internal metrics cannot show.\n\nRun simple scripted checks from several regions every minute: load the home page, sign in with a test account, and perform the single most important action, such as adding an item to a basket. Alert only when checks from more than one region fail, so a problem with one checking location does not wake anyone."
+          ]
+        },
+        {
+          "page": 52,
+          "section": "Glossary",
+          "excerpt": "Notes\n\nNote 1. The health check paths /healthz and /readyz are conventions, not requirements. Any path works if the platform is configured to call it.\n\nNote 2. The 3-2-1 backup rule predates cloud storage. Two different storage providers count as two kinds of storage for this purpose."
+        },
+        {
+          "page": 51,
+          "section": "Glossary",
+          "excerpt": "Glossary\n\nGlossary\n\nBackoff: waiting longer between successive retries.\n\nCircuit breaker: a guard that stops calls to a failing dependency for a while.\n\nConnection pool: a set of open database connections shared by requests.\n\nError budget: the amount of failure a service level objective allows over its period.\n\nHealth check: an endpoint the platform calls to decide whether to restart a process or send it traffic.\n\nIdempotent: having the same effect whether performed once or several times.\n\nJitter: randomness added to retry delays so clients do not retry in step.\n\nPercentile: the value below which a given share of measurements fall, such as p99 latency.\n\nRate limit: a cap on how many requests a client may make in a period.\n\nTTL: time to live, how long a cached answer may be reused.",
+          "anchors": [
+            "Glossary\n\nGlossary\n\nBackoff: waiting longer between successive retries.\n\nCircuit breaker: a guard that stops calls to a failing dependency for a while.\n\nConnection pool: a set of open database connections shared by requests.\n\nError budget: the amount of failure a service level objective allows over its period.\n\nHealth check: an endpoint the platform calls to decide whether to restart a process or send it traffic."
+          ]
+        },
+        {
+          "page": 39,
+          "section": "Chapter 5. Observing",
+          "excerpt": "Chapter 5 Summary\n\nThis chapter covered logging, log rotation, latency percentiles, alerting, dashboards and checks from outside."
+        }
+      ]
+    }
+  ]
+}

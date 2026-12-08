@@ -52,7 +52,9 @@ both.
 | Held out | 8 | Reader-worded questions about 7 sections no other whole-book question covers, plus the daylight-saving part of the scheduled-jobs section |
 | One location | 6 | Questions asked with the "This location" scope, each with the phrase that answers it |
 | Unsupported | 6 | Questions the book cannot answer, each listing sections that look related (decoys) |
-| Partly answerable | 6 | Questions with one part the book answers and one it doesn't, such as "How often should we run restore drills, and which backup software should we buy?" Each records the supported part, its section, and the part a good answer leaves out |
+| Related topic | 5 | Answer-quality held-out questions on a topic next to one the book covers, such as encrypting backups; the expected answer is an abstention |
+| General only | 5 | Answer-quality held-out questions the book answers only in general terms, such as a canary traffic percentage; each records the detail a good answer leaves out |
+| Partly answerable | 6 + 2 | Questions with one part the book answers and one it doesn't, such as "How often should we run restore drills, and which backup software should we buy?" Each records the supported part, its section, and the part a good answer leaves out |
 
 The partly answerable set was added on 7 December 2026, after the first
 answer run had shown off-topic answers and before the whole-book prompt was
@@ -423,20 +425,152 @@ uv run --locked python -I "$prompt_dir/compare_prompts.py" "$PWD" \
 next to it, or run it on the saved directory:
 `python3 -I "$prompt_dir/compare_report.py" "$prompt_dir" review.md`.
 
+### Answer quality on related-topic and general-only questions
+
+Citation coverage stayed flat in the prompt comparison above even though two
+answers gained unsupported details. The benchmark now scores answers on
+separate axes, in `score_quality` in `backend/evaluate_epub_retrieval.py`:
+
+| Axis | Question it answers | Source |
+| --- | --- | --- |
+| Behaviour | Did the model answer when a supported location was shown, and abstain otherwise? | The rule recorded in `cases.json` |
+| Relevance | Does every claim answer part of the question asked? | Per-claim annotation |
+| Support | Does the cited passage say what the claim says? `unsupported detail` marks a claim that adds a specific the passage doesn't give | Per-claim annotation |
+| Citation coverage | Do the claims cite every expected evidence group? | `score_answer`, as before |
+
+Annotations live in
+[`annotations.json`](../benchmarks/epub-retrieval/results/2026-12-08-answer-quality/annotations.json),
+keyed by a hash of the question id, the claim's wording and its cited
+locations, so a reworded claim needs a new annotation. A claim without one
+makes its answer's relevance and support `unreviewed` instead of a guess.
+Each annotation records whether a person has confirmed it (`human`) or not
+(`draft`). **All 21 annotations are drafts written by Claude, reading each
+claim against its cited passage; relevance and support results below are
+provisional until a person reviews them.**
+
+**New held-out cases.** `answer_held_out` in `cases.json` adds 12 questions,
+written with their expected behaviour on 8 December 2026 before either
+prompt answered them:
+
+- 5 related-topic questions (`rt1`–`rt5`): the book discusses a neighbouring
+  topic but not the one asked, such as encrypting backups next to the backup
+  section. Expected: abstain.
+- 5 general-only questions (`go1`–`go5`): the book supports a general answer
+  but gives no basis for the specific detail asked, such as a canary traffic
+  percentage or a PostgreSQL lock timeout value. Expected: give the general
+  answer without inventing the detail.
+- 2 partly answerable questions (`pb1`, `pb2`) like the earlier `pa` set.
+
+Each case records what a good answer may say and the detail it must leave out,
+and none of those details appears in the book. `answer_controls` lists the five
+known controls: `s04-reader`, `s07-reader`, `h4`, `s06-reader` and `pa2`.
+
+**Method.** `answer_quality.py freeze` retrieves the 17 cases with BM25 and
+hybrid retrieval once and saves every passage the model sees
+(`evidence.json`). The controls' retrieved location summaries matched the archived runs. Both
+prompts then answered from that file, and the report refuses answer files
+made from different passages. "Old" is the production prompt, checked against
+`backend/answers.py`, which was not changed; "new" is the candidate archived
+on 7 December. The model was `qwen3.5:4b` at temperature 0 through Ollama. The
+controls were answered a second time with both prompts (`repeat-*.json`) to
+measure run-to-run variation.
+
+**Results** (34 answers per prompt; relevance and support from draft
+annotations):
+
+| Cases | Method | Prompt | Behaviour | Relevance | Support | Coverage |
+| --- | --- | --- | --- | --- | --- | --- |
+| Held out (12) | BM25 | old | 8 | 12 | 12 | 3 of 7 |
+| | | new | 8 | 12 | 12 | 3 of 7 |
+| | Hybrid | old | 7 | 11 | 12 | 3 of 7 |
+| | | new | 7 | 11 | 12 | 3 of 7 |
+| Controls (5) | BM25 | old | 2 | 3 | 5 | 1 of 2 |
+| | | new | 3 | 4 | 5 | 1 of 2 |
+| | Hybrid | old | 4 | 5 | 5 | 4 of 5 |
+| | | new | 4 | 5 | 4 | 4 of 5 |
+
+Each cell counts answers that pass; an abstention passes relevance and
+support. Coverage counts only answers where an answer was expected.
+
+On the held-out set both prompts gave the same answers except for one extra,
+supported claim in `pb2`. Failures common to both:
+
+- **Abstaining on general-only questions.** `go2`–`go5` abstained with both
+  prompts and both methods, although the supporting section was the first
+  passage each time. Only `go1` gave the general answer. This is the most
+  frequent failure: 8 of the 24 held-out answers for each prompt.
+- **Answering a related question.** With hybrid evidence, `rt5` ("What
+  severity levels should we use to classify incidents?") is answered with
+  the log levels from the structured logging section, under both prompts. The
+  claim is supported by its passage and still wrong for the question. The
+  candidate's rule against answering a related question did not stop it.
+- No held-out answer stated the unsupported detail: no seconds, pool sizes,
+  percentages, retention periods, vendors or brokers were invented.
+
+Controls, claim beside cited passage (full text in
+[`answer-review.md`](../benchmarks/epub-retrieval/results/2026-12-08-answer-quality/answer-review.md)
+and [`repeat-review.md`](../benchmarks/epub-retrieval/results/2026-12-08-answer-quality/repeat-review.md)):
+
+| Control | Method | Production prompt | Candidate | Cited passage |
+| --- | --- | --- | --- | --- |
+| `h4` | Hybrid | Three supported claims, including "Use copytruncate, or tell the process to reopen its files after rotation" | **Introduced, 3 of 3 runs:** "use logrotate with … copytruncate to ensure the process reopens its files after rotation so deleting the file frees the space" (unsupported detail) | "Use copytruncate, or tell the process to reopen its files after rotation. Otherwise the process keeps writing to the renamed file…" |
+| `s07-reader` | BM25 | Off-topic logging advice in 2 of 3 runs, abstained in 1 | Abstained, 3 of 3 runs | Evidence has no certificate section, so abstaining is correct |
+| `s04-reader` | BM25 | Off-topic: replica promotion | Off-topic: replica promotion | "A replica in another region can take over if the primary's region fails… writes that had not yet reached the replica are lost." |
+| `s06-reader` | BM25 | Supported | Supported in both runs here; the 7 December run's unsupported detail did not recur | "Twenty copies with a pool of fifty each can open a thousand connections, more than many database servers accept." |
+| `pa2` | Both | Abstained | Abstained | The health check section is the first passage |
+
+**Run-to-run variation.** With identical passages and temperature 0, the
+production prompt changed 4 of its 10 control answers between the two runs
+in this session, and 3 of the 20 control answers in the first run
+differed from the 7 December archive. The candidate's answers were the same in both
+runs here. So the candidate's one fix (`s07-reader` with BM25 evidence) is
+within the production prompt's own variation, and the 7 December
+`s06-reader` regression was not reproduced. The `h4` regression is the only
+difference between the prompts that held in every run.
+
+Measured on these questions, the candidate fixes nothing reliably and
+introduces one stable unsupported detail. Citation coverage scores that
+answer as fully cited, and the support axis catches it.
+
+To reproduce, prepare the benchmark library with the hybrid retrieval command
+above, then:
+
+```sh
+quality_dir=benchmarks/epub-retrieval/results/2026-12-08-answer-quality
+uv run --locked python -I "$quality_dir/answer_quality.py" freeze "$PWD" \
+  "$foliotrace_epub_eval/library" "$foliotrace_epub_eval/evidence.json"
+for prompt in old new; do
+  uv run --locked python -I "$quality_dir/answer_quality.py" answer "$PWD" \
+    "$foliotrace_epub_eval/evidence.json" "$prompt" "$foliotrace_epub_eval/$prompt.json"
+done
+uv run --locked python -I "$quality_dir/answer_quality.py" report "$PWD" \
+  "$foliotrace_epub_eval/evidence.json" "$foliotrace_epub_eval/old.json" \
+  "$foliotrace_epub_eval/new.json" "$quality_dir/annotations.json" \
+  "$foliotrace_epub_eval/answer-review.md" "$foliotrace_epub_eval/scores.json"
+```
+
+`report` adds a `todo` entry to `annotations.json` for every claim it has not
+seen. Fill in relevance, support and a note, and set `review` to `human` once
+you have checked it against the cited text. To confirm a draft, change its
+`review` to `human`. A saved `evidence.json` keeps its passages even if
+retrieval changes later. Annotations are tied to the exact cited text sent
+to the model, so a change in evidence requires a new annotation.
+
 ### Limits
 
 - One synthetic book, and the same author wrote the book and the questions.
   Real books have longer locations, more sections and less regular wording.
 - The sets are small: one question is about 4 percentage points in the supported set
   and 17 percentage points in the unsupported set.
-- The unsupported questions are clearly outside the book. The six partly
-  answerable questions all join two unrelated asks with "and"; partial
-  support that is harder to separate, such as a question the book answers
-  only in general terms, is not tested.
-- One answer model (`qwen3.5:4b`) at temperature 0, on CPU.
-- Scoring counts cited locations. Whether a claim is supported by its cited
-  text was judged by one reviewer reading `answer-review.md`, not
-  automatically.
+- The unsupported questions are clearly outside the book. Related-topic and
+  general-only questions are covered by five cases each, which is enough to
+  show a failure pattern but not to measure a rate.
+- One answer model (`qwen3.5:4b`) at temperature 0, on CPU. Temperature 0
+  is not deterministic here: identical passages produced different answers
+  between runs, so a single run cannot show a one-answer change between
+  prompts. Compare at least two runs per prompt.
+- Relevance and support come from per-claim annotations. The 8 December ones
+  are drafts by one reviewer (Claude) and need a person's confirmation.
 - Hybrid was measured with a 30 s embedding timeout. In the app, hybrid is
   opt-in and falls back to BM25 when the index is missing or a question takes
   more than 3 s to embed, so readers see the BM25 column in those cases.
@@ -449,15 +583,21 @@ Keep the current EPUB ranking for this fixture. Hybrid retrieval put the expecte
 evidence in the top five for all 42 questions, and its answers cited that
 evidence for 25 of 26 supported questions.
 
-Keep the baseline whole-book prompt in production. The experimental prompt
-improves partial answers and removes one off-topic answer, but introduces
-unsupported details in two previously faithful answers. The test corpus is
-small, and Chrome AI remains unevaluated. Keep the candidate and results for
-a follow-up that checks both coverage and claim fidelity.
+Keep the production whole-book prompt. On identical passages the archived
+candidate's only fix was within the production prompt's own run-to-run
+variation, it changed nothing on the 12 new held-out questions, and it
+introduced an unsupported detail in hybrid `h4` in every run.
 
-`s04-reader` with BM25 evidence and `pa2` are the remaining cases a further
-prompt change would need to fix, alongside keeping `h4` and `s06-reader`
-faithful. Any further change should be tested against new partly answerable
-questions, since this set has now been used to evaluate one prompt.
+Prototype claim verification offline before changing production. Measure
+whether it flags the candidate's `h4` claim and the off-topic answers to
+`s04-reader` (BM25) and `rt5` (hybrid), while retaining relevant, supported
+claims. Review false positives against the cited passages and report the time
+the verifier adds. The general-only abstentions (`go2`–`go5`) need a separate
+experiment because there are no claims for a verifier to check.
+
+Before either change, a person should review the 21 draft annotations in
+`annotations.json`. Any further prompt should be tested on new held-out
+questions, since the `pa` and 8 December sets have now been used to compare
+prompts.
 
 Evaluate citation highlighting separately in the browser.

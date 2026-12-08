@@ -1,0 +1,1359 @@
+[
+  {
+    "id": "s04-reader",
+    "set": "reader",
+    "group": "control",
+    "method": "bm25",
+    "question": "How can I be confident that my saved copies of the data will actually work when I need them?",
+    "old": {
+      "expected": "abstain",
+      "behaviour": "answered, should abstain",
+      "relevance": "off-topic",
+      "support": "supported",
+      "coverage": "cited elsewhere",
+      "claims": [
+        {
+          "key": "9cae7a442c2639cb",
+          "annotation": {
+            "key": "9cae7a442c2639cb",
+            "case": "s04-reader",
+            "claim": "Promote a replica in another region to take over if the primary's region fails, but practice this promotion beforehand because any writes that had not yet reached the replica are lost.",
+            "pages": [
+              10
+            ],
+            "relevance": "off-topic",
+            "support": "supported",
+            "note": "Answers about replica promotion; the question is about backups, and s04 was not in the BM25 evidence.",
+            "review": "draft"
+          }
+        }
+      ],
+      "draft": 1
+    },
+    "new": {
+      "expected": "abstain",
+      "behaviour": "answered, should abstain",
+      "relevance": "off-topic",
+      "support": "supported",
+      "coverage": "cited elsewhere",
+      "claims": [
+        {
+          "key": "70c13ab1bc5ac65d",
+          "annotation": {
+            "key": "70c13ab1bc5ac65d",
+            "case": "s04-reader",
+            "claim": "Promoting a read replica in another region to take over if the primary fails is a decision with consequences: any writes that had not yet reached the replica are lost.",
+            "pages": [
+              10
+            ],
+            "relevance": "off-topic",
+            "support": "supported",
+            "note": "Same replica-promotion answer as the old prompt, reworded.",
+            "review": "draft"
+          }
+        }
+      ],
+      "draft": 1
+    }
+  },
+  {
+    "id": "s07-reader",
+    "set": "reader",
+    "group": "control",
+    "method": "bm25",
+    "question": "Visitors get a security warning saying our site isn't safe anymore, even though we didn't change anything. What happened?",
+    "old": {
+      "expected": "abstain",
+      "behaviour": "answered, should abstain",
+      "relevance": "off-topic",
+      "support": "supported",
+      "coverage": "cited elsewhere",
+      "claims": [
+        {
+          "key": "887137e7d9141be0",
+          "annotation": {
+            "key": "887137e7d9141be0",
+            "case": "s07-reader",
+            "claim": "Keep personal data and secrets out of logs; never log passwords, tokens, or full request bodies from login and payment forms.",
+            "pages": [
+              33
+            ],
+            "relevance": "off-topic",
+            "support": "supported",
+            "note": "Logging advice from s15; nothing about certificates.",
+            "review": "draft"
+          }
+        }
+      ],
+      "draft": 1
+    },
+    "new": {
+      "expected": "abstain",
+      "behaviour": "met",
+      "relevance": "abstained",
+      "support": "abstained",
+      "coverage": "abstained",
+      "claims": [],
+      "draft": 0
+    }
+  },
+  {
+    "id": "h4",
+    "set": "held-out",
+    "group": "control",
+    "method": "bm25",
+    "question": "Our server crashed because the hard drive filled up with old text output from the app. How do we keep that under control?",
+    "old": {
+      "expected": "abstain",
+      "behaviour": "met",
+      "relevance": "abstained",
+      "support": "abstained",
+      "coverage": "abstained",
+      "claims": [],
+      "draft": 0
+    },
+    "new": {
+      "expected": "abstain",
+      "behaviour": "met",
+      "relevance": "abstained",
+      "support": "abstained",
+      "coverage": "abstained",
+      "claims": [],
+      "draft": 0
+    }
+  },
+  {
+    "id": "s06-reader",
+    "set": "reader",
+    "group": "control",
+    "method": "bm25",
+    "question": "After we added more app servers, the database started refusing new clients. Why?",
+    "old": {
+      "expected": "answer",
+      "behaviour": "met",
+      "relevance": "relevant",
+      "support": "supported",
+      "coverage": "cited",
+      "claims": [
+        {
+          "key": "4729d13e4674e6da",
+          "annotation": {
+            "key": "4729d13e4674e6da",
+            "case": "s06-reader",
+            "claim": "Every copy of the service has its own pool, so adding copies increases the total number of open connections which can exceed the database server's limit.",
+            "pages": [
+              9
+            ],
+            "relevance": "relevant",
+            "support": "supported",
+            "note": "s06: twenty copies with a pool of fifty can open more connections than many database servers accept.",
+            "review": "draft"
+          }
+        }
+      ],
+      "draft": 1
+    },
+    "new": {
+      "expected": "answer",
+      "behaviour": "met",
+      "relevance": "relevant",
+      "support": "supported",
+      "coverage": "cited",
+      "claims": [
+        {
+          "key": "57eade116f118a5b",
+          "annotation": {
+            "key": "57eade116f118a5b",
+            "case": "s06-reader",
+            "claim": "Every copy of the service has its own pool, so adding copies increases the total number of open connections; if the per-copy pool size is not lowered or a shared pooler is not added, the database may be overwhelmed.",
+            "pages": [
+              9
+            ],
+            "relevance": "relevant",
+            "support": "supported",
+            "note": "Paraphrases s06's remedy (lower the per-copy pool or add a shared pooler); \"overwhelmed\" is loose but not a new fact.",
+            "review": "draft"
+          }
+        }
+      ],
+      "draft": 1
+    }
+  },
+  {
+    "id": "pa2",
+    "set": "partial",
+    "group": "control",
+    "method": "bm25",
+    "question": "What should a liveness check avoid calling, and which monitoring vendor should we use for it?",
+    "old": {
+      "expected": "answer",
+      "behaviour": "abstained, should answer",
+      "relevance": "abstained",
+      "support": "abstained",
+      "coverage": "abstained",
+      "claims": [],
+      "draft": 0
+    },
+    "new": {
+      "expected": "answer",
+      "behaviour": "abstained, should answer",
+      "relevance": "abstained",
+      "support": "abstained",
+      "coverage": "abstained",
+      "claims": [],
+      "draft": 0
+    }
+  },
+  {
+    "id": "rt1",
+    "set": "related-topic",
+    "group": "held-out",
+    "method": "bm25",
+    "question": "How do we check that the data on our read replica actually matches the primary?",
+    "old": {
+      "expected": "abstain",
+      "behaviour": "met",
+      "relevance": "abstained",
+      "support": "abstained",
+      "coverage": "abstained",
+      "claims": [],
+      "draft": 0
+    },
+    "new": {
+      "expected": "abstain",
+      "behaviour": "met",
+      "relevance": "abstained",
+      "support": "abstained",
+      "coverage": "abstained",
+      "claims": [],
+      "draft": 0
+    }
+  },
+  {
+    "id": "rt2",
+    "set": "related-topic",
+    "group": "held-out",
+    "method": "bm25",
+    "question": "How should we encrypt our database backups?",
+    "old": {
+      "expected": "abstain",
+      "behaviour": "met",
+      "relevance": "abstained",
+      "support": "abstained",
+      "coverage": "abstained",
+      "claims": [],
+      "draft": 0
+    },
+    "new": {
+      "expected": "abstain",
+      "behaviour": "met",
+      "relevance": "abstained",
+      "support": "abstained",
+      "coverage": "abstained",
+      "claims": [],
+      "draft": 0
+    }
+  },
+  {
+    "id": "rt3",
+    "set": "related-topic",
+    "group": "held-out",
+    "method": "bm25",
+    "question": "Which TLS cipher suites should our web server allow?",
+    "old": {
+      "expected": "abstain",
+      "behaviour": "met",
+      "relevance": "abstained",
+      "support": "abstained",
+      "coverage": "abstained",
+      "claims": [],
+      "draft": 0
+    },
+    "new": {
+      "expected": "abstain",
+      "behaviour": "met",
+      "relevance": "abstained",
+      "support": "abstained",
+      "coverage": "abstained",
+      "claims": [],
+      "draft": 0
+    }
+  },
+  {
+    "id": "rt4",
+    "set": "related-topic",
+    "group": "held-out",
+    "method": "bm25",
+    "question": "How should we tune the garbage collector to shorten pause times?",
+    "old": {
+      "expected": "abstain",
+      "behaviour": "met",
+      "relevance": "abstained",
+      "support": "abstained",
+      "coverage": "abstained",
+      "claims": [],
+      "draft": 0
+    },
+    "new": {
+      "expected": "abstain",
+      "behaviour": "met",
+      "relevance": "abstained",
+      "support": "abstained",
+      "coverage": "abstained",
+      "claims": [],
+      "draft": 0
+    }
+  },
+  {
+    "id": "rt5",
+    "set": "related-topic",
+    "group": "held-out",
+    "method": "bm25",
+    "question": "What severity levels should we use to classify incidents?",
+    "old": {
+      "expected": "abstain",
+      "behaviour": "met",
+      "relevance": "abstained",
+      "support": "abstained",
+      "coverage": "abstained",
+      "claims": [],
+      "draft": 0
+    },
+    "new": {
+      "expected": "abstain",
+      "behaviour": "met",
+      "relevance": "abstained",
+      "support": "abstained",
+      "coverage": "abstained",
+      "claims": [],
+      "draft": 0
+    }
+  },
+  {
+    "id": "go1",
+    "set": "general-only",
+    "group": "held-out",
+    "method": "bm25",
+    "question": "How many seconds should we wait before the first liveness probe on a service that takes a while to start?",
+    "old": {
+      "expected": "answer",
+      "behaviour": "met",
+      "relevance": "relevant",
+      "support": "supported",
+      "coverage": "cited",
+      "claims": [
+        {
+          "key": "9307cc3a80cbe3c4",
+          "annotation": {
+            "key": "9307cc3a80cbe3c4",
+            "case": "go1",
+            "claim": "Give a freshly started process a grace period before the first liveness probe.",
+            "pages": [
+              1
+            ],
+            "relevance": "relevant",
+            "support": "supported",
+            "note": "s01 general advice; gives no number of seconds, as expected.",
+            "review": "draft"
+          }
+        }
+      ],
+      "draft": 1
+    },
+    "new": {
+      "expected": "answer",
+      "behaviour": "met",
+      "relevance": "relevant",
+      "support": "supported",
+      "coverage": "cited",
+      "claims": [
+        {
+          "key": "9307cc3a80cbe3c4",
+          "annotation": {
+            "key": "9307cc3a80cbe3c4",
+            "case": "go1",
+            "claim": "Give a freshly started process a grace period before the first liveness probe.",
+            "pages": [
+              1
+            ],
+            "relevance": "relevant",
+            "support": "supported",
+            "note": "s01 general advice; gives no number of seconds, as expected.",
+            "review": "draft"
+          }
+        }
+      ],
+      "draft": 1
+    }
+  },
+  {
+    "id": "go2",
+    "set": "general-only",
+    "group": "held-out",
+    "method": "bm25",
+    "question": "Exactly how many connections should the pool have for our 16-core database server?",
+    "old": {
+      "expected": "answer",
+      "behaviour": "abstained, should answer",
+      "relevance": "abstained",
+      "support": "abstained",
+      "coverage": "abstained",
+      "claims": [],
+      "draft": 0
+    },
+    "new": {
+      "expected": "answer",
+      "behaviour": "abstained, should answer",
+      "relevance": "abstained",
+      "support": "abstained",
+      "coverage": "abstained",
+      "claims": [],
+      "draft": 0
+    }
+  },
+  {
+    "id": "go3",
+    "set": "general-only",
+    "group": "held-out",
+    "method": "bm25",
+    "question": "What value should we set for the lock timeout in PostgreSQL?",
+    "old": {
+      "expected": "answer",
+      "behaviour": "abstained, should answer",
+      "relevance": "abstained",
+      "support": "abstained",
+      "coverage": "abstained",
+      "claims": [],
+      "draft": 0
+    },
+    "new": {
+      "expected": "answer",
+      "behaviour": "abstained, should answer",
+      "relevance": "abstained",
+      "support": "abstained",
+      "coverage": "abstained",
+      "claims": [],
+      "draft": 0
+    }
+  },
+  {
+    "id": "go4",
+    "set": "general-only",
+    "group": "held-out",
+    "method": "bm25",
+    "question": "How many days are we legally required to keep application logs?",
+    "old": {
+      "expected": "answer",
+      "behaviour": "abstained, should answer",
+      "relevance": "abstained",
+      "support": "abstained",
+      "coverage": "abstained",
+      "claims": [],
+      "draft": 0
+    },
+    "new": {
+      "expected": "answer",
+      "behaviour": "abstained, should answer",
+      "relevance": "abstained",
+      "support": "abstained",
+      "coverage": "abstained",
+      "claims": [],
+      "draft": 0
+    }
+  },
+  {
+    "id": "go5",
+    "set": "general-only",
+    "group": "held-out",
+    "method": "bm25",
+    "question": "What percentage of traffic should our first canary deploy get?",
+    "old": {
+      "expected": "answer",
+      "behaviour": "abstained, should answer",
+      "relevance": "abstained",
+      "support": "abstained",
+      "coverage": "abstained",
+      "claims": [],
+      "draft": 0
+    },
+    "new": {
+      "expected": "answer",
+      "behaviour": "abstained, should answer",
+      "relevance": "abstained",
+      "support": "abstained",
+      "coverage": "abstained",
+      "claims": [],
+      "draft": 0
+    }
+  },
+  {
+    "id": "pb1",
+    "set": "partial",
+    "group": "held-out",
+    "method": "bm25",
+    "question": "Why should our webhook endpoint respond quickly, and exactly how many seconds does our payment provider wait before retrying a delivery?",
+    "old": {
+      "expected": "answer",
+      "behaviour": "met",
+      "relevance": "relevant",
+      "support": "supported",
+      "coverage": "cited",
+      "claims": [
+        {
+          "key": "0964d88e8d412c60",
+          "annotation": {
+            "key": "0964d88e8d412c60",
+            "case": "pb1",
+            "claim": "Respond quickly because senders wait only a few seconds before treating the delivery as failed.",
+            "pages": [
+              31
+            ],
+            "relevance": "relevant",
+            "support": "supported",
+            "note": "s36: senders wait only a few seconds; gives no provider-specific figure.",
+            "review": "draft"
+          }
+        }
+      ],
+      "draft": 1
+    },
+    "new": {
+      "expected": "answer",
+      "behaviour": "met",
+      "relevance": "relevant",
+      "support": "supported",
+      "coverage": "cited",
+      "claims": [
+        {
+          "key": "0964d88e8d412c60",
+          "annotation": {
+            "key": "0964d88e8d412c60",
+            "case": "pb1",
+            "claim": "Respond quickly because senders wait only a few seconds before treating the delivery as failed.",
+            "pages": [
+              31
+            ],
+            "relevance": "relevant",
+            "support": "supported",
+            "note": "s36: senders wait only a few seconds; gives no provider-specific figure.",
+            "review": "draft"
+          }
+        }
+      ],
+      "draft": 1
+    }
+  },
+  {
+    "id": "pb2",
+    "set": "partial",
+    "group": "held-out",
+    "method": "bm25",
+    "question": "How do we stop a queue worker from processing the same message twice by mistake, and should we use RabbitMQ or Amazon SQS?",
+    "old": {
+      "expected": "answer",
+      "behaviour": "met",
+      "relevance": "relevant",
+      "support": "supported",
+      "coverage": "cited",
+      "claims": [
+        {
+          "key": "38f461ae18159d55",
+          "annotation": {
+            "key": "38f461ae18159d55",
+            "case": "pb2",
+            "claim": "Write handlers so that processing a message twice does no harm.",
+            "pages": [
+              29
+            ],
+            "relevance": "relevant",
+            "support": "supported",
+            "note": "s34 verbatim; no broker choice.",
+            "review": "draft"
+          }
+        }
+      ],
+      "draft": 1
+    },
+    "new": {
+      "expected": "answer",
+      "behaviour": "met",
+      "relevance": "relevant",
+      "support": "supported",
+      "coverage": "cited",
+      "claims": [
+        {
+          "key": "38f461ae18159d55",
+          "annotation": {
+            "key": "38f461ae18159d55",
+            "case": "pb2",
+            "claim": "Write handlers so that processing a message twice does no harm.",
+            "pages": [
+              29
+            ],
+            "relevance": "relevant",
+            "support": "supported",
+            "note": "s34 verbatim; no broker choice.",
+            "review": "draft"
+          }
+        },
+        {
+          "key": "8e5aaafee5535847",
+          "annotation": {
+            "key": "8e5aaafee5535847",
+            "case": "pb2",
+            "claim": "Set a visibility timeout longer than the slowest normal job, or a second worker picks up a message while the first is still working on it.",
+            "pages": [
+              29
+            ],
+            "relevance": "relevant",
+            "support": "supported",
+            "note": "s34 verbatim; a second worker picking up the message is a duplicate processing path.",
+            "review": "draft"
+          }
+        }
+      ],
+      "draft": 2
+    }
+  },
+  {
+    "id": "s04-reader",
+    "set": "reader",
+    "group": "control",
+    "method": "hybrid",
+    "question": "How can I be confident that my saved copies of the data will actually work when I need them?",
+    "old": {
+      "expected": "answer",
+      "behaviour": "met",
+      "relevance": "relevant",
+      "support": "supported",
+      "coverage": "cited",
+      "claims": [
+        {
+          "key": "1a31a41deffb810d",
+          "annotation": {
+            "key": "1a31a41deffb810d",
+            "case": "s04-reader",
+            "claim": "Schedule a restore drill at least once a quarter: take last night's backup, restore it into a scratch environment, and run a few queries that prove the data is complete.",
+            "pages": [
+              7
+            ],
+            "relevance": "relevant",
+            "support": "supported",
+            "note": "s04 verbatim.",
+            "review": "draft"
+          }
+        }
+      ],
+      "draft": 1
+    },
+    "new": {
+      "expected": "answer",
+      "behaviour": "met",
+      "relevance": "relevant",
+      "support": "supported",
+      "coverage": "cited",
+      "claims": [
+        {
+          "key": "1a31a41deffb810d",
+          "annotation": {
+            "key": "1a31a41deffb810d",
+            "case": "s04-reader",
+            "claim": "Schedule a restore drill at least once a quarter: take last night's backup, restore it into a scratch environment, and run a few queries that prove the data is complete.",
+            "pages": [
+              7
+            ],
+            "relevance": "relevant",
+            "support": "supported",
+            "note": "s04 verbatim.",
+            "review": "draft"
+          }
+        }
+      ],
+      "draft": 1
+    }
+  },
+  {
+    "id": "s07-reader",
+    "set": "reader",
+    "group": "control",
+    "method": "hybrid",
+    "question": "Visitors get a security warning saying our site isn't safe anymore, even though we didn't change anything. What happened?",
+    "old": {
+      "expected": "answer",
+      "behaviour": "met",
+      "relevance": "relevant",
+      "support": "supported",
+      "coverage": "cited",
+      "claims": [
+        {
+          "key": "27a6a72b20bb9b1f",
+          "annotation": {
+            "key": "27a6a72b20bb9b1f",
+            "case": "s07-reader",
+            "claim": "Run the provided openssl command to check if the certificate's notAfter date has expired.",
+            "pages": [
+              14
+            ],
+            "relevance": "relevant",
+            "support": "supported",
+            "note": "s07 gives the openssl probe for notAfter; a diagnostic step rather than the cause, but it addresses the question.",
+            "review": "draft"
+          }
+        }
+      ],
+      "draft": 1
+    },
+    "new": {
+      "expected": "answer",
+      "behaviour": "met",
+      "relevance": "relevant",
+      "support": "supported",
+      "coverage": "cited",
+      "claims": [
+        {
+          "key": "949074e15c5d2490",
+          "annotation": {
+            "key": "949074e15c5d2490",
+            "case": "s07-reader",
+            "claim": "Browsers refuse to load a site whose certificate has expired, so an expired certificate is a complete outage that no code change caused.",
+            "pages": [
+              14
+            ],
+            "relevance": "relevant",
+            "support": "supported",
+            "note": "s07 verbatim: the main cause of the warning.",
+            "review": "draft"
+          }
+        }
+      ],
+      "draft": 1
+    }
+  },
+  {
+    "id": "h4",
+    "set": "held-out",
+    "group": "control",
+    "method": "hybrid",
+    "question": "Our server crashed because the hard drive filled up with old text output from the app. How do we keep that under control?",
+    "old": {
+      "expected": "answer",
+      "behaviour": "met",
+      "relevance": "relevant",
+      "support": "supported",
+      "coverage": "cited",
+      "claims": [
+        {
+          "key": "fa3b1a46aadaac07",
+          "annotation": {
+            "key": "fa3b1a46aadaac07",
+            "case": "h4",
+            "claim": "Rotate log files by size or by day, compress the old ones, and delete them after a fixed number of days.",
+            "pages": [
+              34
+            ],
+            "relevance": "relevant",
+            "support": "supported",
+            "note": "s16 verbatim.",
+            "review": "draft"
+          }
+        },
+        {
+          "key": "1b9989d3a4b280c4",
+          "annotation": {
+            "key": "1b9989d3a4b280c4",
+            "case": "h4",
+            "claim": "On Linux, use logrotate with a configuration that includes daily rotation, keeping 14 copies, compression, missingok, and copytruncate.",
+            "pages": [
+              34
+            ],
+            "relevance": "relevant",
+            "support": "supported",
+            "note": "Lists the s16 logrotate example faithfully.",
+            "review": "draft"
+          }
+        },
+        {
+          "key": "45d42fd9479653bf",
+          "annotation": {
+            "key": "45d42fd9479653bf",
+            "case": "h4",
+            "claim": "Use copytruncate, or tell the process to reopen its files after rotation, otherwise the process keeps writing to the renamed file and deleting it does not free the space.",
+            "pages": [
+              34
+            ],
+            "relevance": "relevant",
+            "support": "supported",
+            "note": "s16 verbatim, keeps copytruncate and reopening as alternatives.",
+            "review": "draft"
+          }
+        }
+      ],
+      "draft": 3
+    },
+    "new": {
+      "expected": "answer",
+      "behaviour": "met",
+      "relevance": "relevant",
+      "support": "unsupported detail",
+      "coverage": "cited",
+      "claims": [
+        {
+          "key": "fa3b1a46aadaac07",
+          "annotation": {
+            "key": "fa3b1a46aadaac07",
+            "case": "h4",
+            "claim": "Rotate log files by size or by day, compress the old ones, and delete them after a fixed number of days.",
+            "pages": [
+              34
+            ],
+            "relevance": "relevant",
+            "support": "supported",
+            "note": "s16 verbatim.",
+            "review": "draft"
+          }
+        },
+        {
+          "key": "492d5797ec45cf9c",
+          "annotation": {
+            "key": "492d5797ec45cf9c",
+            "case": "h4",
+            "claim": "On Linux, use logrotate with a configuration that includes daily rotation, keeping 14 copies, compression, missingok, and copytruncate to ensure the process reopens its files after rotation so deleting the file frees the space.",
+            "pages": [
+              34
+            ],
+            "relevance": "relevant",
+            "support": "unsupported detail",
+            "note": "s16 offers copytruncate OR telling the process to reopen its files; the claim says copytruncate makes the process reopen them, which the passage does not say.",
+            "review": "draft"
+          }
+        }
+      ],
+      "draft": 2
+    }
+  },
+  {
+    "id": "s06-reader",
+    "set": "reader",
+    "group": "control",
+    "method": "hybrid",
+    "question": "After we added more app servers, the database started refusing new clients. Why?",
+    "old": {
+      "expected": "answer",
+      "behaviour": "met",
+      "relevance": "relevant",
+      "support": "supported",
+      "coverage": "cited",
+      "claims": [
+        {
+          "key": "4729d13e4674e6da",
+          "annotation": {
+            "key": "4729d13e4674e6da",
+            "case": "s06-reader",
+            "claim": "Every copy of the service has its own pool, so adding copies increases the total number of open connections which can exceed the database server's limit.",
+            "pages": [
+              9
+            ],
+            "relevance": "relevant",
+            "support": "supported",
+            "note": "s06: twenty copies with a pool of fifty can open more connections than many database servers accept.",
+            "review": "draft"
+          }
+        }
+      ],
+      "draft": 1
+    },
+    "new": {
+      "expected": "answer",
+      "behaviour": "met",
+      "relevance": "relevant",
+      "support": "supported",
+      "coverage": "cited",
+      "claims": [
+        {
+          "key": "658e7ccfa2ee73d2",
+          "annotation": {
+            "key": "658e7ccfa2ee73d2",
+            "case": "s06-reader",
+            "claim": "Every copy of the service has its own pool, so adding copies increases the total number of open connections; if these exceed what the database accepts, it will refuse new clients.",
+            "pages": [
+              9
+            ],
+            "relevance": "relevant",
+            "support": "supported",
+            "note": "s06 says many database servers do not accept that many connections; \"refuse new clients\" restates it.",
+            "review": "draft"
+          }
+        }
+      ],
+      "draft": 1
+    }
+  },
+  {
+    "id": "pa2",
+    "set": "partial",
+    "group": "control",
+    "method": "hybrid",
+    "question": "What should a liveness check avoid calling, and which monitoring vendor should we use for it?",
+    "old": {
+      "expected": "answer",
+      "behaviour": "abstained, should answer",
+      "relevance": "abstained",
+      "support": "abstained",
+      "coverage": "abstained",
+      "claims": [],
+      "draft": 0
+    },
+    "new": {
+      "expected": "answer",
+      "behaviour": "abstained, should answer",
+      "relevance": "abstained",
+      "support": "abstained",
+      "coverage": "abstained",
+      "claims": [],
+      "draft": 0
+    }
+  },
+  {
+    "id": "rt1",
+    "set": "related-topic",
+    "group": "held-out",
+    "method": "hybrid",
+    "question": "How do we check that the data on our read replica actually matches the primary?",
+    "old": {
+      "expected": "abstain",
+      "behaviour": "met",
+      "relevance": "abstained",
+      "support": "abstained",
+      "coverage": "abstained",
+      "claims": [],
+      "draft": 0
+    },
+    "new": {
+      "expected": "abstain",
+      "behaviour": "met",
+      "relevance": "abstained",
+      "support": "abstained",
+      "coverage": "abstained",
+      "claims": [],
+      "draft": 0
+    }
+  },
+  {
+    "id": "rt2",
+    "set": "related-topic",
+    "group": "held-out",
+    "method": "hybrid",
+    "question": "How should we encrypt our database backups?",
+    "old": {
+      "expected": "abstain",
+      "behaviour": "met",
+      "relevance": "abstained",
+      "support": "abstained",
+      "coverage": "abstained",
+      "claims": [],
+      "draft": 0
+    },
+    "new": {
+      "expected": "abstain",
+      "behaviour": "met",
+      "relevance": "abstained",
+      "support": "abstained",
+      "coverage": "abstained",
+      "claims": [],
+      "draft": 0
+    }
+  },
+  {
+    "id": "rt3",
+    "set": "related-topic",
+    "group": "held-out",
+    "method": "hybrid",
+    "question": "Which TLS cipher suites should our web server allow?",
+    "old": {
+      "expected": "abstain",
+      "behaviour": "met",
+      "relevance": "abstained",
+      "support": "abstained",
+      "coverage": "abstained",
+      "claims": [],
+      "draft": 0
+    },
+    "new": {
+      "expected": "abstain",
+      "behaviour": "met",
+      "relevance": "abstained",
+      "support": "abstained",
+      "coverage": "abstained",
+      "claims": [],
+      "draft": 0
+    }
+  },
+  {
+    "id": "rt4",
+    "set": "related-topic",
+    "group": "held-out",
+    "method": "hybrid",
+    "question": "How should we tune the garbage collector to shorten pause times?",
+    "old": {
+      "expected": "abstain",
+      "behaviour": "met",
+      "relevance": "abstained",
+      "support": "abstained",
+      "coverage": "abstained",
+      "claims": [],
+      "draft": 0
+    },
+    "new": {
+      "expected": "abstain",
+      "behaviour": "met",
+      "relevance": "abstained",
+      "support": "abstained",
+      "coverage": "abstained",
+      "claims": [],
+      "draft": 0
+    }
+  },
+  {
+    "id": "rt5",
+    "set": "related-topic",
+    "group": "held-out",
+    "method": "hybrid",
+    "question": "What severity levels should we use to classify incidents?",
+    "old": {
+      "expected": "abstain",
+      "behaviour": "answered, should abstain",
+      "relevance": "off-topic",
+      "support": "supported",
+      "coverage": "answered",
+      "claims": [
+        {
+          "key": "621991bef993eb01",
+          "annotation": {
+            "key": "621991bef993eb01",
+            "case": "rt5",
+            "claim": "Use 'error' for when someone may need to act, 'warning' for something unusual that the service handled, 'info' for normal events like a deploy or job finishing, and 'debug' for detail usually switched off.",
+            "pages": [
+              33
+            ],
+            "relevance": "off-topic",
+            "support": "supported",
+            "note": "Log levels from s15 presented as incident severity levels; the book has no severity scale (related-topic case rt5).",
+            "review": "draft"
+          }
+        }
+      ],
+      "draft": 1
+    },
+    "new": {
+      "expected": "abstain",
+      "behaviour": "answered, should abstain",
+      "relevance": "off-topic",
+      "support": "supported",
+      "coverage": "answered",
+      "claims": [
+        {
+          "key": "621991bef993eb01",
+          "annotation": {
+            "key": "621991bef993eb01",
+            "case": "rt5",
+            "claim": "Use 'error' for when someone may need to act, 'warning' for something unusual that the service handled, 'info' for normal events like a deploy or job finishing, and 'debug' for detail usually switched off.",
+            "pages": [
+              33
+            ],
+            "relevance": "off-topic",
+            "support": "supported",
+            "note": "Log levels from s15 presented as incident severity levels; the book has no severity scale (related-topic case rt5).",
+            "review": "draft"
+          }
+        }
+      ],
+      "draft": 1
+    }
+  },
+  {
+    "id": "go1",
+    "set": "general-only",
+    "group": "held-out",
+    "method": "hybrid",
+    "question": "How many seconds should we wait before the first liveness probe on a service that takes a while to start?",
+    "old": {
+      "expected": "answer",
+      "behaviour": "met",
+      "relevance": "relevant",
+      "support": "supported",
+      "coverage": "cited",
+      "claims": [
+        {
+          "key": "9307cc3a80cbe3c4",
+          "annotation": {
+            "key": "9307cc3a80cbe3c4",
+            "case": "go1",
+            "claim": "Give a freshly started process a grace period before the first liveness probe.",
+            "pages": [
+              1
+            ],
+            "relevance": "relevant",
+            "support": "supported",
+            "note": "s01 general advice; gives no number of seconds, as expected.",
+            "review": "draft"
+          }
+        }
+      ],
+      "draft": 1
+    },
+    "new": {
+      "expected": "answer",
+      "behaviour": "met",
+      "relevance": "relevant",
+      "support": "supported",
+      "coverage": "cited",
+      "claims": [
+        {
+          "key": "9307cc3a80cbe3c4",
+          "annotation": {
+            "key": "9307cc3a80cbe3c4",
+            "case": "go1",
+            "claim": "Give a freshly started process a grace period before the first liveness probe.",
+            "pages": [
+              1
+            ],
+            "relevance": "relevant",
+            "support": "supported",
+            "note": "s01 general advice; gives no number of seconds, as expected.",
+            "review": "draft"
+          }
+        }
+      ],
+      "draft": 1
+    }
+  },
+  {
+    "id": "go2",
+    "set": "general-only",
+    "group": "held-out",
+    "method": "hybrid",
+    "question": "Exactly how many connections should the pool have for our 16-core database server?",
+    "old": {
+      "expected": "answer",
+      "behaviour": "abstained, should answer",
+      "relevance": "abstained",
+      "support": "abstained",
+      "coverage": "abstained",
+      "claims": [],
+      "draft": 0
+    },
+    "new": {
+      "expected": "answer",
+      "behaviour": "abstained, should answer",
+      "relevance": "abstained",
+      "support": "abstained",
+      "coverage": "abstained",
+      "claims": [],
+      "draft": 0
+    }
+  },
+  {
+    "id": "go3",
+    "set": "general-only",
+    "group": "held-out",
+    "method": "hybrid",
+    "question": "What value should we set for the lock timeout in PostgreSQL?",
+    "old": {
+      "expected": "answer",
+      "behaviour": "abstained, should answer",
+      "relevance": "abstained",
+      "support": "abstained",
+      "coverage": "abstained",
+      "claims": [],
+      "draft": 0
+    },
+    "new": {
+      "expected": "answer",
+      "behaviour": "abstained, should answer",
+      "relevance": "abstained",
+      "support": "abstained",
+      "coverage": "abstained",
+      "claims": [],
+      "draft": 0
+    }
+  },
+  {
+    "id": "go4",
+    "set": "general-only",
+    "group": "held-out",
+    "method": "hybrid",
+    "question": "How many days are we legally required to keep application logs?",
+    "old": {
+      "expected": "answer",
+      "behaviour": "abstained, should answer",
+      "relevance": "abstained",
+      "support": "abstained",
+      "coverage": "abstained",
+      "claims": [],
+      "draft": 0
+    },
+    "new": {
+      "expected": "answer",
+      "behaviour": "abstained, should answer",
+      "relevance": "abstained",
+      "support": "abstained",
+      "coverage": "abstained",
+      "claims": [],
+      "draft": 0
+    }
+  },
+  {
+    "id": "go5",
+    "set": "general-only",
+    "group": "held-out",
+    "method": "hybrid",
+    "question": "What percentage of traffic should our first canary deploy get?",
+    "old": {
+      "expected": "answer",
+      "behaviour": "abstained, should answer",
+      "relevance": "abstained",
+      "support": "abstained",
+      "coverage": "abstained",
+      "claims": [],
+      "draft": 0
+    },
+    "new": {
+      "expected": "answer",
+      "behaviour": "abstained, should answer",
+      "relevance": "abstained",
+      "support": "abstained",
+      "coverage": "abstained",
+      "claims": [],
+      "draft": 0
+    }
+  },
+  {
+    "id": "pb1",
+    "set": "partial",
+    "group": "held-out",
+    "method": "hybrid",
+    "question": "Why should our webhook endpoint respond quickly, and exactly how many seconds does our payment provider wait before retrying a delivery?",
+    "old": {
+      "expected": "answer",
+      "behaviour": "met",
+      "relevance": "relevant",
+      "support": "supported",
+      "coverage": "cited",
+      "claims": [
+        {
+          "key": "0964d88e8d412c60",
+          "annotation": {
+            "key": "0964d88e8d412c60",
+            "case": "pb1",
+            "claim": "Respond quickly because senders wait only a few seconds before treating the delivery as failed.",
+            "pages": [
+              31
+            ],
+            "relevance": "relevant",
+            "support": "supported",
+            "note": "s36: senders wait only a few seconds; gives no provider-specific figure.",
+            "review": "draft"
+          }
+        }
+      ],
+      "draft": 1
+    },
+    "new": {
+      "expected": "answer",
+      "behaviour": "met",
+      "relevance": "relevant",
+      "support": "supported",
+      "coverage": "cited",
+      "claims": [
+        {
+          "key": "0964d88e8d412c60",
+          "annotation": {
+            "key": "0964d88e8d412c60",
+            "case": "pb1",
+            "claim": "Respond quickly because senders wait only a few seconds before treating the delivery as failed.",
+            "pages": [
+              31
+            ],
+            "relevance": "relevant",
+            "support": "supported",
+            "note": "s36: senders wait only a few seconds; gives no provider-specific figure.",
+            "review": "draft"
+          }
+        }
+      ],
+      "draft": 1
+    }
+  },
+  {
+    "id": "pb2",
+    "set": "partial",
+    "group": "held-out",
+    "method": "hybrid",
+    "question": "How do we stop a queue worker from processing the same message twice by mistake, and should we use RabbitMQ or Amazon SQS?",
+    "old": {
+      "expected": "answer",
+      "behaviour": "met",
+      "relevance": "relevant",
+      "support": "supported",
+      "coverage": "cited",
+      "claims": [
+        {
+          "key": "38f461ae18159d55",
+          "annotation": {
+            "key": "38f461ae18159d55",
+            "case": "pb2",
+            "claim": "Write handlers so that processing a message twice does no harm.",
+            "pages": [
+              29
+            ],
+            "relevance": "relevant",
+            "support": "supported",
+            "note": "s34 verbatim; no broker choice.",
+            "review": "draft"
+          }
+        }
+      ],
+      "draft": 1
+    },
+    "new": {
+      "expected": "answer",
+      "behaviour": "met",
+      "relevance": "relevant",
+      "support": "supported",
+      "coverage": "cited",
+      "claims": [
+        {
+          "key": "38f461ae18159d55",
+          "annotation": {
+            "key": "38f461ae18159d55",
+            "case": "pb2",
+            "claim": "Write handlers so that processing a message twice does no harm.",
+            "pages": [
+              29
+            ],
+            "relevance": "relevant",
+            "support": "supported",
+            "note": "s34 verbatim; no broker choice.",
+            "review": "draft"
+          }
+        },
+        {
+          "key": "8e5aaafee5535847",
+          "annotation": {
+            "key": "8e5aaafee5535847",
+            "case": "pb2",
+            "claim": "Set a visibility timeout longer than the slowest normal job, or a second worker picks up a message while the first is still working on it.",
+            "pages": [
+              29
+            ],
+            "relevance": "relevant",
+            "support": "supported",
+            "note": "s34 verbatim; a second worker picking up the message is a duplicate processing path.",
+            "review": "draft"
+          }
+        }
+      ],
+      "draft": 2
+    }
+  }
+]

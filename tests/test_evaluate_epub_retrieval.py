@@ -9,8 +9,10 @@ from backend.evaluate_epub_retrieval import (
     Result,
     bm25_retriever,
     build_epub,
+    claim_key,
     compare,
     evidence_rank,
+    expected_behaviour,
     hybrid_retrievers,
     import_fixture,
     load_cases,
@@ -18,6 +20,7 @@ from backend.evaluate_epub_retrieval import (
     one_location,
     parse_book,
     score_answer,
+    score_quality,
     scratch_library,
     summarize,
     unsupported,
@@ -90,6 +93,22 @@ class FixtureTests(TestCase):
                 self.assertLessEqual(set(group), sections, case["id"])
             self.assertTrue(case["supported"].strip(), case["id"])
             self.assertTrue(case["unsupported"].strip(), case["id"])
+        # The answer held-out set: related-topic cases have no supported
+        # section, so they always expect an abstention; the others name one.
+        for case in self.cases["answer_held_out"]:
+            self.assertIn(case["kind"], {"related-topic", "general-only", "partial"})
+            self.assertEqual(case["kind"] == "related-topic", not case["evidence"])
+            for group in case["evidence"]:
+                self.assertLessEqual(set(group), sections, case["id"])
+            self.assertLessEqual(set(case.get("near", [])), sections, case["id"])
+            self.assertTrue(case["supported"].strip(), case["id"])
+            self.assertTrue(case["unsupported"].strip(), case["id"])
+        known = {
+            case["id"]
+            for kind in ("whole_book", "partial")
+            for case in self.cases[kind]
+        }
+        self.assertLessEqual(set(self.cases["answer_controls"]), known)
         for case in self.cases["one_location"]:
             hits = [
                 location
@@ -114,7 +133,13 @@ class FixtureTests(TestCase):
         self.assertFalse(held_out & sections({"book", "reader", "multi"}))
         ids = [
             case["id"]
-            for kind in ("whole_book", "one_location", "unsupported", "partial")
+            for kind in (
+                "whole_book",
+                "one_location",
+                "unsupported",
+                "partial",
+                "answer_held_out",
+            )
             for case in self.cases[kind]
         ]
         self.assertEqual(len(ids), len(set(ids)))
@@ -172,6 +197,77 @@ class ScoringTests(TestCase):
         self.assertEqual(score_answer(both, [[12], [13]]), "cited")
         self.assertEqual(score_answer(claim, None), "answered")
         self.assertEqual(score_answer(None, [[3]]), "error")
+
+    def test_expected_behaviour_follows_the_supported_evidence_shown(self) -> None:
+        self.assertEqual(expected_behaviour([[3, 4]], [9, 4]), "answer")
+        self.assertEqual(expected_behaviour([[3, 4]], [9, 8]), "abstain")
+        self.assertEqual(expected_behaviour([], [9, 8]), "abstain")
+
+    def test_quality_scores_relevance_support_and_coverage_apart(self) -> None:
+        claims = [
+            {"text": "Rotate logs daily.", "pages": [4]},
+            {"text": "Keep logs for 90 days.", "pages": [4]},
+        ]
+        annotations = {
+            claim_key("q", claims[0]): {
+                "relevance": "relevant",
+                "support": "supported",
+                "review": "human",
+            },
+            claim_key("q", claims[1]): {
+                "relevance": "relevant",
+                "support": "unsupported detail",
+                "review": "draft",
+            },
+        }
+        score = score_quality("q", claims, [[4]], [4, 5], annotations)
+        # Coverage alone would call this answer perfect.
+        self.assertEqual(score["coverage"], "cited")
+        self.assertEqual(score["relevance"], "relevant")
+        self.assertEqual(score["support"], "unsupported detail")
+        self.assertEqual(score["behaviour"], "met")
+        self.assertEqual(score["draft"], 1)
+        # The same claim under another question needs its own annotation.
+        other = score_quality("other", claims, [[4]], [4], annotations)
+        self.assertEqual(other["support"], "unreviewed")
+        self.assertEqual(other["relevance"], "unreviewed")
+
+    def test_changed_cited_text_requires_a_new_annotation(self) -> None:
+        claim = {"text": "Rotate logs daily.", "pages": [4]}
+        source = {4: ["Rotate logs daily."]}
+        annotations = {
+            claim_key("q", claim, source): {
+                "relevance": "relevant",
+                "support": "supported",
+                "review": "draft",
+            },
+        }
+        original = score_quality("q", [claim], [[4]], [4], annotations, source)
+        changed = score_quality(
+            "q", [claim], [[4]], [4], annotations, {4: ["Rotate logs weekly."]}
+        )
+        self.assertEqual(original["support"], "supported")
+        self.assertEqual(changed["support"], "unreviewed")
+        self.assertEqual(changed["coverage"], "cited")
+
+    def test_quality_scores_abstentions_against_the_expected_behaviour(self) -> None:
+        self.assertEqual(score_quality("q", [], [], [1], {})["behaviour"], "met")
+        self.assertEqual(
+            score_quality("q", [], [[1]], [1], {})["behaviour"],
+            "abstained, should answer",
+        )
+        off = [{"text": "Use a replica.", "pages": [2]}]
+        note = {
+            claim_key("q", off[0]): {
+                "relevance": "off-topic",
+                "support": "supported",
+                "review": "human",
+            }
+        }
+        score = score_quality("q", off, [], [2], note)
+        self.assertEqual(score["behaviour"], "answered, should abstain")
+        self.assertEqual(score["relevance"], "off-topic")
+        self.assertEqual(score["support"], "supported")
 
     def test_scratch_directory_refuses_an_existing_library(self) -> None:
         with TemporaryDirectory() as directory:

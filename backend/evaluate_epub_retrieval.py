@@ -555,6 +555,120 @@ def score_answer(claims: list[dict] | None, expected: list[list[int]] | None) ->
     return "partly cited" if any(coverage) else "cited elsewhere"
 
 
+# Answer quality is scored on three separate axes. Citation coverage comes
+# from score_answer. Relevance and support come from claim annotations a
+# person has reviewed, because whether a claim answers the question and
+# whether its cited text says what it says cannot be read off the citations.
+RELEVANCE = ("relevant", "off-topic")
+SUPPORT = ("supported", "unsupported detail", "unsupported")
+REVIEWS = ("human", "draft")
+
+
+def claim_key(
+    case_id: str, claim: dict, cited_passages: dict[int, list[str]] | None = None
+) -> str:
+    """Identify a claim by its question, wording, locations and cited evidence."""
+    pages = sorted(claim["pages"])
+    source = cited_passages or {}
+    raw = json.dumps(
+        [
+            case_id,
+            squash(claim["text"]),
+            pages,
+            [[squash(text) for text in source.get(page, [])] for page in pages],
+        ]
+    )
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+
+
+def load_annotations(path: Path) -> dict[str, dict]:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    annotations = {}
+    for entry in data["claims"]:
+        # Templates written for claims nobody has annotated yet.
+        if entry["review"] == "todo":
+            continue
+        if entry["relevance"] not in RELEVANCE or entry["support"] not in SUPPORT:
+            raise ValueError(f"Unknown annotation value in {entry['key']}")
+        if entry["review"] not in REVIEWS:
+            raise ValueError(f"Unknown review status in {entry['key']}")
+        if entry["key"] in annotations:
+            raise ValueError(f"Duplicate annotation {entry['key']}")
+        annotations[entry["key"]] = entry
+    return annotations
+
+
+def expected_behaviour(evidence: list[list[int]], shown: list[int]) -> str:
+    """Answer when retrieval showed a supported location, otherwise abstain."""
+    supported = {page for group in evidence for page in group}
+    return "answer" if supported.intersection(shown) else "abstain"
+
+
+def score_quality(
+    case_id: str,
+    claims: list[dict] | None,
+    evidence: list[list[int]],
+    shown: list[int],
+    annotations: dict[str, dict],
+    cited_passages: dict[int, list[str]] | None = None,
+) -> dict:
+    """Score behaviour, relevance, claim support and citation coverage apart.
+
+    A claim without an annotation makes its answer's relevance and support
+    "unreviewed" rather than guessing. "draft" counts annotations nobody has
+    confirmed yet.
+    """
+    expected = expected_behaviour(evidence, shown)
+    coverage = score_answer(claims, evidence or None)
+    if claims is None:
+        return {
+            "expected": expected,
+            "behaviour": "error",
+            "relevance": "error",
+            "support": "error",
+            "coverage": coverage,
+            "claims": [],
+            "draft": 0,
+        }
+    if not claims:
+        return {
+            "expected": expected,
+            "behaviour": "met" if expected == "abstain" else "abstained, should answer",
+            "relevance": "abstained",
+            "support": "abstained",
+            "coverage": coverage,
+            "claims": [],
+            "draft": 0,
+        }
+    keys = [claim_key(case_id, claim, cited_passages) for claim in claims]
+    notes = [annotations.get(key) for key in keys]
+    reviewed = [note for note in notes if note is not None]
+    if len(reviewed) < len(notes):
+        relevance = support = "unreviewed"
+    else:
+        relevant = sum(note["relevance"] == "relevant" for note in reviewed)
+        relevance = (
+            "relevant"
+            if relevant == len(reviewed)
+            else "partly relevant"
+            if relevant
+            else "off-topic"
+        )
+        support = max((note["support"] for note in reviewed), key=SUPPORT.index)
+    return {
+        "expected": expected,
+        "behaviour": "met" if expected == "answer" else "answered, should abstain",
+        "relevance": relevance,
+        "support": support,
+        "coverage": coverage,
+        "claims": [
+            {"key": key, "annotation": note}
+            for key, note in zip(keys, notes, strict=True)
+        ],
+        "draft": sum(note["review"] == "draft" for note in reviewed),
+    }
+
+
 def answer_whole_book(measured: list[Result]) -> list[dict]:
     results = []
     for row in measured:

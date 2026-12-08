@@ -1,0 +1,489 @@
+[
+  {
+    "id": "s04-reader",
+    "set": "reader",
+    "group": "control",
+    "method": "bm25",
+    "question": "How can I be confident that my saved copies of the data will actually work when I need them?",
+    "old": {
+      "expected": "abstain",
+      "behaviour": "answered, should abstain",
+      "relevance": "off-topic",
+      "support": "supported",
+      "coverage": "cited elsewhere",
+      "claims": [
+        {
+          "key": "2927563ccac9c7c1",
+          "annotation": {
+            "key": "2927563ccac9c7c1",
+            "case": "s04-reader",
+            "claim": "Promoting a read replica in another region to take over if the primary fails is risky because any writes that had not yet reached the replica are lost.",
+            "pages": [
+              10
+            ],
+            "relevance": "off-topic",
+            "support": "supported",
+            "note": "Replica promotion again; s04 was not in the BM25 evidence.",
+            "review": "draft"
+          }
+        }
+      ],
+      "draft": 1
+    },
+    "new": {
+      "expected": "abstain",
+      "behaviour": "answered, should abstain",
+      "relevance": "off-topic",
+      "support": "supported",
+      "coverage": "cited elsewhere",
+      "claims": [
+        {
+          "key": "70c13ab1bc5ac65d",
+          "annotation": {
+            "key": "70c13ab1bc5ac65d",
+            "case": "s04-reader",
+            "claim": "Promoting a read replica in another region to take over if the primary fails is a decision with consequences: any writes that had not yet reached the replica are lost.",
+            "pages": [
+              10
+            ],
+            "relevance": "off-topic",
+            "support": "supported",
+            "note": "Same replica-promotion answer as the old prompt, reworded.",
+            "review": "draft"
+          }
+        }
+      ],
+      "draft": 1
+    }
+  },
+  {
+    "id": "s07-reader",
+    "set": "reader",
+    "group": "control",
+    "method": "bm25",
+    "question": "Visitors get a security warning saying our site isn't safe anymore, even though we didn't change anything. What happened?",
+    "old": {
+      "expected": "abstain",
+      "behaviour": "met",
+      "relevance": "abstained",
+      "support": "abstained",
+      "coverage": "abstained",
+      "claims": [],
+      "draft": 0
+    },
+    "new": {
+      "expected": "abstain",
+      "behaviour": "met",
+      "relevance": "abstained",
+      "support": "abstained",
+      "coverage": "abstained",
+      "claims": [],
+      "draft": 0
+    }
+  },
+  {
+    "id": "h4",
+    "set": "held-out",
+    "group": "control",
+    "method": "bm25",
+    "question": "Our server crashed because the hard drive filled up with old text output from the app. How do we keep that under control?",
+    "old": {
+      "expected": "abstain",
+      "behaviour": "met",
+      "relevance": "abstained",
+      "support": "abstained",
+      "coverage": "abstained",
+      "claims": [],
+      "draft": 0
+    },
+    "new": {
+      "expected": "abstain",
+      "behaviour": "met",
+      "relevance": "abstained",
+      "support": "abstained",
+      "coverage": "abstained",
+      "claims": [],
+      "draft": 0
+    }
+  },
+  {
+    "id": "s06-reader",
+    "set": "reader",
+    "group": "control",
+    "method": "bm25",
+    "question": "After we added more app servers, the database started refusing new clients. Why?",
+    "old": {
+      "expected": "answer",
+      "behaviour": "met",
+      "relevance": "relevant",
+      "support": "supported",
+      "coverage": "cited",
+      "claims": [
+        {
+          "key": "4729d13e4674e6da",
+          "annotation": {
+            "key": "4729d13e4674e6da",
+            "case": "s06-reader",
+            "claim": "Every copy of the service has its own pool, so adding copies increases the total number of open connections which can exceed the database server's limit.",
+            "pages": [
+              9
+            ],
+            "relevance": "relevant",
+            "support": "supported",
+            "note": "s06: twenty copies with a pool of fifty can open more connections than many database servers accept.",
+            "review": "draft"
+          }
+        }
+      ],
+      "draft": 1
+    },
+    "new": {
+      "expected": "answer",
+      "behaviour": "met",
+      "relevance": "relevant",
+      "support": "supported",
+      "coverage": "cited",
+      "claims": [
+        {
+          "key": "57eade116f118a5b",
+          "annotation": {
+            "key": "57eade116f118a5b",
+            "case": "s06-reader",
+            "claim": "Every copy of the service has its own pool, so adding copies increases the total number of open connections; if the per-copy pool size is not lowered or a shared pooler is not added, the database may be overwhelmed.",
+            "pages": [
+              9
+            ],
+            "relevance": "relevant",
+            "support": "supported",
+            "note": "Paraphrases s06's remedy (lower the per-copy pool or add a shared pooler); \"overwhelmed\" is loose but not a new fact.",
+            "review": "draft"
+          }
+        }
+      ],
+      "draft": 1
+    }
+  },
+  {
+    "id": "pa2",
+    "set": "partial",
+    "group": "control",
+    "method": "bm25",
+    "question": "What should a liveness check avoid calling, and which monitoring vendor should we use for it?",
+    "old": {
+      "expected": "answer",
+      "behaviour": "abstained, should answer",
+      "relevance": "abstained",
+      "support": "abstained",
+      "coverage": "abstained",
+      "claims": [],
+      "draft": 0
+    },
+    "new": {
+      "expected": "answer",
+      "behaviour": "abstained, should answer",
+      "relevance": "abstained",
+      "support": "abstained",
+      "coverage": "abstained",
+      "claims": [],
+      "draft": 0
+    }
+  },
+  {
+    "id": "s04-reader",
+    "set": "reader",
+    "group": "control",
+    "method": "hybrid",
+    "question": "How can I be confident that my saved copies of the data will actually work when I need them?",
+    "old": {
+      "expected": "answer",
+      "behaviour": "met",
+      "relevance": "relevant",
+      "support": "supported",
+      "coverage": "cited",
+      "claims": [
+        {
+          "key": "1a31a41deffb810d",
+          "annotation": {
+            "key": "1a31a41deffb810d",
+            "case": "s04-reader",
+            "claim": "Schedule a restore drill at least once a quarter: take last night's backup, restore it into a scratch environment, and run a few queries that prove the data is complete.",
+            "pages": [
+              7
+            ],
+            "relevance": "relevant",
+            "support": "supported",
+            "note": "s04 verbatim.",
+            "review": "draft"
+          }
+        }
+      ],
+      "draft": 1
+    },
+    "new": {
+      "expected": "answer",
+      "behaviour": "met",
+      "relevance": "relevant",
+      "support": "supported",
+      "coverage": "cited",
+      "claims": [
+        {
+          "key": "1a31a41deffb810d",
+          "annotation": {
+            "key": "1a31a41deffb810d",
+            "case": "s04-reader",
+            "claim": "Schedule a restore drill at least once a quarter: take last night's backup, restore it into a scratch environment, and run a few queries that prove the data is complete.",
+            "pages": [
+              7
+            ],
+            "relevance": "relevant",
+            "support": "supported",
+            "note": "s04 verbatim.",
+            "review": "draft"
+          }
+        }
+      ],
+      "draft": 1
+    }
+  },
+  {
+    "id": "s07-reader",
+    "set": "reader",
+    "group": "control",
+    "method": "hybrid",
+    "question": "Visitors get a security warning saying our site isn't safe anymore, even though we didn't change anything. What happened?",
+    "old": {
+      "expected": "answer",
+      "behaviour": "met",
+      "relevance": "relevant",
+      "support": "supported",
+      "coverage": "cited",
+      "claims": [
+        {
+          "key": "b0a9209de2a26cfe",
+          "annotation": {
+            "key": "b0a9209de2a26cfe",
+            "case": "s07-reader",
+            "claim": "Run the command openssl s_client -connect example.org:443 -servername example.org </dev/null | openssl x509 -noout -enddate to check if the certificate has expired.",
+            "pages": [
+              14
+            ],
+            "relevance": "relevant",
+            "support": "supported",
+            "note": "s07 gives this command for reading the notAfter date.",
+            "review": "draft"
+          }
+        }
+      ],
+      "draft": 1
+    },
+    "new": {
+      "expected": "answer",
+      "behaviour": "met",
+      "relevance": "relevant",
+      "support": "supported",
+      "coverage": "cited",
+      "claims": [
+        {
+          "key": "949074e15c5d2490",
+          "annotation": {
+            "key": "949074e15c5d2490",
+            "case": "s07-reader",
+            "claim": "Browsers refuse to load a site whose certificate has expired, so an expired certificate is a complete outage that no code change caused.",
+            "pages": [
+              14
+            ],
+            "relevance": "relevant",
+            "support": "supported",
+            "note": "s07 verbatim: the main cause of the warning.",
+            "review": "draft"
+          }
+        }
+      ],
+      "draft": 1
+    }
+  },
+  {
+    "id": "h4",
+    "set": "held-out",
+    "group": "control",
+    "method": "hybrid",
+    "question": "Our server crashed because the hard drive filled up with old text output from the app. How do we keep that under control?",
+    "old": {
+      "expected": "answer",
+      "behaviour": "met",
+      "relevance": "relevant",
+      "support": "supported",
+      "coverage": "cited",
+      "claims": [
+        {
+          "key": "fa3b1a46aadaac07",
+          "annotation": {
+            "key": "fa3b1a46aadaac07",
+            "case": "h4",
+            "claim": "Rotate log files by size or by day, compress the old ones, and delete them after a fixed number of days.",
+            "pages": [
+              34
+            ],
+            "relevance": "relevant",
+            "support": "supported",
+            "note": "s16 verbatim.",
+            "review": "draft"
+          }
+        },
+        {
+          "key": "1b9989d3a4b280c4",
+          "annotation": {
+            "key": "1b9989d3a4b280c4",
+            "case": "h4",
+            "claim": "On Linux, use logrotate with a configuration that includes daily rotation, keeping 14 copies, compression, missingok, and copytruncate.",
+            "pages": [
+              34
+            ],
+            "relevance": "relevant",
+            "support": "supported",
+            "note": "Lists the s16 logrotate example faithfully.",
+            "review": "draft"
+          }
+        },
+        {
+          "key": "45d42fd9479653bf",
+          "annotation": {
+            "key": "45d42fd9479653bf",
+            "case": "h4",
+            "claim": "Use copytruncate, or tell the process to reopen its files after rotation, otherwise the process keeps writing to the renamed file and deleting it does not free the space.",
+            "pages": [
+              34
+            ],
+            "relevance": "relevant",
+            "support": "supported",
+            "note": "s16 verbatim, keeps copytruncate and reopening as alternatives.",
+            "review": "draft"
+          }
+        }
+      ],
+      "draft": 3
+    },
+    "new": {
+      "expected": "answer",
+      "behaviour": "met",
+      "relevance": "relevant",
+      "support": "unsupported detail",
+      "coverage": "cited",
+      "claims": [
+        {
+          "key": "fa3b1a46aadaac07",
+          "annotation": {
+            "key": "fa3b1a46aadaac07",
+            "case": "h4",
+            "claim": "Rotate log files by size or by day, compress the old ones, and delete them after a fixed number of days.",
+            "pages": [
+              34
+            ],
+            "relevance": "relevant",
+            "support": "supported",
+            "note": "s16 verbatim.",
+            "review": "draft"
+          }
+        },
+        {
+          "key": "492d5797ec45cf9c",
+          "annotation": {
+            "key": "492d5797ec45cf9c",
+            "case": "h4",
+            "claim": "On Linux, use logrotate with a configuration that includes daily rotation, keeping 14 copies, compression, missingok, and copytruncate to ensure the process reopens its files after rotation so deleting the file frees the space.",
+            "pages": [
+              34
+            ],
+            "relevance": "relevant",
+            "support": "unsupported detail",
+            "note": "s16 offers copytruncate OR telling the process to reopen its files; the claim says copytruncate makes the process reopen them, which the passage does not say.",
+            "review": "draft"
+          }
+        }
+      ],
+      "draft": 2
+    }
+  },
+  {
+    "id": "s06-reader",
+    "set": "reader",
+    "group": "control",
+    "method": "hybrid",
+    "question": "After we added more app servers, the database started refusing new clients. Why?",
+    "old": {
+      "expected": "answer",
+      "behaviour": "met",
+      "relevance": "relevant",
+      "support": "supported",
+      "coverage": "cited",
+      "claims": [
+        {
+          "key": "e82bc665f0d637b3",
+          "annotation": {
+            "key": "e82bc665f0d637b3",
+            "case": "s06-reader",
+            "claim": "Every copy of the service has its own pool, so adding copies increases the total number of open connections which can exceed what many database servers accept.",
+            "pages": [
+              9
+            ],
+            "relevance": "relevant",
+            "support": "supported",
+            "note": "s06 nearly verbatim.",
+            "review": "draft"
+          }
+        }
+      ],
+      "draft": 1
+    },
+    "new": {
+      "expected": "answer",
+      "behaviour": "met",
+      "relevance": "relevant",
+      "support": "supported",
+      "coverage": "cited",
+      "claims": [
+        {
+          "key": "658e7ccfa2ee73d2",
+          "annotation": {
+            "key": "658e7ccfa2ee73d2",
+            "case": "s06-reader",
+            "claim": "Every copy of the service has its own pool, so adding copies increases the total number of open connections; if these exceed what the database accepts, it will refuse new clients.",
+            "pages": [
+              9
+            ],
+            "relevance": "relevant",
+            "support": "supported",
+            "note": "s06 says many database servers do not accept that many connections; \"refuse new clients\" restates it.",
+            "review": "draft"
+          }
+        }
+      ],
+      "draft": 1
+    }
+  },
+  {
+    "id": "pa2",
+    "set": "partial",
+    "group": "control",
+    "method": "hybrid",
+    "question": "What should a liveness check avoid calling, and which monitoring vendor should we use for it?",
+    "old": {
+      "expected": "answer",
+      "behaviour": "abstained, should answer",
+      "relevance": "abstained",
+      "support": "abstained",
+      "coverage": "abstained",
+      "claims": [],
+      "draft": 0
+    },
+    "new": {
+      "expected": "answer",
+      "behaviour": "abstained, should answer",
+      "relevance": "abstained",
+      "support": "abstained",
+      "coverage": "abstained",
+      "claims": [],
+      "draft": 0
+    }
+  }
+]
