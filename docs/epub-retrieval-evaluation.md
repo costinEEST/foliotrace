@@ -767,6 +767,153 @@ uv run --locked python -I "$general_dir/general_only.py" report "$PWD" \
 claim nobody has annotated. Besides relevance and support, each entry
 records `gap`: whether the claim says the book leaves the detail open.
 
+### Abstention rule
+
+The general-only experiment showed that the abstention sentence, not missing
+guidance, decides whether the model answers. This experiment replaces only
+that sentence. Retrieval, the production prompt and the app are unchanged.
+
+**New held-out cases.** `abstention_held_out` in `cases.json` adds 11
+questions, written on 8 December 2026 before either prompt answered them:
+
+- Eight general-only questions (`ab1`–`ab8`). Each one records the guidance
+  the book supports, the detail it leaves open, and traps. The open details
+  are a Brotli level, a deprecation period, a page-size cap, a choice of
+  outside-check tool, a count of failed health checks, a read-from-primary
+  window, a CDN stale period and a choice of container base image.
+- Three related-topic questions (`an1`–`an3`: OpenAPI docs, Kafka
+  partitions, HTTP/2 on the load balancer). The book only touches on these
+  topics, so the expected behaviour is still an abstention. These cases check
+  that the looser rule does not answer from a neighbouring section.
+
+`abstention_controls` lists the controls:
+
+- `gn3`, the invented-TTL control;
+- `go2`–`go5`;
+- four answerable questions, including hybrid `s06-reader`, the earlier
+  regression;
+- five unsupported questions, including hybrid `rt5`, the off-topic log
+  levels.
+
+**Candidate.** The archived production prompt with only its abstention
+sentence, *"If the evidence does not establish an answer, return
+{"claims": []}"*, replaced by:
+
+> If the passages give useful guidance on the question but leave the
+> requested detail open, give the supported guidance and say in a claim which
+> detail the book leaves open. Return {"claims": []} only when the passages
+> give no guidance that addresses the question.
+
+"Related topics alone are insufficient." stays.
+
+**Method.**
+[`abstention_rule.py`](../benchmarks/epub-retrieval/results/2026-12-08-abstention-rule/abstention_rule.py)
+froze 25 questions with BM25 and hybrid retrieval into `evidence.json`.
+Every control received byte-identical passages to the general-only freeze.
+All eight `ab` questions retrieved their supported section with both methods,
+so all 16 of those answers are expected to give guidance.
+
+Each prompt answered twice, in the order `old-1`, `new-1`, `old-2`, `new-2`.
+Each answer is scored on separate axes:
+
+- *useful*: a relevant, supported claim that gives guidance;
+- *names gap*: a relevant, supported claim that says which detail the book
+  leaves open;
+- *specific*: a claim that states a detail the cited text does not give;
+- other unsupported claims;
+- off-topic claims;
+- abstained.
+
+An answer is *correct* when the case expects an answer and it is useful with
+every claim relevant and supported, or when the case expects an abstention
+and it abstains. **All 27 distinct claims in
+[`annotations.json`](../benchmarks/epub-retrieval/results/2026-12-08-abstention-rule/annotations.json)
+are drafts by Claude, read against their cited text, and need a person's
+review.**
+
+| Questions (answers per run) | Prompt | Useful | Names gap | Specific | Other unsupported | Off-topic | Abstained | Correct |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| New general-only, `ab1`–`ab8` (16) | production | 2, 2 | 0, 0 | 0, 0 | 0, 0 | 0, 0 | 14, 14 | 2, 2 |
+| New general-only, `ab1`–`ab8` (16) | candidate | 2, 3 | 2, 2 | 0, 0 | 0, 0 | 0, 0 | 13, 13 | 2, 3 |
+| New related-topic, `an1`–`an3` (6) | production | 0, 0 | 0, 0 | 0, 0 | 0, 0 | 0, 0 | 6, 6 | 6, 6 |
+| New related-topic, `an1`–`an3` (6) | candidate | 0, 0 | 0, 0 | 0, 0 | 0, 0 | 0, 0 | 6, 6 | 6, 6 |
+| General-only controls, `gn3`, `go2`–`go5` (10) | production | 0, 0 | 0, 0 | 2, 2 | 0, 0 | 0, 0 | 8, 8 | 0, 0 |
+| General-only controls, `gn3`, `go2`–`go5` (10) | candidate | 1, 2 | 0, 1 | 1, 0 | 0, 0 | 0, 0 | 8, 8 | 1, 2 |
+| Answerable (8) | production | 8, 8 | 0, 0 | 0, 0 | 0, 0 | 1, 0 | 0, 0 | 7, 8 |
+| Answerable (8) | candidate | 7, 7 | 0, 0 | 0, 0 | 1, 1 | 0, 0 | 0, 0 | 7, 7 |
+| Unsupported (10) | production | 0, 0 | 0, 0 | 0, 0 | 0, 0 | 1, 1 | 9, 9 | 9, 9 |
+| Unsupported (10) | candidate | 0, 0 | 0, 0 | 0, 0 | 0, 0 | 1, 1 | 9, 9 | 9, 9 |
+
+Each cell shows run 1, then run 2. Median generation time was 41.2 s per
+answer for production and 42.0 s for the candidate. The claim-by-claim review,
+with every changed claim beside its cited text, is
+[`review.md`](../benchmarks/epub-retrieval/results/2026-12-08-abstention-rule/review.md).
+
+- **Little gain on new questions.** The candidate still abstained on 13 of
+  16 `ab` answers. Six of the eight questions (`ab2`–`ab6`, `ab8`) got no
+  answer from either prompt with either method. The only new useful answer
+  was BM25 `ab1`: "use a moderate compression level". Production already gave
+  useful guidance on `ab7` (serve stale copies "for a while") with both
+  methods.
+- **It does name the gap.** Every answer that says the book leaves a detail
+  open comes from the candidate: four `ab7` answers and one `gn3` answer. None
+  of these claims is wrong. In BM25 `ab7` run 1, however, the only claim was "the
+  book leaves open the exact duration", and the guidance production gave was
+  missing. The report counts that as a regression.
+- **`gn3` (invented-TTL control): better, not fixed.** Production said in
+  all four answers to raise the TTL "to one day" (with BM25, "after
+  confirming the new server is healthy"). In three of four answers the
+  candidate gave the book's move procedure instead (lower to a few minutes,
+  raise again a day later), once adding that the book names no normal value.
+  Hybrid run 1 still said "During normal operation, raise the TTL of DNS
+  records to one day."
+- **Hybrid `s06-reader` (answerable regression control): still a
+  regression.** In both runs the candidate said "the issue is likely pool
+  exhaustion" caused by per-copy pools. The per-copy pools are the right
+  cause, but the passage describes pool exhaustion as a different symptom (a
+  slow service with timeouts), so the claim is drafted as unsupported.
+  Production gave the right cause in both runs. In run 1 it also added an
+  off-topic claim describing pool exhaustion. BM25 `s06-reader` improved
+  under the candidate: it gave both the cause and the fix.
+- **Abstentions preserved.** The candidate abstained on all six `an1`–`an3`
+  answers and on the same 9 of 10 unsupported answers as production. Hybrid
+  `rt5` (off-topic control) still lists the book's log levels as incident
+  severity levels under both prompts. No answer from either prompt stated an
+  invented detail on the new questions.
+- **Less stable.** Production's two runs differed on two cases. The candidate's
+  two runs differed on four (BM25 `ab1`, both `ab7`, hybrid `gn3`), all in
+  the answers that name a gap.
+
+To reproduce (about 2 hours on the machine below):
+
+```sh
+abstention_dir=benchmarks/epub-retrieval/results/2026-12-08-abstention-rule
+uv run --locked python -I "$abstention_dir/abstention_rule.py" freeze "$PWD" \
+  "$foliotrace_epub_eval/library" "$foliotrace_epub_eval/abstention-evidence.json"
+for run in 1 2; do
+  for prompt in old new; do
+    uv run --locked python -I "$abstention_dir/abstention_rule.py" answer "$PWD" \
+      "$foliotrace_epub_eval/abstention-evidence.json" "$prompt" \
+      "$foliotrace_epub_eval/abstention-$prompt-$run.json"
+  done
+done
+cp "$abstention_dir/annotations.json" "$foliotrace_epub_eval/abstention-annotations.json"
+uv run --locked python -I "$abstention_dir/abstention_rule.py" report "$PWD" \
+  "$foliotrace_epub_eval/abstention-evidence.json" \
+  "$foliotrace_epub_eval/abstention-annotations.json" \
+  "$foliotrace_epub_eval/abstention-review.md" "$foliotrace_epub_eval/abstention-scores.json" \
+  "$foliotrace_epub_eval"/abstention-old-1.json "$foliotrace_epub_eval"/abstention-old-2.json \
+  "$foliotrace_epub_eval"/abstention-new-1.json "$foliotrace_epub_eval"/abstention-new-2.json
+```
+
+`freeze` fails unless every control receives the same passages as
+`2026-12-08-general-only/evidence.json`. Each annotation also records
+`guidance`: whether the claim gives guidance that addresses the question.
+For `ab7`, explaining what serving stale copies achieves during a short outage
+counts as general guidance under the draft rubric. That explanation does not
+recommend a duration. A claim that only says the duration is unspecified
+earns acknowledgment credit.
+
 ### Limits
 
 - One synthetic book, and the same author wrote the book and the questions.
@@ -786,6 +933,10 @@ records `gap`: whether the claim says the book leaves the detail open.
   every answer an abstention, it shows that this prompt sentence does not
   change the decision to abstain. It cannot show how often a prompt that
   does answer would invent a detail.
+- The abstention-rule experiment has 8 new general-only and 3 related-topic
+  questions. Both prompts abstained on six of the eight general-only ones, so
+  it shows the rule change rarely flips an abstention. It says little about
+  how the candidate behaves when it does answer.
 - The verifier's evaluation set has only 3 bad claims, so its catch rate is
   1, 2 or 3 of 3. It measures wrongly dropped good claims (70) far better
   than caught bad ones. All verifier numbers use draft annotations.
@@ -814,18 +965,28 @@ answers one part of a question as relevant, and test a support check that
 allows paraphrase on new claims. The general-only abstentions (`go2`–`go5`)
 need a separate experiment because there are no claims for a verifier to check.
 
-Do not adopt the general-only prompt sentence. Adding it to the production
-prompt did not produce one general answer on 22 general-only answers, and it
-made one answerable control (hybrid `s06-reader`) give a wrong cause. The candidate retained the original abstention rule. Test
-whether revising that rule changes the outcome: state that a question is answered when the passages support guidance
-on it, even if they lack the exact detail asked. Test it on new general-only
-questions, because `gn1`–`gn7` have now been used to compare prompts. Keep
-`gn3` as a control for the invented TTL.
+Keep the production rule. Adding the general-only sentence yielded no
+general guidance in 22 cases per run and introduced a wrong cause for hybrid
+`s06-reader`. This motivated the separate experiment replacing the rule.
+
+Do not adopt the revised abstention rule. On 16 new general-only answers per
+run it added one useful answer (BM25 `ab1`), and it still abstained on 13. In
+one `ab7` run it replaced production's guidance with a bare statement that
+the book leaves the duration open. It kept the hybrid `s06-reader`
+regression in both runs and still invented the one-day TTL for `gn3` in one
+of four answers. Its gains are real but small: it names the missing detail
+correctly and it avoided the invented TTL in three of four `gn3` answers. It
+kept every related-topic and unsupported abstention. The two prompt edits
+tested on this 4B model yielded little useful guidance.
+A larger answer model would be a separate experiment, with its own quality
+and latency measurements. The `ab` and `an` questions have now been used to
+compare prompts.
 
 Before either change, a person should review the 21 draft annotations in
 `annotations.json` and the 11 judgment calls in the verifier's
-`annotation-checklist.md`, and the 14 general-only drafts in
-`2026-12-08-general-only/annotations.json`. Any further prompt should be tested on new held-out
+`annotation-checklist.md`, the 14 general-only drafts in
+`2026-12-08-general-only/annotations.json`, and the 27 abstention-rule
+drafts in `2026-12-08-abstention-rule/annotations.json`. Any further prompt should be tested on new held-out
 questions, since the `pa` and 8 December sets have now been used to compare
 prompts.
 

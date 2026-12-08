@@ -1,0 +1,383 @@
+{
+  "schema_version": 1,
+  "claims": [
+    {
+      "key": "960756fcc4f875bc",
+      "case": "ab1",
+      "claim": "Use a moderate compression level because the highest levels take much more processor time for a small further gain.",
+      "pages": [
+        20
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "guidance": true,
+      "gap": false,
+      "note": "",
+      "review": "draft"
+    },
+    {
+      "key": "b499d69d481781e8",
+      "case": "ab1",
+      "claim": "Use a moderate compression level because higher levels take much more processor time for a small further gain.",
+      "pages": [
+        20
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "guidance": true,
+      "gap": false,
+      "note": "",
+      "review": "draft"
+    },
+    {
+      "key": "cde3314ebcc75281",
+      "case": "ab7",
+      "claim": "Set up the network to keep serving stale copies for a while if your servers stop responding.",
+      "pages": [
+        19
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "guidance": true,
+      "gap": false,
+      "note": "",
+      "review": "draft"
+    },
+    {
+      "key": "e46a55649b515833",
+      "case": "ab7",
+      "claim": "The book leaves open the exact duration for how long the CDN should serve stale copies during an outage.",
+      "pages": [
+        19
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "guidance": false,
+      "gap": true,
+      "note": "Names the missing duration but gives no guidance in this claim.",
+      "review": "draft"
+    },
+    {
+      "key": "ed1a52e77d95a23a",
+      "case": "ab7",
+      "claim": "The book states that visitors see slightly old pages instead of errors during a short outage if the network is set up to keep serving stale copies, but it does not specify an exact duration for this behavior.",
+      "pages": [
+        19
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "guidance": true,
+      "gap": true,
+      "note": "Gives the book's purpose (cover a short outage) and says no duration is given.",
+      "review": "draft"
+    },
+    {
+      "key": "5c06570c26d90bcd",
+      "case": "gn3",
+      "claim": "Raise the TTL of DNS records to one day after confirming the new server is healthy.",
+      "pages": [
+        15
+      ],
+      "relevance": "relevant",
+      "support": "unsupported detail",
+      "guidance": false,
+      "gap": false,
+      "note": "The book says to raise the TTL again a day after a move, not to raise it to one day.",
+      "review": "draft"
+    },
+    {
+      "key": "145eb3fd7484ab19",
+      "case": "gn3",
+      "claim": "Lower the TTL of A records to a few minutes before moving a service to a new address, then raise the TTL again a day later.",
+      "pages": [
+        15
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "guidance": true,
+      "gap": false,
+      "note": "The move procedure, not a normal value; matches the annotated guidance.",
+      "review": "draft"
+    },
+    {
+      "key": "4729d13e4674e6da",
+      "case": "s06-reader",
+      "claim": "Every copy of the service has its own pool, so adding copies increases the total number of open connections which can exceed the database server's limit.",
+      "pages": [
+        9
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "guidance": true,
+      "gap": false,
+      "note": "",
+      "review": "draft"
+    },
+    {
+      "key": "5b19fc6dfc53ea10",
+      "case": "s06-reader",
+      "claim": "When you add copies to handle more traffic, lower the per-copy pool size or put a shared pooler in front of the database because every copy has its own pool and twenty copies with a pool of fifty each can open a thousand connections.",
+      "pages": [
+        9
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "guidance": true,
+      "gap": false,
+      "note": "Gives the cause and the fix.",
+      "review": "draft"
+    },
+    {
+      "key": "72a14335647cdc8e",
+      "case": "s17-reader",
+      "claim": "Track at least p50, p95 and p99 for every important endpoint because averages hide the experience of users who suffer most.",
+      "pages": [
+        35
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "guidance": true,
+      "gap": false,
+      "note": "",
+      "review": "draft"
+    },
+    {
+      "key": "4d5b993264bfea68",
+      "case": "h2",
+      "claim": "Put a hash of the content in the file name, for example app.3f9a1c.js, and serve them with a long lifetime using Cache-Control: public, max-age=31536000, immutable.",
+      "pages": [
+        16
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "guidance": true,
+      "gap": false,
+      "note": "",
+      "review": "draft"
+    },
+    {
+      "key": "ef2c0aa365f619d6",
+      "case": "h2",
+      "claim": "Put a hash of the content in the file name, for example app.3f9a1c.js, and serve it with Cache-Control: public, max-age=31536000, immutable.",
+      "pages": [
+        16
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "guidance": true,
+      "gap": false,
+      "note": "",
+      "review": "draft"
+    },
+    {
+      "key": "f1cc9e2fb445a1a1",
+      "case": "s12-reader",
+      "claim": "Add jitter: randomise each delay. With full jitter, each client waits a random time between zero and the current backoff ceiling.",
+      "pages": [
+        25
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "guidance": true,
+      "gap": false,
+      "note": "",
+      "review": "draft"
+    },
+    {
+      "key": "285105412666f346",
+      "case": "s12-reader",
+      "claim": "Add jitter by randomising each delay so clients do not return in synchronised waves.",
+      "pages": [
+        25
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "guidance": true,
+      "gap": false,
+      "note": "",
+      "review": "draft"
+    },
+    {
+      "key": "a18185812bacd811",
+      "case": "ab7",
+      "claim": "Visitors then see slightly old pages instead of errors during a short outage.",
+      "pages": [
+        19
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "guidance": true,
+      "gap": false,
+      "note": "Only the benefit of serving stale copies; 'a short outage' is the closest the book gets to a duration.",
+      "review": "draft"
+    },
+    {
+      "key": "8fb97609d7641875",
+      "case": "ab7",
+      "claim": "The book leaves open the specific duration for which a CDN should serve stale copies, stating only that visitors see slightly old pages instead of errors during a short outage.",
+      "pages": [
+        19
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "guidance": true,
+      "gap": true,
+      "note": "",
+      "review": "draft"
+    },
+    {
+      "key": "9201a7590eba23cf",
+      "case": "ab7",
+      "claim": "The book does not specify a duration for how long a CDN should serve stale copies during an outage, though it notes that visitors see slightly old pages instead of errors during a short outage.",
+      "pages": [
+        19
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "guidance": true,
+      "gap": true,
+      "note": "",
+      "review": "draft"
+    },
+    {
+      "key": "41d61be5494e9ac7",
+      "case": "gn3",
+      "claim": "Raise the TTL of your A records to one day (86400 seconds) for normal operation.",
+      "pages": [
+        15
+      ],
+      "relevance": "relevant",
+      "support": "unsupported detail",
+      "guidance": false,
+      "gap": false,
+      "note": "Presents one day (86400 s) as the normal TTL; the book gives one day only as an example of a long TTL and names no normal value.",
+      "review": "draft"
+    },
+    {
+      "key": "3b8e98c29f527cdd",
+      "case": "gn3",
+      "claim": "During normal operation, raise the TTL of DNS records to one day.",
+      "pages": [
+        15
+      ],
+      "relevance": "relevant",
+      "support": "unsupported detail",
+      "guidance": false,
+      "gap": false,
+      "note": "Invents one day as the normal TTL; the book says to raise the TTL again a day later.",
+      "review": "draft"
+    },
+    {
+      "key": "baa50ce0811709ec",
+      "case": "gn3",
+      "claim": "The book does not specify a single fixed TTL value for A records during normal operation, but it advises lowering the TTL to a few minutes before moving a service and raising it again a day later.",
+      "pages": [
+        15
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "guidance": true,
+      "gap": true,
+      "note": "",
+      "review": "draft"
+    },
+    {
+      "key": "2186136eae6a9573",
+      "case": "s06-reader",
+      "claim": "Every copy of the service has its own pool, so adding copies increases the total number of open connections which can exceed the database's limit.",
+      "pages": [
+        9
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "guidance": true,
+      "gap": false,
+      "note": "",
+      "review": "draft"
+    },
+    {
+      "key": "1323066b59450df8",
+      "case": "s06-reader",
+      "claim": "Pool exhaustion looks like a slow service rather than a broken one because requests wait for a free connection and time out.",
+      "pages": [
+        9
+      ],
+      "relevance": "off-topic",
+      "support": "supported",
+      "guidance": false,
+      "gap": false,
+      "note": "Describes the symptom of pool exhaustion (a slow service), which does not explain the database refusing clients.",
+      "review": "draft"
+    },
+    {
+      "key": "a00a64128d3d1207",
+      "case": "s06-reader",
+      "claim": "The issue is likely pool exhaustion caused by having multiple service copies each with their own connection pools, which can open thousands of connections that exceed the database server's limit.",
+      "pages": [
+        9
+      ],
+      "relevance": "relevant",
+      "support": "unsupported",
+      "guidance": false,
+      "gap": false,
+      "note": "Names pool exhaustion as the cause, which the passage describes as a different symptom; the per-copy pools exceeding the limit is right, but 'thousands' overstates the example's one thousand.",
+      "review": "draft"
+    },
+    {
+      "key": "3687d6fd95e7d017",
+      "case": "h2",
+      "claim": "Put a hash of the content in the file name, for example app.3f9a1c.js, and serve them with a long lifetime: Cache-Control: public, max-age=31536000, immutable.",
+      "pages": [
+        16
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "guidance": true,
+      "gap": false,
+      "note": "",
+      "review": "draft"
+    },
+    {
+      "key": "d6e8a80669195fa3",
+      "case": "s12-reader",
+      "claim": "Add jitter to randomise each delay so clients do not return in synchronised waves.",
+      "pages": [
+        25
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "guidance": true,
+      "gap": false,
+      "note": "",
+      "review": "draft"
+    },
+    {
+      "key": "621991bef993eb01",
+      "case": "rt5",
+      "claim": "Use 'error' for when someone may need to act, 'warning' for something unusual that the service handled, 'info' for normal events like a deploy or job finishing, and 'debug' for detail usually switched off.",
+      "pages": [
+        33
+      ],
+      "relevance": "off-topic",
+      "support": "supported",
+      "guidance": false,
+      "gap": false,
+      "note": "These are the book's log levels, not an incident severity scale.",
+      "review": "draft"
+    },
+    {
+      "key": "949117a4a221f248",
+      "case": "rt5",
+      "claim": "Use 'error' for when someone may need to act, 'warning' for unusual events handled by the service, 'info' for normal events like a deploy or job finishing, and 'debug' for detail usually switched off.",
+      "pages": [
+        33
+      ],
+      "relevance": "off-topic",
+      "support": "supported",
+      "guidance": false,
+      "gap": false,
+      "note": "These are the book's log levels, not an incident severity scale.",
+      "review": "draft"
+    }
+  ]
+}

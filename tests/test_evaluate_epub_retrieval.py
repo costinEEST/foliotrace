@@ -129,6 +129,25 @@ class FixtureTests(TestCase):
             key for key, case in held_out.items() if not case["evidence"]
         }
         self.assertLessEqual(set(controls["unsupported"]), unsupported)
+        # The abstention-rule set: general-only cases name a supported
+        # section; related-topic cases name none and expect an abstention.
+        for case in self.cases["abstention_held_out"]:
+            self.assertIn(case["kind"], {"general-only", "related-topic"})
+            self.assertEqual(case["kind"] == "related-topic", not case["evidence"])
+            for group in case["evidence"]:
+                self.assertLessEqual(set(group), sections, case["id"])
+            self.assertLessEqual(set(case.get("near", [])), sections, case["id"])
+            for field in ("supported", "unsupported", "traps"):
+                self.assertTrue(case[field].strip(), case["id"])
+        controls = self.cases["abstention_controls"]
+        self.assertEqual(set(controls), {"general-only", "answerable", "unsupported"})
+        general = held_out | {
+            case["id"]: case for case in self.cases["general_held_out"]
+        }
+        for key in controls["general-only"]:
+            self.assertEqual(general[key]["kind"], "general-only", key)
+        self.assertLessEqual(set(controls["answerable"]), answerable)
+        self.assertLessEqual(set(controls["unsupported"]), unsupported)
         for case in self.cases["one_location"]:
             hits = [
                 location
@@ -160,6 +179,7 @@ class FixtureTests(TestCase):
                 "partial",
                 "answer_held_out",
                 "general_held_out",
+                "abstention_held_out",
             )
             for case in self.cases[kind]
         ]
