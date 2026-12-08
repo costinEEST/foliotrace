@@ -556,6 +556,105 @@ you have checked it against the cited text. To confirm a draft, change its
 retrieval changes later. Annotations are tied to the exact cited text sent
 to the model, so a change in evidence requires a new annotation.
 
+### Offline claim verifier
+
+A verifier checks each claim after the answer model writes it, and drops
+claims that fail. It can only remove claims; it cannot add an answer the model
+never gave, so the general-only abstentions (`go2`–`go5`) are left for a
+separate experiment. Nothing here changes the app.
+
+**Method.**
+[`verify_claims.py`](../benchmarks/epub-retrieval/results/2026-12-09-claim-verifier/verify_claims.py)
+collects the 82 distinct claims from the saved 7 and 8 December answer runs.
+It keeps each claim's question, wording, cited pages and the exact cited text
+the answer model received, and leaves all of them unchanged. Each claim gets
+two separate calls to `qwen3.5:4b`, at temperature 0:
+
+- Relevance sees the question and the claim, not the passage, and asks
+  whether the claim answers the question.
+- Support sees the claim and the cited text, not the question, and asks
+  whether the cited text supports the claim.
+
+Each call returns `yes`, `no` or `unsure` with a short reason. A claim is
+dropped when either check says `no`, held as unsure when either says `unsure`,
+and kept otherwise. Version 1 asks both questions plainly. Version 2 first
+names what the question asks and what the claim says. It also splits the claim
+into assertions and copies an exact supporting fragment for each. A `yes` whose
+fragments aren't in the cited text becomes `unsure`.
+
+The verifier was tuned on the 9 claims from `h4`, `s04-reader` and `rt5`
+(5 bad, 4 good). Tuning stopped after version 2. Both versions were then run
+once on the other 73 claims (3 bad, 70 good). The reference is
+[`reference.json`](../benchmarks/epub-retrieval/results/2026-12-09-claim-verifier/reference.json):
+82 draft annotations by Claude, which use the same rules as `annotations.json`.
+A bad claim is off-topic or not fully supported. **The reference has not been
+reviewed by a person;
+[`annotation-checklist.md`](../benchmarks/epub-retrieval/results/2026-12-09-claim-verifier/annotation-checklist.md)
+lists the 11 judgment calls that change these counts.**
+
+| Claims | Version | Bad caught | Bad missed | Good dropped | Unsure | Seconds per claim, median (max) |
+| --- | --- | --- | --- | --- | --- | --- |
+| Tuning (5 bad, 4 good) | 1 | 2 | 3 | 0 | 0 | 28.8 (30.8) |
+| Tuning (5 bad, 4 good) | 2 | 3 | 1 | 0 | 1 | 53.1 (64.3) |
+| Evaluation (3 bad, 70 good) | 1 | 1 | 2 | 4 | 0 | 29.2 (35.4) |
+| Evaluation (3 bad, 70 good) | 2 | 2 | 1 | 16 | 2 | 51.4 (79.4) |
+
+Every claim with its reference, both verdicts with reasons, and the cited text
+is in `review-v1.md` and `review-v2.md`.
+
+- **Off-topic claims.** Both versions flagged `s07-reader`'s logging advice
+  (in evaluation) and two of the three `s04-reader` replica claims (in
+  tuning). Neither flagged `rt5`. The model accepted log levels as an answer
+  to a question about incident severity levels.
+- **Unsupported details.** Version 1's support check said `yes` to all 82
+  claims, so it caught none. Version 2 caught `h4` and the 7 December
+  `s06-reader` timeout claim. It missed the `s07-reader` certificate claim,
+  because the passage contains that sentence; the passage gives it as an
+  example, not as what happened.
+- **Good claims dropped.** All four of version 1's drops, and five of version
+  2's, are relevance `no` verdicts on correct answers to one part of a
+  two-part question (`pa5`, `pa6`, `pb2`, `c1`, `c2`, `h7`). In
+  this benchmark a partial answer is the desired behaviour. Version 2's
+  other 11 drops are support `no` verdicts that treat paraphrase as
+  unsupported. Examples are "use a circuit breaker *so that* calls fail
+  immediately", "run this command *to check* whether the certificate
+  expired", and a readiness check that "*helps* graceful shutdown".
+- **Reasons.** Several reasons were wrong when the verdict was right. Version
+  2 caught `h4` but described the problem differently from the reference.
+  Verdicts were not checked again.
+- **Latency.** The two calls run one after the other on the same local model,
+  and an answer's claims are checked in turn. The saved 8 December answers
+  have 1–3 claims each, and the median answer took 33–34 s to generate.
+  Version 1 would add about 30–90 s per answer and version 2 about 50–160 s,
+  which is at least the generation time itself.
+
+On held-out claims, version 2 catches 2 of 3 bad claims but drops 16 of 70
+good ones (23%). Version 1 drops 4 (6%) but catches only 1. Neither should
+go into production.
+
+After preparing the benchmark library with the hybrid retrieval command,
+rerun both versions into a temporary directory. The two versions took about
+two hours on the machine above.
+
+```sh
+verifier_dir=benchmarks/epub-retrieval/results/2026-12-09-claim-verifier
+verifier_run=$(mktemp -d)
+uv run --locked python -I "$verifier_dir/verify_claims.py" collect "$PWD" \
+  "$foliotrace_epub_eval/library" "$verifier_run/claims.json"
+for version in v1 v2; do
+  uv run --locked python -I "$verifier_dir/verify_claims.py" verify "$PWD" \
+    "$verifier_run/claims.json" "$version" "$verifier_run/verdicts-$version.json"
+  uv run --locked python -I "$verifier_dir/verify_claims.py" report "$PWD" \
+    "$verifier_run/claims.json" "$verifier_dir/reference.json" \
+    "$verifier_run/verdicts-$version.json" "$verifier_run/review-$version.md" \
+    "$verifier_run/summary-$version.json"
+done
+```
+
+To review changes to `reference.json`, run only `report` with the archived
+claims and verdicts from `$verifier_dir` and write the outputs to a temporary
+directory. This uses the saved model replies and makes no model calls.
+
 ### Limits
 
 - One synthetic book, and the same author wrote the book and the questions.
@@ -571,6 +670,9 @@ to the model, so a change in evidence requires a new annotation.
   prompts. Compare at least two runs per prompt.
 - Relevance and support come from per-claim annotations. The 8 December ones
   are drafts by one reviewer (Claude) and need a person's confirmation.
+- The verifier's evaluation set has only 3 bad claims, so its catch rate is
+  1, 2 or 3 of 3. It measures wrongly dropped good claims (70) far better
+  than caught bad ones. All verifier numbers use draft annotations.
 - Hybrid was measured with a 30 s embedding timeout. In the app, hybrid is
   opt-in and falls back to BM25 when the index is missing or a question takes
   more than 3 s to embed, so readers see the BM25 column in those cases.
@@ -588,15 +690,17 @@ candidate's only fix was within the production prompt's own run-to-run
 variation, it changed nothing on the 12 new held-out questions, and it
 introduced an unsupported detail in hybrid `h4` in every run.
 
-Prototype claim verification offline before changing production. Measure
-whether it flags the candidate's `h4` claim and the off-topic answers to
-`s04-reader` (BM25) and `rt5` (hybrid), while retaining relevant, supported
-claims. Review false positives against the cited passages and report the time
-the verifier adds. The general-only abstentions (`go2`–`go5`) need a separate
-experiment because there are no claims for a verifier to check.
+Do not add the offline claim verifier to production. With the same 4B model
+that writes the answers, it either missed most unsupported details (version 1)
+or dropped 16 of 70 good held-out claims (version 2). It also adds at least as
+much time as generating the answer. If it is tried again, count a claim that
+answers one part of a question as relevant, and test a support check that
+allows paraphrase on new claims. The general-only abstentions (`go2`–`go5`)
+need a separate experiment because there are no claims for a verifier to check.
 
 Before either change, a person should review the 21 draft annotations in
-`annotations.json`. Any further prompt should be tested on new held-out
+`annotations.json` and the 11 judgment calls in the verifier's
+`annotation-checklist.md`. Any further prompt should be tested on new held-out
 questions, since the `pa` and 8 December sets have now been used to compare
 prompts.
 

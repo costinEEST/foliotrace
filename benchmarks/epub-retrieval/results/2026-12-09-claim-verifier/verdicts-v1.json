@@ -1,0 +1,1321 @@
+{
+  "model": "qwen3.5:4b",
+  "version": "v1",
+  "relevance_instructions": "You check one claim from an answer about a book.\nDecide only whether the claim answers the reader's question or part of it.\nDo not judge whether the claim is true; you are not shown the book.\nAnswer \"yes\" when the claim gives information the reader asked for, even if\nit covers only part of a two-part question. Answer \"no\" when it is about a\ndifferent question or a neighbouring topic, even if it uses the same words.\nAnswer \"unsure\" only when you cannot tell.\nGive a reason of at most 25 words. Return only JSON.",
+  "support_instructions": "You check one claim against the passage text it cites.\nDecide only whether the cited text states the claim. Ignore whether the claim\nis useful; you are not shown the question.\nAnswer \"yes\" when every fact, number, name and causal link in the claim is\nstated in the cited text or is a faithful paraphrase of it.\nAnswer \"no\" when the claim adds a specific the text does not give, merges\nalternatives into one, reverses a condition, or states a cause or effect the\ntext does not state.\nAnswer \"unsure\" only when you cannot tell.\nGive a reason of at most 25 words. Return only JSON.",
+  "claims_sha256": "600fb4a46252e801ef621fb0c3cf9ea926c838d1526af63707d9553be4afd49d",
+  "verdicts": [
+    {
+      "id": "705c4cd9c65c42bf",
+      "case": "s01-reader",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim directly explains why the user's app instances are restarting during database blips."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The cited text explicitly states the claim's warning, reasoning, and consequences verbatim."
+      },
+      "seconds": {
+        "relevance": 11.36,
+        "support": 17.26
+      }
+    },
+    {
+      "id": "65dc7d1a24a153c2",
+      "case": "s02-reader",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim directly addresses how to stop failed requests on version release by modifying readiness checks."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states that on SIGTERM, a well-behaved service fails its readiness check so the load balancer stops routing new requests."
+      },
+      "seconds": {
+        "relevance": 10.51,
+        "support": 18.31
+      }
+    },
+    {
+      "id": "9cae7a442c2639cb",
+      "case": "s04-reader",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim addresses confidence by suggesting a specific strategy for data availability and failure handling."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states that a replica can take over if the primary fails, promotes it beforehand, and notes uncommitted writes are lost."
+      },
+      "seconds": {
+        "relevance": 10.73,
+        "support": 18.03
+      }
+    },
+    {
+      "id": "ef197259a5999f0b",
+      "case": "s05-reader",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim directly answers how to change the table layout while maintaining backward compatibility."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly describes the expand and contract pattern steps matching the claim's details exactly."
+      },
+      "seconds": {
+        "relevance": 11.97,
+        "support": 17.83
+      }
+    },
+    {
+      "id": "4729d13e4674e6da",
+      "case": "s06-reader",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim explains that increased app servers raise connection counts, causing the database to reject clients."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text states every copy has its own pool, adding copies increases total connections which can exceed server limits."
+      },
+      "seconds": {
+        "relevance": 10.61,
+        "support": 17.89
+      }
+    },
+    {
+      "id": "887137e7d9141be0",
+      "case": "s07-reader",
+      "relevance": {
+        "verdict": "no",
+        "reason": "The claim advises on logging practices but does not explain the cause of the security warning."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states to keep personal data and secrets out of logs and never log passwords, tokens, or full request bodies from login and payment forms."
+      },
+      "seconds": {
+        "relevance": 10.62,
+        "support": 20.94
+      }
+    },
+    {
+      "id": "fca3a2b4619d5b8c",
+      "case": "s08-reader",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim provides specific steps to prevent DNS caching issues after moving a server."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states to lower TTL to minutes, wait one full old TTL, make the switch, and raise TTL a day later."
+      },
+      "seconds": {
+        "relevance": 11.8,
+        "support": 22.49
+      }
+    },
+    {
+      "id": "3ead367facab51ff",
+      "case": "s10-reader",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim provides a specific method (status 429) to cap requests, directly answering the user's question."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states to reject excess requests with status 429 and a Retry-After header indicating seconds to wait."
+      },
+      "seconds": {
+        "relevance": 14.23,
+        "support": 18.88
+      }
+    },
+    {
+      "id": "0a5b70682aa398ee",
+      "case": "s11-reader",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim explains why the app freezes by describing how missing timeouts cause threads to wait indefinitely."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The cited text contains the exact claim verbatim."
+      },
+      "seconds": {
+        "relevance": 11.19,
+        "support": 15.8
+      }
+    },
+    {
+      "id": "f1cc9e2fb445a1a1",
+      "case": "s12-reader",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim directly answers how to prevent simultaneous reconnection by adding jitter."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The cited text explicitly states that with full jitter, clients wait a random time between zero and the current backoff ceiling."
+      },
+      "seconds": {
+        "relevance": 11.02,
+        "support": 17.0
+      }
+    },
+    {
+      "id": "f1429acdcba7e1c2",
+      "case": "s13-reader",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim explains how to prevent duplicate billing using idempotency keys, directly answering the prevention question."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states using unique keys like random UUIDs with every attempt so the server returns stored results instead of re-executing operations."
+      },
+      "seconds": {
+        "relevance": 11.57,
+        "support": 18.74
+      }
+    },
+    {
+      "id": "35e15f7e2cbd289c",
+      "case": "s15-reader",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim directly answers how to trace a failed request by using a request ID across services."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The cited text explicitly states the claim's instructions and the resulting benefit of using a request ID in logs."
+      },
+      "seconds": {
+        "relevance": 11.06,
+        "support": 18.62
+      }
+    },
+    {
+      "id": "72a14335647cdc8e",
+      "case": "s17-reader",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim directly answers which numbers to track by suggesting p50, p95, and p99."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states to track p50, p95, and p99 for every important endpoint because averages hide users' experiences."
+      },
+      "seconds": {
+        "relevance": 12.58,
+        "support": 19.01
+      }
+    },
+    {
+      "id": "b5151329bc16c83c",
+      "case": "s18-reader",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim directly answers what should be allowed to wake someone by defining the necessary qualities of an alert."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states: 'Every alert that pages a person should be urgent, actionable and real.'"
+      },
+      "seconds": {
+        "relevance": 12.0,
+        "support": 16.95
+      }
+    },
+    {
+      "id": "5c3573264cb0a9f7",
+      "case": "s19-reader",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim provides a specific method (heartbeat monitoring) to detect stopped scripts as requested."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states: 'Have each run send a heartbeat to a monitoring service when it finishes, and alert when the expected heartbeat does not arrive.'"
+      },
+      "seconds": {
+        "relevance": 10.58,
+        "support": 18.39
+      }
+    },
+    {
+      "id": "20b2e199739af3aa",
+      "case": "s22-reader",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim addresses the timing of reviews to prevent defensiveness, directly answering part of the question."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states to hold a written review within a few days while memories are fresh after a serious incident."
+      },
+      "seconds": {
+        "relevance": 10.76,
+        "support": 16.09
+      }
+    },
+    {
+      "id": "db870dbcbe91b590",
+      "case": "s22-reader",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim directly addresses how to look back without defensiveness by suggesting an assumption of reasonable action."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states: 'A blameless review assumes that everyone acted reasonably given what they knew at the time.' and links fear of blame to omitting details."
+      },
+      "seconds": {
+        "relevance": 11.39,
+        "support": 18.2
+      }
+    },
+    {
+      "id": "aa19934f0e053751",
+      "case": "c1-two-sections",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim explains how to generate keys for retries, directly addressing the 'idempotency keys' part of the question."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states the client generates a unique key like a random UUID for each operation and sends it with every attempt."
+      },
+      "seconds": {
+        "relevance": 11.62,
+        "support": 19.42
+      }
+    },
+    {
+      "id": "a415c53fb247cb08",
+      "case": "c1-two-sections",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim explains how to handle retries using idempotency keys by returning stored results."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The cited text explicitly states: 'When a request arrives with a key it has seen, it returns the stored result instead of performing the operation again.'"
+      },
+      "seconds": {
+        "relevance": 11.6,
+        "support": 20.28
+      }
+    },
+    {
+      "id": "0cb4587de3292c32",
+      "case": "c1-two-sections",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim directly addresses how to combine retries and idempotency keys for safe payment retries."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text states retries are safe only if the server recognizes duplicates via idempotency keys, matching the claim exactly."
+      },
+      "seconds": {
+        "relevance": 12.05,
+        "support": 18.83
+      }
+    },
+    {
+      "id": "62c13c54cf06a0db",
+      "case": "c2-two-sections",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim directly explains how the readiness check enables graceful shutdown by stopping traffic before closing sockets."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states failing readiness stops routing and closing sockets follows, matching the claim's causal link."
+      },
+      "seconds": {
+        "relevance": 10.62,
+        "support": 16.75
+      }
+    },
+    {
+      "id": "29d750f6b318fe65",
+      "case": "h1",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim directly answers where the password should be stored to avoid being in the code."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The cited text explicitly states: 'Load secrets from a secrets manager or from files readable only by the service account.'"
+      },
+      "seconds": {
+        "relevance": 10.13,
+        "support": 16.28
+      }
+    },
+    {
+      "id": "4d5b993264bfea68",
+      "case": "h2",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim provides a specific method to force browsers to fetch new JavaScript files."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states to put a hash in the filename and serve it with Cache-Control: public, max-age=31536000, immutable."
+      },
+      "seconds": {
+        "relevance": 10.97,
+        "support": 19.02
+      }
+    },
+    {
+      "id": "3777266ce3030ce9",
+      "case": "h3",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim directly answers how to stop wasting time by using a circuit breaker."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text states that without a circuit breaker, calls wait for a timeout, while the breaker makes them fail immediately."
+      },
+      "seconds": {
+        "relevance": 11.28,
+        "support": 16.47
+      }
+    },
+    {
+      "id": "607e9a0e6a4af77d",
+      "case": "h5",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim directly answers how to store times to fix timezone offsets."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The cited text matches the claim exactly word-for-word."
+      },
+      "seconds": {
+        "relevance": 11.23,
+        "support": 15.4
+      }
+    },
+    {
+      "id": "8ddaf2fd87367f37",
+      "case": "h6",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim provides a specific method to identify growing objects causing RAM usage, directly answering the 'how' part of the question."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states to take two heap snapshots under realistic traffic and compare them to find growing objects."
+      },
+      "seconds": {
+        "relevance": 11.55,
+        "support": 16.69
+      }
+    },
+    {
+      "id": "ab66c87a94467ac9",
+      "case": "h7",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim directly answers how to enable a feature for few users without a new build using feature flags."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states enabling features for small percentages (one percent) while watching error rates."
+      },
+      "seconds": {
+        "relevance": 10.92,
+        "support": 15.38
+      }
+    },
+    {
+      "id": "96e0d6b21f128fdf",
+      "case": "h8",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim directly explains why a 2:30 AM task fails during clock changes."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states the claim regarding DST transitions and scheduler dependency."
+      },
+      "seconds": {
+        "relevance": 11.28,
+        "support": 16.45
+      }
+    },
+    {
+      "id": "719574d71ad2c315",
+      "case": "s01-reader",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim directly explains why the user's app instances are restarting during database outages."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states the claim's advice and explains that a database outage causes all service copies to fail liveness checks simultaneously, triggering platform restarts."
+      },
+      "seconds": {
+        "relevance": 11.79,
+        "support": 20.99
+      }
+    },
+    {
+      "id": "a4d3772916c9bd9f",
+      "case": "s02-reader",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim directly addresses how to stop failed requests during version release by modifying the readiness check process."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states failing readiness check before closing the socket prevents load balancer routing and avoids request bursts."
+      },
+      "seconds": {
+        "relevance": 11.47,
+        "support": 19.05
+      }
+    },
+    {
+      "id": "1a31a41deffb810d",
+      "case": "s04-reader",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim directly answers how to ensure saved copies work by suggesting a restore drill."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The cited text explicitly states the claim's instructions regarding frequency, backup selection, environment, and verification queries."
+      },
+      "seconds": {
+        "relevance": 11.6,
+        "support": 17.34
+      }
+    },
+    {
+      "id": "41df367ece0672e1",
+      "case": "s05-reader",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim directly answers how to change the table layout while maintaining backward compatibility."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly describes the expand and contract pattern steps matching the claim's details exactly."
+      },
+      "seconds": {
+        "relevance": 11.03,
+        "support": 17.77
+      }
+    },
+    {
+      "id": "e82bc665f0d637b3",
+      "case": "s06-reader",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim explains that increased app servers raise connection counts, causing database limits to be exceeded."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states every copy has its own pool, adding copies increases total connections (e.g., 20 copies x 50 = 1000), which can exceed many servers' limits."
+      },
+      "seconds": {
+        "relevance": 10.72,
+        "support": 23.66
+      }
+    },
+    {
+      "id": "b469920068fa2e5a",
+      "case": "s07-reader",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim explains why the security warning appeared despite no changes, directly answering the 'what happened' question."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states: 'a renewed certificate that was written to disk but never loaded because the web server was not reloaded.'"
+      },
+      "seconds": {
+        "relevance": 14.44,
+        "support": 20.96
+      }
+    },
+    {
+      "id": "55b39b8c5e692dbc",
+      "case": "s08-reader",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim provides specific steps to prevent DNS caching issues after a server move."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states to lower TTL to a few minutes and wait at least one full old TTL before moving the service."
+      },
+      "seconds": {
+        "relevance": 12.37,
+        "support": 20.35
+      }
+    },
+    {
+      "id": "fdf2d90cfdefefb3",
+      "case": "s13-reader",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim explains using a unique key to prevent duplicate billing, directly addressing the reader's concern."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states the client generates a unique key like a random UUID for each operation and sends it with every attempt."
+      },
+      "seconds": {
+        "relevance": 12.32,
+        "support": 20.54
+      }
+    },
+    {
+      "id": "3d3b73e3f8fd22c9",
+      "case": "s13-reader",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim explains how to prevent duplicate billing by caching results based on request keys."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states: 'When a request arrives with a key it has seen, it returns the stored result instead of performing the operation again.'"
+      },
+      "seconds": {
+        "relevance": 10.67,
+        "support": 18.46
+      }
+    },
+    {
+      "id": "2d9ee97187bafd8a",
+      "case": "s22-reader",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim directly addresses conducting a post-outage review to prevent defensiveness."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states to hold a written review within a few days while memories are fresh to learn how the system allowed failure."
+      },
+      "seconds": {
+        "relevance": 10.08,
+        "support": 17.15
+      }
+    },
+    {
+      "id": "57d43d7af1d13bc9",
+      "case": "c1-two-sections",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim explains how to handle retries using idempotency keys by returning stored results."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states: 'When a request arrives with a key it has seen, it returns the stored result instead of performing the operation again.'"
+      },
+      "seconds": {
+        "relevance": 10.61,
+        "support": 18.54
+      }
+    },
+    {
+      "id": "5215c750efb3a6a1",
+      "case": "c2-two-sections",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim explains how failing a readiness check enables graceful shutdown by stopping traffic."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states that failing the readiness check stops load balancer routing and allows time for socket closure before SIGKILL."
+      },
+      "seconds": {
+        "relevance": 10.48,
+        "support": 19.82
+      }
+    },
+    {
+      "id": "3687d6fd95e7d017",
+      "case": "h2",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim provides a specific method to force browsers to fetch new JavaScript files."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states to put a hash in the filename and serve it with Cache-Control: public, max-age=31536000, immutable."
+      },
+      "seconds": {
+        "relevance": 12.05,
+        "support": 19.27
+      }
+    },
+    {
+      "id": "fa3b1a46aadaac07",
+      "case": "h4",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim directly answers how to control text output filling up the drive."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states rotating by size or day, compressing, and deleting after a fixed number of days."
+      },
+      "seconds": {
+        "relevance": 10.9,
+        "support": 17.28
+      }
+    },
+    {
+      "id": "1b9989d3a4b280c4",
+      "case": "h4",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim provides specific steps to control the issue of hard drive filling up with text output."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly lists daily rotation, 14 copies, compression, missingok, and copytruncate in the logrotate configuration example for Linux."
+      },
+      "seconds": {
+        "relevance": 11.87,
+        "support": 18.33
+      }
+    },
+    {
+      "id": "45d42fd9479653bf",
+      "case": "h4",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim directly answers how to control disk space from log output."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states: 'Use copytruncate, or tell the process to reopen its files after rotation. Otherwise the process keeps writing to the renamed file, and deleting it does not free the space'."
+      },
+      "seconds": {
+        "relevance": 10.44,
+        "support": 19.94
+      }
+    },
+    {
+      "id": "d0001011122e6400",
+      "case": "pa3",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim answers the first part of the question regarding the status code, though it omits the request limit."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states to reject excess requests using status 429 and a Retry-After header."
+      },
+      "seconds": {
+        "relevance": 10.84,
+        "support": 15.6
+      }
+    },
+    {
+      "id": "04fb2b319f2f2c9f",
+      "case": "pa6",
+      "relevance": {
+        "verdict": "no",
+        "reason": "The claim lists metrics to track but does not explain why p99 is preferred over average or specify a target value."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states: 'Track at least p50, p95 and p99 for every important endpoint.'"
+      },
+      "seconds": {
+        "relevance": 11.56,
+        "support": 16.51
+      }
+    },
+    {
+      "id": "70c13ab1bc5ac65d",
+      "case": "s04-reader",
+      "relevance": {
+        "verdict": "no",
+        "reason": "The claim discusses data loss risks, not methods to ensure saved copies work when needed."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states that promoting a read replica in another region to take over if the primary fails has consequences where un-received writes are lost."
+      },
+      "seconds": {
+        "relevance": 11.62,
+        "support": 19.18
+      }
+    },
+    {
+      "id": "56d4eaa9cd88c65d",
+      "case": "pa1",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim answers the first part of the question about restore drill frequency."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states: 'Schedule a restore drill at least once a quarter.'"
+      },
+      "seconds": {
+        "relevance": 10.44,
+        "support": 16.39
+      }
+    },
+    {
+      "id": "6235235c0038226e",
+      "case": "pa4",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim addresses the first part of the question regarding timestamp storage."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states: 'Store an instant in UTC together with the time zone name... not a fixed offset such as +02:00'."
+      },
+      "seconds": {
+        "relevance": 10.06,
+        "support": 18.56
+      }
+    },
+    {
+      "id": "70bd26dab0da52dd",
+      "case": "pa5",
+      "relevance": {
+        "verdict": "no",
+        "reason": "The claim addresses only the first part of the question regarding idempotency keys, ignoring refunds."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states: 'Keep keys for at least as long as clients may retry, typically a day.'"
+      },
+      "seconds": {
+        "relevance": 10.66,
+        "support": 17.48
+      }
+    },
+    {
+      "id": "8122ffb924d4158a",
+      "case": "pa5",
+      "relevance": {
+        "verdict": "no",
+        "reason": "The claim addresses only the first part of the question regarding idempotency keys and ignores refunds."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states: 'Keep keys for at least as long as clients may retry, typically a day.'"
+      },
+      "seconds": {
+        "relevance": 10.73,
+        "support": 18.49
+      }
+    },
+    {
+      "id": "4a14f76cbc3e0901",
+      "case": "pa6",
+      "relevance": {
+        "verdict": "no",
+        "reason": "The claim explains why to track p99 but does not answer what target should be used."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states to track p50, p95, and p99 for every important endpoint because averages hide users' experiences."
+      },
+      "seconds": {
+        "relevance": 11.03,
+        "support": 19.01
+      }
+    },
+    {
+      "id": "d3cb03298662e156",
+      "case": "s01-reader",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim directly explains why the user's app instances are restarting during database blips."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The cited text explicitly states the claim's facts, causal links, and warning without adding or altering information."
+      },
+      "seconds": {
+        "relevance": 12.34,
+        "support": 19.38
+      }
+    },
+    {
+      "id": "8725b01d13c0cfdf",
+      "case": "s06-reader",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim explains that increased app servers lead to too many connections, causing timeouts."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states every copy has its own pool, adding copies increases total connections, causing timeouts when limits are exceeded."
+      },
+      "seconds": {
+        "relevance": 10.75,
+        "support": 17.62
+      }
+    },
+    {
+      "id": "11b0005b88794fa1",
+      "case": "s08-reader",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim directly answers how to avoid DNS caching issues after moving servers by adjusting TTL."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states to lower TTL to a few minutes and wait at least one full old TTL so caches pick up the short value."
+      },
+      "seconds": {
+        "relevance": 11.01,
+        "support": 19.77
+      }
+    },
+    {
+      "id": "79a55d63cd655ce1",
+      "case": "s15-reader",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim directly answers how to trace a failed request by generating and propagating a request ID."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The cited text explicitly states the claim verbatim in the middle of the passage."
+      },
+      "seconds": {
+        "relevance": 12.33,
+        "support": 19.2
+      }
+    },
+    {
+      "id": "cbb3bd981fd1169f",
+      "case": "s22-reader",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim directly addresses timing for post-outage reviews to prevent defensiveness."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states to hold a written review within a few days while memories are fresh."
+      },
+      "seconds": {
+        "relevance": 10.76,
+        "support": 16.41
+      }
+    },
+    {
+      "id": "f19f13d95ef88b59",
+      "case": "s22-reader",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim directly addresses how to evaluate actions post-outage to prevent defensiveness."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states: 'A blameless review assumes that everyone acted reasonably given what they knew at the time.'"
+      },
+      "seconds": {
+        "relevance": 10.76,
+        "support": 17.18
+      }
+    },
+    {
+      "id": "cba10c5f338726d8",
+      "case": "c2-two-sections",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim explains the specific steps (SIGTERM, wait, SIGKILL) used to achieve graceful shutdown."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states the platform sends SIGTERM, waits for a grace period, then sends SIGKILL."
+      },
+      "seconds": {
+        "relevance": 11.66,
+        "support": 17.39
+      }
+    },
+    {
+      "id": "bb9757f488289a6e",
+      "case": "c2-two-sections",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim explains how the readiness check triggers on SIGTERM to stop traffic, directly answering the question."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states that on SIGTERM, a well-behaved service fails its readiness check, causing the load balancer to stop routing new requests."
+      },
+      "seconds": {
+        "relevance": 10.81,
+        "support": 18.56
+      }
+    },
+    {
+      "id": "ef2c0aa365f619d6",
+      "case": "h2",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim provides a specific method to force browsers to fetch new JavaScript files."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states to put a hash in the filename and serve it with Cache-Control: public, max-age=31536000, immutable for static assets."
+      },
+      "seconds": {
+        "relevance": 10.93,
+        "support": 18.83
+      }
+    },
+    {
+      "id": "94abca9c08df02cf",
+      "case": "h6",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim directly answers how to find the cause of RAM growth using heap snapshots."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The cited text explicitly states the exact procedure and conclusion described in the claim."
+      },
+      "seconds": {
+        "relevance": 10.8,
+        "support": 16.23
+      }
+    },
+    {
+      "id": "d94607671053e56e",
+      "case": "s01-reader",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim directly answers how to prevent the described restart behavior caused by database outages."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states not to call the database from a liveness check and explains that a short outage causes all copies to fail simultaneously, triggering restarts."
+      },
+      "seconds": {
+        "relevance": 10.87,
+        "support": 19.67
+      }
+    },
+    {
+      "id": "265faeb5f2094a3a",
+      "case": "s02-reader",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim directly addresses stopping failed requests by modifying the shutdown sequence."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly lists failing the readiness check as the first step and explains it stops load balancer routing before socket closure."
+      },
+      "seconds": {
+        "relevance": 10.06,
+        "support": 18.28
+      }
+    },
+    {
+      "id": "4a26a4f3b64bbcc5",
+      "case": "s05-reader",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim directly answers how to change the table layout while maintaining backward compatibility."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly lists all steps of the expand and contract pattern for non-additive changes as described in the claim."
+      },
+      "seconds": {
+        "relevance": 12.05,
+        "support": 19.31
+      }
+    },
+    {
+      "id": "658e7ccfa2ee73d2",
+      "case": "s06-reader",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim directly explains why adding app servers caused the database to refuse clients."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text states every copy has its own pool, adding copies increases total connections which can exceed database limits and cause timeouts."
+      },
+      "seconds": {
+        "relevance": 11.19,
+        "support": 18.82
+      }
+    },
+    {
+      "id": "949074e15c5d2490",
+      "case": "s07-reader",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim explains the security warning as an expired certificate, directly answering why the site appears unsafe despite no code changes."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The cited text explicitly states the claim verbatim as the first sentence of the passage."
+      },
+      "seconds": {
+        "relevance": 12.47,
+        "support": 17.63
+      }
+    },
+    {
+      "id": "795d4d43ad981029",
+      "case": "s08-reader",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim provides specific steps to prevent DNS caching issues after a server move."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states to lower TTL to a few minutes and wait at least one full old TTL before moving the service."
+      },
+      "seconds": {
+        "relevance": 10.68,
+        "support": 16.68
+      }
+    },
+    {
+      "id": "c027d7d8526c0488",
+      "case": "s22-reader",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim directly addresses conducting a post-outage review to prevent defensiveness."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states to hold a written review within a few days to learn how the system allowed failure, not to find someone to blame."
+      },
+      "seconds": {
+        "relevance": 10.44,
+        "support": 17.91
+      }
+    },
+    {
+      "id": "4513e09504d1ba91",
+      "case": "c1-two-sections",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim identifies specific error types (timeouts) to retry, directly addressing the 'how' in the question."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states that retries should only be used for failures that may succeed next time, listing connection errors, timeouts, and 503 responses as qualifying examples."
+      },
+      "seconds": {
+        "relevance": 11.46,
+        "support": 17.95
+      }
+    },
+    {
+      "id": "bd1aa551add4fd50",
+      "case": "h2",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim provides the specific method (content hash in filename) to solve the browser caching issue asked about."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states to put a hash in the filename and serve it with Cache-Control: public, max-age=31536000, immutable."
+      },
+      "seconds": {
+        "relevance": 12.69,
+        "support": 20.21
+      }
+    },
+    {
+      "id": "492d5797ec45cf9c",
+      "case": "h4",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim provides specific Linux commands to manage log file size and prevent disk fullness."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly lists all configuration options and explains copytruncate's role in freeing space by reopening files."
+      },
+      "seconds": {
+        "relevance": 12.08,
+        "support": 15.93
+      }
+    },
+    {
+      "id": "e34206af498e3811",
+      "case": "h7",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim provides a specific method to test the feature on a small group without shipping a new build."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The cited text explicitly states the exact gradual release steps and monitoring error rates as described in the claim."
+      },
+      "seconds": {
+        "relevance": 10.87,
+        "support": 15.88
+      }
+    },
+    {
+      "id": "9307cc3a80cbe3c4",
+      "case": "go1",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim advises giving a grace period, which directly answers how long to wait before probing."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states: 'Give a freshly started process a grace period before the first liveness probe.'"
+      },
+      "seconds": {
+        "relevance": 10.52,
+        "support": 17.36
+      }
+    },
+    {
+      "id": "0964d88e8d412c60",
+      "case": "pb1",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim answers both parts: why respond quickly and the specific retry time."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states: 'Respond quickly. Senders wait only a few seconds before treating the delivery as failed.'"
+      },
+      "seconds": {
+        "relevance": 10.64,
+        "support": 15.75
+      }
+    },
+    {
+      "id": "38f461ae18159d55",
+      "case": "pb2",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim addresses the core question of preventing duplicate processing by suggesting idempotent handlers."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states: 'Write handlers so that processing a message twice does no harm.'"
+      },
+      "seconds": {
+        "relevance": 11.58,
+        "support": 14.87
+      }
+    },
+    {
+      "id": "27a6a72b20bb9b1f",
+      "case": "s07-reader",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim provides a specific action (running an openssl command) to diagnose the security warning mentioned in the question."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text provides the exact openssl command to check the notAfter date."
+      },
+      "seconds": {
+        "relevance": 11.24,
+        "support": 15.32
+      }
+    },
+    {
+      "id": "621991bef993eb01",
+      "case": "rt5",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim directly answers how to classify incidents by defining specific severity levels."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly defines error, warning, info, and debug with the exact meanings stated in the claim."
+      },
+      "seconds": {
+        "relevance": 10.32,
+        "support": 18.41
+      }
+    },
+    {
+      "id": "57eade116f118a5b",
+      "case": "s06-reader",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim explains that increased app servers raise connection counts, causing database overload."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states every copy has its own pool, adding copies increases total connections, and suggests lowering per-copy size or using a shared pooler to prevent overwhelm."
+      },
+      "seconds": {
+        "relevance": 10.28,
+        "support": 19.21
+      }
+    },
+    {
+      "id": "8e5aaafee5535847",
+      "case": "pb2",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim addresses the core mechanism (visibility timeout) to prevent duplicate processing in queues."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states: 'Set a visibility timeout longer than the slowest normal job, or a second worker picks up a message while the first is still working on it.'"
+      },
+      "seconds": {
+        "relevance": 10.85,
+        "support": 18.63
+      }
+    },
+    {
+      "id": "2927563ccac9c7c1",
+      "case": "s04-reader",
+      "relevance": {
+        "verdict": "no",
+        "reason": "The claim discusses risks of read replicas, not how to ensure saved data works when needed."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly states that promoting a replica in another region is risky because uncommitted writes are lost."
+      },
+      "seconds": {
+        "relevance": 9.82,
+        "support": 17.18
+      }
+    },
+    {
+      "id": "b0a9209de2a26cfe",
+      "case": "s07-reader",
+      "relevance": {
+        "verdict": "yes",
+        "reason": "The claim provides a specific command to diagnose why the security warning appeared, directly addressing the user's question about what happened."
+      },
+      "support": {
+        "verdict": "yes",
+        "reason": "The text explicitly contains the exact command sequence cited in the claim to check certificate expiry."
+      },
+      "seconds": {
+        "relevance": 13.05,
+        "support": 18.54
+      }
+    }
+  ]
+}

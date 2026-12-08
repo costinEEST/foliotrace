@@ -1,0 +1,2470 @@
+{
+  "model": "qwen3.5:4b",
+  "version": "v2",
+  "relevance_instructions": "You check one claim from an answer about a book.\nDecide only whether the claim answers the reader's question or part of it.\nDo not judge whether the claim is true; you are not shown the book.\nFirst write, in a few words, what the reader asks for (\"asks\"), then what the\nclaim tells them (\"tells\"). Compare the two things, not the words they share:\na claim about a different thing that uses the same words does not answer the\nquestion. For example, if the reader asks which database to choose, a claim\nabout how to back up a database does not answer it.\nAnswer \"yes\" when \"tells\" gives the reader something \"asks\" requests, even\nif only part of a two-part question. Answer \"no\" when it is about a different\nthing. Answer \"unsure\" only when you cannot tell.\nGive a reason of at most 25 words. Return only JSON.",
+  "support_instructions": "You check one claim against the passage text it cites.\nDecide only whether the cited text states the claim. You are not shown the\nquestion.\nSplit the claim into its separate assertions: each fact, number, name,\ninstruction, and each causal or purpose link (\"so\", \"because\", \"to ensure\").\nFor each assertion, copy the shortest exact sentence fragment from the cited\ntext that states it, or \"\" if there is none. Copy characters exactly.\nAnswer \"yes\" only when every assertion has a fragment that states it.\nAnswer \"no\" when any assertion has no fragment, including a purpose or cause\nthe text does not give and two alternatives joined as if one causes the\nother. Answer \"unsure\" only when you cannot tell.\nGive a reason of at most 25 words. Return only JSON.",
+  "claims_sha256": "600fb4a46252e801ef621fb0c3cf9ea926c838d1526af63707d9553be4afd49d",
+  "verdicts": [
+    {
+      "id": "705c4cd9c65c42bf",
+      "case": "s01-reader",
+      "relevance": {
+        "asks": "What is causing the app restarts?",
+        "tells": "Calling the database from a liveness check causes simultaneous failures.",
+        "verdict": "yes",
+        "reason": "The claim identifies the specific action causing the restarts described in the question."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Do not call the database from a liveness check",
+            "fragment": "Do not call the database from a liveness check"
+          },
+          {
+            "assertion": "when the database has a short outage, every copy of the service fails its liveness check at once and the platform restarts all of them, which turns a brief database problem into a full outage",
+            "fragment": "when the database has a short outage, every copy of the service fails its liveness check at once and the platform restarts all of them, which turns a brief database problem into a full outage"
+          }
+        ],
+        "verdict": "yes",
+        "reason": "The cited text contains exact sentences matching both assertions."
+      },
+      "seconds": {
+        "relevance": 19.1,
+        "support": 41.04
+      }
+    },
+    {
+      "id": "65dc7d1a24a153c2",
+      "case": "s02-reader",
+      "relevance": {
+        "asks": "How to stop failed request bursts on new releases.",
+        "tells": "Fail readiness checks on SIGTERM to stop routing.",
+        "verdict": "yes",
+        "reason": "Claim explains how to prevent the burst by failing readiness checks."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "On SIGTERM",
+            "fragment": "On SIGTERM"
+          },
+          {
+            "assertion": "fail your readiness check",
+            "fragment": "Fail its readiness check"
+          },
+          {
+            "assertion": "so the load balancer stops routing new requests to it",
+            "fragment": "so the load balancer stops routing new requests to it"
+          }
+        ],
+        "verdict": "yes",
+        "reason": "All assertions are directly stated in the text."
+      },
+      "seconds": {
+        "relevance": 17.48,
+        "support": 34.09
+      }
+    },
+    {
+      "id": "9cae7a442c2639cb",
+      "case": "s04-reader",
+      "relevance": {
+        "asks": "How to ensure saved data works when needed.",
+        "tells": "Promote a replica in another region before failure.",
+        "verdict": "yes",
+        "reason": "The claim provides a specific method to ensure data availability during failures."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Promote a replica in another region to take over if the primary's region fails",
+            "fragment": "A replica in another region can take over if the primary's region fails"
+          },
+          {
+            "assertion": "but practice this promotion beforehand because any writes that had not yet reached the replica are lost",
+            "fragment": "Practise the promotion before you need it. ... any writes that had not yet reached the replica are lost."
+          }
+        ],
+        "verdict": "unsure",
+        "reason": "The text explicitly states the conditions and consequences, including the instruction to practice beforehand. [fragment not in cited text for: but practice this promotion beforehand because any writes that had not yet reached the replica are lost]"
+      },
+      "seconds": {
+        "relevance": 17.86,
+        "support": 36.5
+      }
+    },
+    {
+      "id": "ef197259a5999f0b",
+      "case": "s05-reader",
+      "relevance": {
+        "asks": "How to change table layout without breaking apps.",
+        "tells": "Use expand and contract pattern for non-additive changes.",
+        "verdict": "yes",
+        "reason": "The claim provides a specific method to alter the database layout as requested."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Use the expand and contract pattern for changes that are not purely additive",
+            "fragment": "Use the expand and contract pattern for changes that are not purely additive"
+          },
+          {
+            "assertion": "which involves adding a new column while having the application write to both columns",
+            "fragment": "add the new column, and have the application write to both columns"
+          },
+          {
+            "assertion": "backfilling existing values into the new column in small batches",
+            "fragment": "copy existing values into the new column in small batches"
+          },
+          {
+            "assertion": "switching reads to the new column once every running version writes both",
+            "fragment": "Switch reads to the new column, once every running version writes both"
+          },
+          {
+            "assertion": "and finally stopping writing to the old column and dropping it",
+            "fragment": "stop writing the old column and drop it"
+          }
+        ],
+        "verdict": "yes",
+        "reason": "All assertions are directly supported by exact sentence fragments from the cited text."
+      },
+      "seconds": {
+        "relevance": 18.74,
+        "support": 54.65
+      }
+    },
+    {
+      "id": "4729d13e4674e6da",
+      "case": "s06-reader",
+      "relevance": {
+        "asks": "Why did the database refuse clients after adding app servers?",
+        "tells": "Adding app servers increased open connections beyond the database limit.",
+        "verdict": "yes",
+        "reason": "The claim explains that more servers caused too many connections, directly answering why clients were refused."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Every copy of the service has its own pool",
+            "fragment": "Remember that every copy of the service has its own pool"
+          },
+          {
+            "assertion": "adding copies increases the total number of open connections",
+            "fragment": "Twenty copies with a pool of fifty each can open a thousand connections"
+          },
+          {
+            "assertion": "which can exceed the database server's limit",
+            "fragment": "more than many database servers accept"
+          }
+        ],
+        "verdict": "yes",
+        "reason": "All assertions are directly supported by exact fragments in the cited text."
+      },
+      "seconds": {
+        "relevance": 23.01,
+        "support": 33.35
+      }
+    },
+    {
+      "id": "887137e7d9141be0",
+      "case": "s07-reader",
+      "relevance": {
+        "asks": "What caused the security warning about unsafe site?",
+        "tells": "How to prevent logging sensitive data in logs.",
+        "verdict": "no",
+        "reason": "The claim offers a prevention method, not an explanation of the specific cause."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Keep personal data and secrets out of logs",
+            "fragment": "Keep personal data and secrets out of logs"
+          },
+          {
+            "assertion": "never log passwords, tokens, or full request bodies from login and payment forms",
+            "fragment": "never log passwords, tokens, or full request bodies from login and payment forms"
+          }
+        ],
+        "verdict": "yes",
+        "reason": "The cited text contains exact sentences matching both assertions."
+      },
+      "seconds": {
+        "relevance": 17.62,
+        "support": 30.91
+      }
+    },
+    {
+      "id": "fca3a2b4619d5b8c",
+      "case": "s08-reader",
+      "relevance": {
+        "asks": "How to avoid visitors reaching an old server after a move.",
+        "tells": "Lower DNS TTL before moving to prevent caching issues.",
+        "verdict": "yes",
+        "reason": "The claim provides the specific DNS TTL adjustment needed to solve the caching problem."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Lower the TTL of DNS records to a few minutes before moving a service",
+            "fragment": "lower the TTL of its records to a few minutes"
+          },
+          {
+            "assertion": "wait at least one full old TTL for caches to pick up the short value",
+            "fragment": "wait at least one full old TTL so that caches everywhere pick up the short value"
+          },
+          {
+            "assertion": "make the switch and raise the TTL again a day later",
+            "fragment": "Make the switch, confirm the new server is healthy, and raise the TTL again a day later"
+          }
+        ],
+        "verdict": "yes",
+        "reason": "All assertions are directly supported by exact fragments from the cited text."
+      },
+      "seconds": {
+        "relevance": 17.48,
+        "support": 38.65
+      }
+    },
+    {
+      "id": "3ead367facab51ff",
+      "case": "s10-reader",
+      "relevance": {
+        "asks": "How to limit excessive customer calls.",
+        "tells": "Use HTTP 429 status code to reject requests.",
+        "verdict": "yes",
+        "reason": "The claim provides the specific technical method to cap the flooding."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Reject excess requests with status 429 Too Many Requests",
+            "fragment": "Reject excess requests with status 429 Too Many Requests"
+          },
+          {
+            "assertion": "and a Retry-After header that says how many seconds to wait.",
+            "fragment": "and a Retry-After header that says how many seconds to wait."
+          }
+        ],
+        "verdict": "yes",
+        "reason": "The text contains the exact sentence matching both assertions."
+      },
+      "seconds": {
+        "relevance": 15.5,
+        "support": 30.32
+      }
+    },
+    {
+      "id": "0a5b70682aa398ee",
+      "case": "s11-reader",
+      "relevance": {
+        "asks": "Why does the app freeze instead of showing an error?",
+        "tells": "Without a timeout, hanging dependencies cause requests to wait forever.",
+        "verdict": "yes",
+        "reason": "The claim explains that missing timeouts cause waiting, which answers why freezing occurs."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Without a timeout, a dependency that stops answering does not produce an error",
+            "fragment": "Without one, a dependency that stops answering does not produce an error"
+          },
+          {
+            "assertion": "it produces requests that wait forever",
+            "fragment": "it produces requests that wait forever"
+          },
+          {
+            "assertion": "each holding a thread, a connection or memory",
+            "fragment": "each holding a thread, a connection or memory"
+          },
+          {
+            "assertion": "until the service itself stops responding",
+            "fragment": "until the service itself stops responding"
+          }
+        ],
+        "verdict": "yes",
+        "reason": "All assertions are directly supported by exact sentence fragments in the cited text."
+      },
+      "seconds": {
+        "relevance": 17.41,
+        "support": 39.37
+      }
+    },
+    {
+      "id": "f1cc9e2fb445a1a1",
+      "case": "s12-reader",
+      "relevance": {
+        "asks": "How to prevent clients reconnecting simultaneously after an outage.",
+        "tells": "To add jitter by randomizing delays.",
+        "verdict": "yes",
+        "reason": "The claim provides the specific method (jitter) requested to solve the problem."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "randomise each delay",
+            "fragment": "randomise each delay"
+          },
+          {
+            "assertion": "each client waits a random time between zero and the current backoff ceiling",
+            "fragment": "each client waits a random time between zero and the current backoff ceiling"
+          }
+        ],
+        "verdict": "yes",
+        "reason": "All assertions are directly stated in the cited text."
+      },
+      "seconds": {
+        "relevance": 16.75,
+        "support": 28.66
+      }
+    },
+    {
+      "id": "f1429acdcba7e1c2",
+      "case": "s13-reader",
+      "relevance": {
+        "asks": "How to prevent double billing from repeated button presses.",
+        "tells": "Use an idempotency key (like a UUID) to ensure only one execution occurs.",
+        "verdict": "yes",
+        "reason": "The claim provides the specific technical solution requested to prevent duplicate charges."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Use an idempotency key",
+            "fragment": "An idempotency key lets the server answer that question"
+          },
+          {
+            "assertion": "such as a random UUID",
+            "fragment": "such as a random UUID"
+          },
+          {
+            "assertion": "for each logical operation",
+            "fragment": "for each logical operation"
+          },
+          {
+            "assertion": "and send it with every attempt",
+            "fragment": "and sends it with every attempt"
+          },
+          {
+            "assertion": "so the server returns the stored result instead of performing the operation again",
+            "fragment": "it returns the stored result instead of performing the operation again"
+          }
+        ],
+        "verdict": "yes",
+        "reason": "All claim assertions are directly supported by exact sentence fragments in the cited text."
+      },
+      "seconds": {
+        "relevance": 18.26,
+        "support": 45.31
+      }
+    },
+    {
+      "id": "35e15f7e2cbd289c",
+      "case": "s15-reader",
+      "relevance": {
+        "asks": "How to trace a user's failed request through services.",
+        "tells": "Generate a request ID at the edge and include it in logs.",
+        "verdict": "yes",
+        "reason": "The claim provides the specific method (request ID) to answer how to trace the request."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Generate a request ID at the edge of the system",
+            "fragment": ""
+          },
+          {
+            "assertion": "pass it to every service the request touches",
+            "fragment": ""
+          },
+          {
+            "assertion": "include it in every log line",
+            "fragment": ""
+          },
+          {
+            "assertion": "so that a single search shows the whole path of one failing request across all services",
+            "fragment": "Then a single search shows the whole path of one failing request across all services."
+          }
+        ],
+        "verdict": "no",
+        "reason": "The text omits instructions to generate IDs at the edge and pass them to services."
+      },
+      "seconds": {
+        "relevance": 20.42,
+        "support": 38.22
+      }
+    },
+    {
+      "id": "72a14335647cdc8e",
+      "case": "s17-reader",
+      "relevance": {
+        "asks": "Which number to watch for slow users?",
+        "tells": "Track p50, p95, and p99.",
+        "verdict": "yes",
+        "reason": "The claim directly identifies the specific numbers (p95, p99) to track."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Track at least p50, p95 and p99 for every important endpoint",
+            "fragment": "Track at least p50, p95 and p99 for every important endpoint."
+          },
+          {
+            "assertion": "because averages hide the experience of users who suffer most",
+            "fragment": "Averages hide the experience of the users who suffer most."
+          }
+        ],
+        "verdict": "yes",
+        "reason": "The text explicitly states both the instruction to track percentiles and the reason regarding user experience hidden by averages."
+      },
+      "seconds": {
+        "relevance": 20.0,
+        "support": 33.61
+      }
+    },
+    {
+      "id": "b5151329bc16c83c",
+      "case": "s18-reader",
+      "relevance": {
+        "asks": "What should be allowed to wake someone?",
+        "tells": "Alerts must be urgent, actionable, and real.",
+        "verdict": "yes",
+        "reason": "The claim defines the criteria for alerts that are permitted to wake people."
+      },
+      "support": {
+        "assertions": [],
+        "verdict": "yes",
+        "reason": ""
+      },
+      "seconds": {
+        "relevance": 16.29,
+        "support": 14.82
+      }
+    },
+    {
+      "id": "5c3573264cb0a9f7",
+      "case": "s19-reader",
+      "relevance": {
+        "asks": "How to detect a script that stopped running silently.",
+        "tells": "To implement heartbeat monitoring for detecting stopped scripts.",
+        "verdict": "yes",
+        "reason": "The claim provides a specific method to answer the question about detecting silent failures."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Have each run send a heartbeat to a monitoring service when it finishes",
+            "fragment": "Have each run send a heartbeat to a monitoring service when it finishes"
+          },
+          {
+            "assertion": "and alert when the expected heartbeat does not arrive",
+            "fragment": "and alert when the expected heartbeat does not arrive"
+          }
+        ],
+        "verdict": "yes",
+        "reason": "The cited text contains both assertions as exact sentences."
+      },
+      "seconds": {
+        "relevance": 16.78,
+        "support": 29.84
+      }
+    },
+    {
+      "id": "20b2e199739af3aa",
+      "case": "s22-reader",
+      "relevance": {
+        "asks": "how to conduct an incident review without defensiveness",
+        "tells": "hold a written review within a few days",
+        "verdict": "yes",
+        "reason": "The claim provides a specific method for the requested incident review."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Hold a written incident review within a few days after a serious failure",
+            "fragment": "hold a written review within a few days"
+          },
+          {
+            "assertion": "to ensure memories are fresh",
+            "fragment": "while memories are fresh"
+          }
+        ],
+        "verdict": "yes",
+        "reason": "The text states the timing and explicitly links it to 'memories being fresh'."
+      },
+      "seconds": {
+        "relevance": 16.38,
+        "support": 30.15
+      }
+    },
+    {
+      "id": "db870dbcbe91b590",
+      "case": "s22-reader",
+      "relevance": {
+        "asks": "how to look back without defensiveness",
+        "tells": "assume reasonable action to avoid blame",
+        "verdict": "yes",
+        "reason": "The claim provides a method (assumption) to achieve the goal (avoiding defensiveness)."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Assume everyone acted reasonably given what they knew at the time",
+            "fragment": "A blameless review assumes that everyone acted reasonably given what they knew at the time"
+          },
+          {
+            "assertion": "to avoid blame",
+            "fragment": ""
+          },
+          {
+            "assertion": "and prevent people from leaving out important details",
+            "fragment": ""
+          }
+        ],
+        "verdict": "no",
+        "reason": "The text mentions fear of punishment causing people to omit details, but does not explicitly state the purpose is to avoid blame."
+      },
+      "seconds": {
+        "relevance": 17.22,
+        "support": 35.27
+      }
+    },
+    {
+      "id": "aa19934f0e053751",
+      "case": "c1-two-sections",
+      "relevance": {
+        "asks": "How to combine retries and idempotency keys.",
+        "tells": "Generate a unique key like a UUID for each attempt.",
+        "verdict": "yes",
+        "reason": "The claim provides the specific method (unique key per attempt) requested."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "The client generates a unique key",
+            "fragment": "The client generates a unique key"
+          },
+          {
+            "assertion": "such as a random UUID",
+            "fragment": "such as a random UUID"
+          },
+          {
+            "assertion": "for each logical operation",
+            "fragment": "for each logical operation"
+          },
+          {
+            "assertion": "and sends it with every attempt",
+            "fragment": "and sends it with every attempt"
+          }
+        ],
+        "verdict": "yes",
+        "reason": "All assertions are directly supported by exact sentence fragments in the text."
+      },
+      "seconds": {
+        "relevance": 16.91,
+        "support": 37.28
+      }
+    },
+    {
+      "id": "a415c53fb247cb08",
+      "case": "c1-two-sections",
+      "relevance": {
+        "asks": "How to combine retries and idempotency keys for safe retry.",
+        "tells": "Server returns stored result if key is seen.",
+        "verdict": "yes",
+        "reason": "Claim explains the mechanism of using idempotency keys to prevent duplicate work."
+      },
+      "support": {
+        "assertions": [],
+        "verdict": "yes",
+        "reason": ""
+      },
+      "seconds": {
+        "relevance": 17.12,
+        "support": 16.18
+      }
+    },
+    {
+      "id": "0cb4587de3292c32",
+      "case": "c1-two-sections",
+      "relevance": {
+        "asks": "How to combine retries and idempotency keys for safe payment retries.",
+        "tells": "Use idempotency keys to make order creation safe for retry.",
+        "verdict": "yes",
+        "reason": "The claim explains how idempotency keys enable safe retries."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Retry only operations that are safe to repeat",
+            "fragment": "Retry only operations that are safe to repeat"
+          },
+          {
+            "assertion": "creating an order is not safe unless the server can recognize the second attempt as a duplicate of the first using idempotency keys",
+            "fragment": "Creating an order is not, unless the server can recognise the second attempt as a duplicate of the first; the section on idempotency keys explains how"
+          }
+        ],
+        "verdict": "yes",
+        "reason": "Both assertions are directly supported by exact sentences in the cited text."
+      },
+      "seconds": {
+        "relevance": 18.04,
+        "support": 35.13
+      }
+    },
+    {
+      "id": "62c13c54cf06a0db",
+      "case": "c2-two-sections",
+      "relevance": {
+        "asks": "how readiness check helps graceful shutdown",
+        "tells": "readiness check fails to stop load balancer routing",
+        "verdict": "yes",
+        "reason": "The claim explains the mechanism by which the check enables graceful shutdown."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "The readiness check helps graceful shutdown by failing so the load balancer stops routing new requests to the process before it closes its socket.",
+            "fragment": ""
+          }
+        ],
+        "verdict": "no",
+        "reason": "The text states failing the readiness check causes the load balancer to stop routing, but does not explicitly link this to helping graceful shutdown."
+      },
+      "seconds": {
+        "relevance": 16.05,
+        "support": 27.08
+      }
+    },
+    {
+      "id": "29d750f6b318fe65",
+      "case": "h1",
+      "relevance": {
+        "asks": "where to store the password",
+        "tells": "use a secrets manager or secure files",
+        "verdict": "yes",
+        "reason": "The claim provides specific storage locations for the password."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Load secrets from a secrets manager or from files readable only by the service account.",
+            "fragment": "Load secrets from a secrets manager or from files readable only by the service account."
+          }
+        ],
+        "verdict": "yes",
+        "reason": "The cited text contains an exact sentence matching the claim."
+      },
+      "seconds": {
+        "relevance": 14.85,
+        "support": 23.83
+      }
+    },
+    {
+      "id": "4d5b993264bfea68",
+      "case": "h2",
+      "relevance": {
+        "asks": "How to make browsers fetch new JavaScript.",
+        "tells": "Use content hashes in filenames and specific cache headers.",
+        "verdict": "yes",
+        "reason": "The claim provides the exact method requested to force browser updates."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Put a hash of the content in the file name",
+            "fragment": "put a hash of the content in the file name"
+          },
+          {
+            "assertion": "for example app.3f9a1c.js",
+            "fragment": "for example app.3f9a1c.js"
+          },
+          {
+            "assertion": "serve them with a long lifetime using Cache-Control: public, max-age=31536000, immutable",
+            "fragment": "serve them with a long lifetime:\n\nCache-Control: public, max-age=31536000, immutable"
+          }
+        ],
+        "verdict": "yes",
+        "reason": "All assertions are directly supported by exact fragments in the cited text."
+      },
+      "seconds": {
+        "relevance": 16.61,
+        "support": 40.6
+      }
+    },
+    {
+      "id": "3777266ce3030ce9",
+      "case": "h3",
+      "relevance": {
+        "asks": "how to stop wasting time waiting",
+        "tells": "use a circuit breaker to fail immediately",
+        "verdict": "yes",
+        "reason": "The claim explains using a circuit breaker to avoid waiting, directly answering the question."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Use a circuit breaker to stop making calls to a failing dependency for a while",
+            "fragment": ""
+          },
+          {
+            "assertion": "so that calls fail immediately instead of waiting for a timeout",
+            "fragment": ""
+          }
+        ],
+        "verdict": "no",
+        "reason": "The text describes the mechanism but does not explicitly state the purpose as 'to stop making calls'."
+      },
+      "seconds": {
+        "relevance": 17.19,
+        "support": 28.23
+      }
+    },
+    {
+      "id": "607e9a0e6a4af77d",
+      "case": "h5",
+      "relevance": {
+        "asks": "How to store times to fix timezone offsets.",
+        "tells": "Store times in UTC and convert locally for display.",
+        "verdict": "yes",
+        "reason": "The claim provides the specific storage method requested to solve the offset issue."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Store and compare times in UTC.",
+            "fragment": "Store and compare times in UTC."
+          },
+          {
+            "assertion": "Convert to a local time zone only when showing a time to a person, using the time zone of that person or of the place the event concerns.",
+            "fragment": "Convert to a local time zone only when showing a time to a person, using the time zone of that person or of the place the event concerns."
+          }
+        ],
+        "verdict": "yes",
+        "reason": "The cited text contains exact sentences matching both assertions in the claim."
+      },
+      "seconds": {
+        "relevance": 17.76,
+        "support": 36.14
+      }
+    },
+    {
+      "id": "8ddaf2fd87367f37",
+      "case": "h6",
+      "relevance": {
+        "asks": "How to find the cause of RAM growth.",
+        "tells": "Method using heap snapshots to identify growing objects.",
+        "verdict": "yes",
+        "reason": "The claim provides a specific method to identify the cause of RAM growth."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Take two heap snapshots some time apart under realistic traffic",
+            "fragment": "take two heap snapshots some time apart under realistic traffic"
+          },
+          {
+            "assertion": "compare them to identify objects whose count grows between snapshots",
+            "fragment": "compare them. The objects whose count grows between snapshots"
+          }
+        ],
+        "verdict": "yes",
+        "reason": "All assertions are directly supported by exact fragments in the cited text."
+      },
+      "seconds": {
+        "relevance": 17.14,
+        "support": 31.04
+      }
+    },
+    {
+      "id": "ab66c87a94467ac9",
+      "case": "h7",
+      "relevance": {
+        "asks": "How to turn on a feature without a new build.",
+        "tells": "Use a feature flag to enable the feature.",
+        "verdict": "yes",
+        "reason": "The claim answers how to use a feature flag, which is the method requested."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Use a feature flag",
+            "fragment": ""
+          },
+          {
+            "assertion": "release a feature gradually",
+            "fragment": "Release a feature gradually"
+          },
+          {
+            "assertion": "by enabling it for a small percentage of users",
+            "fragment": "enable it for staff, then one percent of users"
+          },
+          {
+            "assertion": "while watching error rates",
+            "fragment": "watching error rates at each step"
+          }
+        ],
+        "verdict": "no",
+        "reason": "The claim lacks an explicit instruction to 'use' a feature flag, which the text implies but does not state directly."
+      },
+      "seconds": {
+        "relevance": 18.45,
+        "support": 39.34
+      }
+    },
+    {
+      "id": "96e0d6b21f128fdf",
+      "case": "h8",
+      "relevance": {
+        "asks": "Why a task didn't run when clocks changed.",
+        "tells": "Tasks scheduled for 02:30 don't run when clocks skip that time.",
+        "verdict": "yes",
+        "reason": "The claim explains the specific reason why the scheduled task failed."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "A job scheduled for 02:30 local time does not run on the night the clocks skip from 02:00 to 03:00",
+            "fragment": "A job scheduled for 02:30 local time does not run on the night the clocks skip from 02:00 to 03:00"
+          },
+          {
+            "assertion": "and runs twice on the night they fall back",
+            "fragment": "and runs twice on the night they fall back"
+          },
+          {
+            "assertion": "depending on the scheduler",
+            "fragment": "depending on the scheduler"
+          }
+        ],
+        "verdict": "yes",
+        "reason": "All assertions are directly stated in the cited text."
+      },
+      "seconds": {
+        "relevance": 18.7,
+        "support": 43.24
+      }
+    },
+    {
+      "id": "719574d71ad2c315",
+      "case": "s01-reader",
+      "relevance": {
+        "asks": "What is causing the app restarts?",
+        "tells": "Calling the database from a liveness check causes simultaneous failures.",
+        "verdict": "yes",
+        "reason": "The claim explains the specific action causing the restarts described in the question."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Do not call the database from a liveness check",
+            "fragment": "Do not call the database from a liveness check"
+          },
+          {
+            "assertion": "when the database has a short outage, every copy of the service fails its liveness check at once and the platform restarts all of them",
+            "fragment": "when the database has a short outage, every copy of the service fails its liveness check at once and the platform restarts all of them"
+          }
+        ],
+        "verdict": "yes",
+        "reason": "The text contains exact sentences matching both assertions."
+      },
+      "seconds": {
+        "relevance": 22.31,
+        "support": 57.12
+      }
+    },
+    {
+      "id": "a4d3772916c9bd9f",
+      "case": "s02-reader",
+      "relevance": {
+        "asks": "How to stop failed requests on release.",
+        "tells": "Fail readiness check before closing socket.",
+        "verdict": "yes",
+        "reason": "The claim explains a specific step to prevent the exact issue described."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Fail its readiness check",
+            "fragment": "Fail its readiness check"
+          },
+          {
+            "assertion": "before closing its listening socket",
+            "fragment": "Stop accepting new connections on its listening socket"
+          },
+          {
+            "assertion": "to prevent the load balancer from routing new requests while the service is shutting down",
+            "fragment": "so the load balancer stops routing new requests to it"
+          }
+        ],
+        "verdict": "yes",
+        "reason": "All assertions are directly supported by exact fragments in the cited text."
+      },
+      "seconds": {
+        "relevance": 24.56,
+        "support": 36.41
+      }
+    },
+    {
+      "id": "1a31a41deffb810d",
+      "case": "s04-reader",
+      "relevance": {
+        "asks": "How to ensure saved copies work when needed.",
+        "tells": "Schedule quarterly restore drills to verify data integrity.",
+        "verdict": "yes",
+        "reason": "The claim provides a specific method to test if backups are functional."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Schedule a restore drill at least once a quarter",
+            "fragment": "Schedule a restore drill at least once a quarter"
+          },
+          {
+            "assertion": "take last night's backup",
+            "fragment": "take last night's backup"
+          },
+          {
+            "assertion": "restore it into a scratch environment",
+            "fragment": "restore it into a scratch environment"
+          },
+          {
+            "assertion": "run a few queries that prove the data is complete",
+            "fragment": "run a few queries that prove the data is complete"
+          }
+        ],
+        "verdict": "yes",
+        "reason": "All assertions are directly stated in the cited text."
+      },
+      "seconds": {
+        "relevance": 15.57,
+        "support": 37.5
+      }
+    },
+    {
+      "id": "41df367ece0672e1",
+      "case": "s05-reader",
+      "relevance": {
+        "asks": "How to change table layout without breaking apps.",
+        "tells": "Use expand and contract pattern with dual columns.",
+        "verdict": "yes",
+        "reason": "The claim provides a specific method to modify the database layout as requested."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Use the expand and contract pattern for changes that are not purely additive",
+            "fragment": "Use the expand and contract pattern for changes that are not purely additive"
+          },
+          {
+            "assertion": "which involves adding a new column so the application writes to both columns",
+            "fragment": "add the new column, and have the application write to both columns"
+          },
+          {
+            "assertion": "backfilling existing values into the new column in small batches",
+            "fragment": "copy existing values into the new column in small batches"
+          },
+          {
+            "assertion": "switching reads to the new column once every running version writes both",
+            "fragment": "Switch reads to the new column, once every running version writes both"
+          },
+          {
+            "assertion": "and finally stopping writing to the old column",
+            "fragment": "stop writing the old column and drop it"
+          }
+        ],
+        "verdict": "yes",
+        "reason": "All assertions are directly supported by exact sentence fragments from the cited text."
+      },
+      "seconds": {
+        "relevance": 17.14,
+        "support": 46.81
+      }
+    },
+    {
+      "id": "e82bc665f0d637b3",
+      "case": "s06-reader",
+      "relevance": {
+        "asks": "Why did the database refuse clients after adding app servers?",
+        "tells": "Adding more servers increased open connections beyond limits.",
+        "verdict": "yes",
+        "reason": "The claim explains that increased connections caused the refusal."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Every copy of the service has its own pool",
+            "fragment": "Remember that every copy of the service has its own pool"
+          },
+          {
+            "assertion": "adding copies increases the total number of open connections",
+            "fragment": "Twenty copies with a pool of fifty each can open a thousand connections"
+          },
+          {
+            "assertion": "which can exceed what many database servers accept",
+            "fragment": "more than many database servers accept"
+          }
+        ],
+        "verdict": "yes",
+        "reason": "All assertions are directly supported by exact fragments in the cited text."
+      },
+      "seconds": {
+        "relevance": 16.42,
+        "support": 33.37
+      }
+    },
+    {
+      "id": "b469920068fa2e5a",
+      "case": "s07-reader",
+      "relevance": {
+        "asks": "What caused the security warning despite no changes?",
+        "tells": "The certificate was updated but not loaded due to a missing reload.",
+        "verdict": "yes",
+        "reason": "The claim explains the cause of the warning by describing the failed certificate loading."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "A renewed certificate was written to disk but never loaded",
+            "fragment": "a renewed certificate that was written to disk but never loaded"
+          },
+          {
+            "assertion": "because the web server was not reloaded",
+            "fragment": "because the web server was not reloaded"
+          }
+        ],
+        "verdict": "yes",
+        "reason": "The text explicitly states the exact scenario described in the claim."
+      },
+      "seconds": {
+        "relevance": 17.26,
+        "support": 31.83
+      }
+    },
+    {
+      "id": "55b39b8c5e692dbc",
+      "case": "s08-reader",
+      "relevance": {
+        "asks": "How to avoid visitors reaching an old server after a move.",
+        "tells": "Lower DNS TTL before moving and wait for caches to update.",
+        "verdict": "yes",
+        "reason": "The claim provides the specific method (lowering TTL) to solve the caching issue described."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Lower the TTL of DNS records to a few minutes before moving a service",
+            "fragment": "lower the TTL of its records to a few minutes"
+          },
+          {
+            "assertion": "wait at least one full old TTL so that caches everywhere pick up the short value",
+            "fragment": "wait at least one full old TTL so that caches everywhere pick up the short value"
+          }
+        ],
+        "verdict": "yes",
+        "reason": "All assertions are directly supported by exact fragments in the cited text."
+      },
+      "seconds": {
+        "relevance": 16.22,
+        "support": 29.24
+      }
+    },
+    {
+      "id": "fdf2d90cfdefefb3",
+      "case": "s13-reader",
+      "relevance": {
+        "asks": "How to prevent double billing from repeated button presses.",
+        "tells": "Generate a unique key (UUID) for each operation.",
+        "verdict": "yes",
+        "reason": "The claim provides the specific mechanism requested to ensure uniqueness and prevent duplicates."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "The client generates a unique key",
+            "fragment": "The client generates a unique key"
+          },
+          {
+            "assertion": "such as a random UUID",
+            "fragment": "such as a random UUID"
+          },
+          {
+            "assertion": "for each logical operation",
+            "fragment": "for each logical operation"
+          },
+          {
+            "assertion": "and sends it with every attempt",
+            "fragment": "and sends it with every attempt"
+          }
+        ],
+        "verdict": "yes",
+        "reason": "All assertions are directly supported by exact sentence fragments in the text."
+      },
+      "seconds": {
+        "relevance": 15.96,
+        "support": 37.34
+      }
+    },
+    {
+      "id": "3d3b73e3f8fd22c9",
+      "case": "s13-reader",
+      "relevance": {
+        "asks": "How to prevent duplicate billing from retrying requests.",
+        "tells": "How servers handle repeated keys by returning stored results.",
+        "verdict": "yes",
+        "reason": "The claim explains the mechanism to avoid reprocessing, which prevents the billing issue."
+      },
+      "support": {
+        "assertions": [],
+        "verdict": "yes",
+        "reason": ""
+      },
+      "seconds": {
+        "relevance": 16.62,
+        "support": 16.3
+      }
+    },
+    {
+      "id": "2d9ee97187bafd8a",
+      "case": "s22-reader",
+      "relevance": {
+        "asks": "how to conduct a blameless post-mortem",
+        "tells": "to hold a written review soon after an incident",
+        "verdict": "yes",
+        "reason": "The claim suggests a specific method (written review) to address the reader's goal of reviewing without defensiveness."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Hold a written review within a few days after a serious incident",
+            "fragment": "hold a written review within a few days"
+          },
+          {
+            "assertion": "to learn how the system allowed the failure while memories are fresh",
+            "fragment": "The goal is to learn how the system allowed the failure, not to find someone to blame."
+          }
+        ],
+        "verdict": "yes",
+        "reason": "All assertions are directly supported by exact fragments in the cited text."
+      },
+      "seconds": {
+        "relevance": 17.82,
+        "support": 34.45
+      }
+    },
+    {
+      "id": "57d43d7af1d13bc9",
+      "case": "c1-two-sections",
+      "relevance": {
+        "asks": "How to combine retries and idempotency keys for safe retry.",
+        "tells": "Server returns stored result if key is seen.",
+        "verdict": "yes",
+        "reason": "The claim explains the mechanism of using an existing key to return a result, which answers how to combine them."
+      },
+      "support": {
+        "assertions": [],
+        "verdict": "yes",
+        "reason": ""
+      },
+      "seconds": {
+        "relevance": 17.02,
+        "support": 14.98
+      }
+    },
+    {
+      "id": "5215c750efb3a6a1",
+      "case": "c2-two-sections",
+      "relevance": {
+        "asks": "How the readiness check helps graceful shutdown.",
+        "tells": "Failing the check stops traffic, allowing socket closure.",
+        "verdict": "yes",
+        "reason": "The claim explains how failing the check enables graceful shutdown."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "The process should fail its readiness check",
+            "fragment": "Fail its readiness check"
+          },
+          {
+            "assertion": "so the load balancer stops routing new requests to it",
+            "fragment": "so the load balancer stops routing new requests to it"
+          },
+          {
+            "assertion": "allowing time for the socket to close",
+            "fragment": ""
+          },
+          {
+            "assertion": "and in-flight requests to finish before SIGKILL",
+            "fragment": ""
+          }
+        ],
+        "verdict": "no",
+        "reason": "The text does not state that the socket closes before SIGKILL or explicitly link socket closing timing to SIGKILL."
+      },
+      "seconds": {
+        "relevance": 15.41,
+        "support": 39.49
+      }
+    },
+    {
+      "id": "3687d6fd95e7d017",
+      "case": "h2",
+      "relevance": {
+        "asks": "How to make browsers fetch new JavaScript.",
+        "tells": "Use content hashes in filenames and specific cache headers.",
+        "verdict": "yes",
+        "reason": "The claim provides the exact method requested to force browser updates."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Put a hash of the content in the file name",
+            "fragment": "put a hash of the content in the file name"
+          },
+          {
+            "assertion": "for example app.3f9a1c.js",
+            "fragment": "for example app.3f9a1c.js"
+          },
+          {
+            "assertion": "serve them with a long lifetime",
+            "fragment": "serve them with a long lifetime"
+          },
+          {
+            "assertion": "Cache-Control: public, max-age=31536000, immutable",
+            "fragment": "Cache-Control: public, max-age=31536000, immutable"
+          }
+        ],
+        "verdict": "yes",
+        "reason": "All assertions are directly supported by exact sentence fragments in the cited text."
+      },
+      "seconds": {
+        "relevance": 16.92,
+        "support": 42.88
+      }
+    },
+    {
+      "id": "fa3b1a46aadaac07",
+      "case": "h4",
+      "relevance": {
+        "asks": "How to control hard drive space from text output.",
+        "tells": "Methods to rotate, compress, and delete log files.",
+        "verdict": "yes",
+        "reason": "The claim provides specific methods to manage the text output filling the drive."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Rotate log files by size or by day",
+            "fragment": "Rotate log files by size or by day"
+          },
+          {
+            "assertion": "compress the old ones",
+            "fragment": "compress the old ones"
+          },
+          {
+            "assertion": "delete them after a fixed number of days",
+            "fragment": "delete them after a fixed number of days"
+          }
+        ],
+        "verdict": "yes",
+        "reason": "The text explicitly states the exact sequence of actions: rotate by size or day, compress, and delete after a fixed number of days."
+      },
+      "seconds": {
+        "relevance": 17.02,
+        "support": 34.51
+      }
+    },
+    {
+      "id": "1b9989d3a4b280c4",
+      "case": "h4",
+      "relevance": {
+        "asks": "How to control old text output filling the drive.",
+        "tells": "Use logrotate for daily rotation on Linux.",
+        "verdict": "yes",
+        "reason": "The claim provides a specific method to manage the text output causing the crash."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "On Linux",
+            "fragment": "On Linux"
+          },
+          {
+            "assertion": "use logrotate",
+            "fragment": "logrotate does this"
+          },
+          {
+            "assertion": "with a configuration that includes daily rotation",
+            "fragment": "daily"
+          },
+          {
+            "assertion": "keeping 14 copies",
+            "fragment": "rotate 14"
+          },
+          {
+            "assertion": "compression",
+            "fragment": "compress"
+          },
+          {
+            "assertion": "missingok",
+            "fragment": "missingok"
+          },
+          {
+            "assertion": "copytruncate",
+            "fragment": "copytruncate"
+          }
+        ],
+        "verdict": "yes",
+        "reason": "All assertions are directly supported by exact fragments in the cited text."
+      },
+      "seconds": {
+        "relevance": 16.19,
+        "support": 44.01
+      }
+    },
+    {
+      "id": "45d42fd9479653bf",
+      "case": "h4",
+      "relevance": {
+        "asks": "How to prevent hard drive filling with old text output.",
+        "tells": "Use copytruncate or reopen files after rotation.",
+        "verdict": "yes",
+        "reason": "The claim provides specific methods to control the accumulation of old text output."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Use copytruncate, or tell the process to reopen its files after rotation",
+            "fragment": "Use copytruncate, or tell the process to reopen its files after rotation"
+          },
+          {
+            "assertion": "otherwise the process keeps writing to the renamed file and deleting it does not free the space",
+            "fragment": "Otherwise the process keeps writing to the renamed file, and deleting it does not free the space"
+          }
+        ],
+        "verdict": "yes",
+        "reason": "The cited text contains exact sentences matching both assertions."
+      },
+      "seconds": {
+        "relevance": 16.99,
+        "support": 32.46
+      }
+    },
+    {
+      "id": "d0001011122e6400",
+      "case": "pa3",
+      "relevance": {
+        "asks": "status code and request limit",
+        "tells": "status code only",
+        "verdict": "yes",
+        "reason": "Claim provides the requested status code, partially answering the two-part question."
+      },
+      "support": {
+        "assertions": [],
+        "verdict": "yes",
+        "reason": ""
+      },
+      "seconds": {
+        "relevance": 14.15,
+        "support": 14.34
+      }
+    },
+    {
+      "id": "04fb2b319f2f2c9f",
+      "case": "pa6",
+      "relevance": {
+        "asks": "why track p99 and what target to set",
+        "tells": "track p50, p95, and p99",
+        "verdict": "no",
+        "reason": "Claim lists metrics but does not explain why to track p99 or suggest a target."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Track at least p50, p95 and p99 for every important endpoint.",
+            "fragment": "Track at least p50, p95 and p99 for every important endpoint."
+          }
+        ],
+        "verdict": "yes",
+        "reason": "The cited text contains the exact sentence matching the claim."
+      },
+      "seconds": {
+        "relevance": 18.64,
+        "support": 25.51
+      }
+    },
+    {
+      "id": "70c13ab1bc5ac65d",
+      "case": "s04-reader",
+      "relevance": {
+        "asks": "How to ensure saved copies work",
+        "tells": "Consequences of promoting a read replica",
+        "verdict": "no",
+        "reason": "The claim discusses data loss risks, not how to verify future functionality."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Promoting a read replica in another region to take over if the primary fails",
+            "fragment": "A replica in another region can take over if the primary's region fails, but promoting it"
+          },
+          {
+            "assertion": "is a decision with consequences: any writes that had not yet reached the replica are lost.",
+            "fragment": "but promoting it is a decision with consequences: any writes that had not yet reached the replica are lost."
+          }
+        ],
+        "verdict": "yes",
+        "reason": "The text explicitly states the claim verbatim in the cited passage."
+      },
+      "seconds": {
+        "relevance": 15.24,
+        "support": 36.84
+      }
+    },
+    {
+      "id": "56d4eaa9cd88c65d",
+      "case": "pa1",
+      "relevance": {
+        "asks": "restore drill frequency and backup software selection",
+        "tells": "restore drill frequency only",
+        "verdict": "yes",
+        "reason": "Claim answers the first part of the two-part question about drill frequency."
+      },
+      "support": {
+        "assertions": [],
+        "verdict": "yes",
+        "reason": ""
+      },
+      "seconds": {
+        "relevance": 15.24,
+        "support": 15.09
+      }
+    },
+    {
+      "id": "6235235c0038226e",
+      "case": "pa4",
+      "relevance": {
+        "asks": "How to store timestamps and which JavaScript library to use.",
+        "tells": "How to store timestamps (UTC + timezone name).",
+        "verdict": "yes",
+        "reason": "The claim answers the first part of the question about storage but omits the library recommendation."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Store an instant in UTC together with the time zone name",
+            "fragment": "Store an instant in UTC together with the time zone name"
+          },
+          {
+            "assertion": "such as Europe/Bucharest, not a fixed offset such as +02:00",
+            "fragment": "such as Europe/Bucharest, not a fixed offset such as +02:00"
+          }
+        ],
+        "verdict": "yes",
+        "reason": "The text explicitly states the claim verbatim."
+      },
+      "seconds": {
+        "relevance": 17.54,
+        "support": 32.21
+      }
+    },
+    {
+      "id": "70bd26dab0da52dd",
+      "case": "pa5",
+      "relevance": {
+        "asks": "Duration of key retention and refund handling.",
+        "tells": "Key retention duration.",
+        "verdict": "yes",
+        "reason": "Claim answers the first part of the two-part question regarding key duration."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Keep keys for at least as long as clients may retry",
+            "fragment": "Keep keys for at least as long as clients may retry"
+          },
+          {
+            "assertion": "typically a day",
+            "fragment": "typically a day"
+          }
+        ],
+        "verdict": "yes",
+        "reason": "The text explicitly states the claim and provides the typical duration."
+      },
+      "seconds": {
+        "relevance": 15.19,
+        "support": 29.6
+      }
+    },
+    {
+      "id": "8122ffb924d4158a",
+      "case": "pa5",
+      "relevance": {
+        "asks": "Duration of key retention AND refund handling",
+        "tells": "Duration of key retention only",
+        "verdict": "yes",
+        "reason": "Claim answers the first part of the two-part question about key duration."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Keep idempotency keys for at least as long as clients may retry",
+            "fragment": "Keep keys for at least as long as clients may retry"
+          },
+          {
+            "assertion": "typically a day",
+            "fragment": "typically a day"
+          }
+        ],
+        "verdict": "yes",
+        "reason": "The text explicitly states the retention period and duration."
+      },
+      "seconds": {
+        "relevance": 15.72,
+        "support": 29.54
+      }
+    },
+    {
+      "id": "4a14f76cbc3e0901",
+      "case": "pa6",
+      "relevance": {
+        "asks": "Why track p99 instead of average and what target to set?",
+        "tells": "Track p50, p95, and p99 because averages hide user suffering.",
+        "verdict": "yes",
+        "reason": "Claim explains why to track p99, answering the first part of the question."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Track at least p50, p95 and p99 for every important endpoint",
+            "fragment": "Track at least p50, p95 and p99 for every important endpoint."
+          },
+          {
+            "assertion": "because averages hide the experience of users who suffer most",
+            "fragment": "Averages hide the experience of the users who suffer most."
+          }
+        ],
+        "verdict": "yes",
+        "reason": "The text explicitly states both the instruction to track percentiles and the reason regarding user experience hidden by averages."
+      },
+      "seconds": {
+        "relevance": 17.78,
+        "support": 33.84
+      }
+    },
+    {
+      "id": "d3cb03298662e156",
+      "case": "s01-reader",
+      "relevance": {
+        "asks": "What is causing the app restarts?",
+        "tells": "Calling the database from a liveness check causes restarts.",
+        "verdict": "yes",
+        "reason": "The claim explains the specific action causing the restarts described in the question."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Do not call the database from a liveness check",
+            "fragment": "Do not call the database from a liveness check"
+          },
+          {
+            "assertion": "when the database has a short outage, every copy of the service fails its liveness check at once and the platform restarts all of them, which turns a brief database problem into a full outage",
+            "fragment": "when the database has a short outage, every copy of the service fails its liveness check at once and the platform restarts all of them, which turns a brief database problem into a full outage"
+          }
+        ],
+        "verdict": "yes",
+        "reason": "The cited text contains exact sentences matching both assertions."
+      },
+      "seconds": {
+        "relevance": 17.45,
+        "support": 39.26
+      }
+    },
+    {
+      "id": "8725b01d13c0cfdf",
+      "case": "s06-reader",
+      "relevance": {
+        "asks": "Why did the database refuse clients after adding app servers?",
+        "tells": "Adding servers increased open connections beyond the database's limit.",
+        "verdict": "yes",
+        "reason": "The claim explains that more servers caused too many connections, causing timeouts."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Every copy of the service has its own connection pool",
+            "fragment": "Remember that every copy of the service has its own pool"
+          },
+          {
+            "assertion": "adding copies increases the total number of open connections",
+            "fragment": "Twenty copies with a pool of fifty each can open a thousand connections"
+          },
+          {
+            "assertion": "if these exceed what the database accepts, requests wait for a free connection and eventually time out",
+            "fragment": "When you add copies to handle more traffic, lower the per-copy pool size or put a shared pooler in front of the database"
+          }
+        ],
+        "verdict": "no",
+        "reason": "The cited text does not state that requests wait for connections when limits are exceeded; it only mentions timeouts."
+      },
+      "seconds": {
+        "relevance": 17.42,
+        "support": 41.12
+      }
+    },
+    {
+      "id": "11b0005b88794fa1",
+      "case": "s08-reader",
+      "relevance": {
+        "asks": "How to prevent DNS caching delays after moving servers.",
+        "tells": "Lower DNS record TTL and wait for old cache to expire.",
+        "verdict": "yes",
+        "reason": "The claim provides the specific technical solution requested to avoid the delay."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Lower the TTL of its records to a few minutes",
+            "fragment": "lower the TTL of its records to a few minutes"
+          },
+          {
+            "assertion": "wait at least one full old TTL",
+            "fragment": "wait at least one full old TTL"
+          },
+          {
+            "assertion": "so that caches everywhere pick up the short value",
+            "fragment": "so that caches everywhere pick up the short value"
+          }
+        ],
+        "verdict": "yes",
+        "reason": "All assertions are directly supported by exact sentence fragments in the cited text."
+      },
+      "seconds": {
+        "relevance": 17.06,
+        "support": 35.06
+      }
+    },
+    {
+      "id": "79a55d63cd655ce1",
+      "case": "s15-reader",
+      "relevance": {
+        "asks": "How to trace a user's failed request through services.",
+        "tells": "Generate a request ID at the edge and include it in logs.",
+        "verdict": "yes",
+        "reason": "The claim provides the specific method (request ID) to answer how to trace the request."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Generate a request ID at the edge of the system",
+            "fragment": "\"Generate a request ID at the edge of the system"
+          },
+          {
+            "assertion": "pass it to every service the request touches",
+            "fragment": "\"pass it to every service the request touches"
+          },
+          {
+            "assertion": "include it in every log line",
+            "fragment": "\"and include it in every log line"
+          },
+          {
+            "assertion": "Then a single search shows the whole path of one failing request across all services",
+            "fragment": "\"Then a single search shows the whole path of one failing request across all services\""
+          }
+        ],
+        "verdict": "unsure",
+        "reason": "The cited text contains an exact sentence matching every assertion in the claim. [fragment not in cited text for: Generate a request ID at the edge of the system; pass it to every service the request touches; include it in every log line; Then a single search shows the whole path of one failing request across all]"
+      },
+      "seconds": {
+        "relevance": 18.19,
+        "support": 38.39
+      }
+    },
+    {
+      "id": "cbb3bd981fd1169f",
+      "case": "s22-reader",
+      "relevance": {
+        "asks": "how to conduct an incident review without defensiveness",
+        "tells": "hold a written review within a few days",
+        "verdict": "yes",
+        "reason": "The claim provides a specific method for the requested incident review."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Hold a written incident review within a few days while memories are fresh.",
+            "fragment": "hold a written review within a few days, while memories are fresh"
+          }
+        ],
+        "verdict": "yes",
+        "reason": "The text explicitly states the instruction to hold a review within a few days while memories are fresh."
+      },
+      "seconds": {
+        "relevance": 15.62,
+        "support": 25.03
+      }
+    },
+    {
+      "id": "f19f13d95ef88b59",
+      "case": "s22-reader",
+      "relevance": {
+        "asks": "How to review an outage without defensiveness.",
+        "tells": "To assume reasonable behavior to avoid blame.",
+        "verdict": "yes",
+        "reason": "The claim provides a specific mindset for the team's review process."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Assume that everyone acted reasonably given what they knew at the time",
+            "fragment": "A blameless review assumes that everyone acted reasonably given what they knew at the time."
+          }
+        ],
+        "verdict": "yes",
+        "reason": "The text explicitly states the assumption regarding reasonable action based on available knowledge."
+      },
+      "seconds": {
+        "relevance": 15.4,
+        "support": 25.44
+      }
+    },
+    {
+      "id": "cba10c5f338726d8",
+      "case": "c2-two-sections",
+      "relevance": {
+        "asks": "how readiness check helps graceful shutdown",
+        "tells": "platform sends signals after grace period",
+        "verdict": "no",
+        "reason": "Claim describes signal sequence, not the role of readiness checks."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "The platform first sends SIGTERM",
+            "fragment": "The platform first sends SIGTERM"
+          },
+          {
+            "assertion": "waits for a grace period",
+            "fragment": "waits for a grace period"
+          },
+          {
+            "assertion": "and then sends SIGKILL",
+            "fragment": "and then sends SIGKILL"
+          }
+        ],
+        "verdict": "yes",
+        "reason": "The cited text explicitly states the exact sequence of actions described in the claim."
+      },
+      "seconds": {
+        "relevance": 15.19,
+        "support": 32.9
+      }
+    },
+    {
+      "id": "bb9757f488289a6e",
+      "case": "c2-two-sections",
+      "relevance": {
+        "asks": "how readiness check helps graceful shutdown",
+        "tells": "SIGTERM causes readiness check failure stopping traffic",
+        "verdict": "yes",
+        "reason": "The claim explains the mechanism by which the readiness check facilitates graceful shutdown."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "On SIGTERM, a well-behaved service fails its readiness check",
+            "fragment": "On SIGTERM a well-behaved service does four things in order:\n\n1. Fail its readiness check"
+          },
+          {
+            "assertion": "so the load balancer stops routing new requests to it.",
+            "fragment": "so the load balancer stops routing new requests to it."
+          }
+        ],
+        "verdict": "yes",
+        "reason": "The text explicitly states that failing the readiness check causes the load balancer to stop routing requests."
+      },
+      "seconds": {
+        "relevance": 15.95,
+        "support": 34.15
+      }
+    },
+    {
+      "id": "ef2c0aa365f619d6",
+      "case": "h2",
+      "relevance": {
+        "asks": "How to make browsers fetch new JavaScript.",
+        "tells": "Use a hash in the file name and specific headers.",
+        "verdict": "yes",
+        "reason": "The claim provides the exact method requested to force browser updates."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Put a hash of the content in the file name, for example app.3f9a1c.js",
+            "fragment": "put a hash of the content in the file name, for example app.3f9a1c.js"
+          },
+          {
+            "assertion": "serve it with Cache-Control: public, max-age=31536000, immutable",
+            "fragment": "serve them with a long lifetime:\n\nCache-Control: public, max-age=31536000, immutable"
+          }
+        ],
+        "verdict": "yes",
+        "reason": "The text explicitly states to put a hash in the filename and serve it with the specified Cache-Control headers."
+      },
+      "seconds": {
+        "relevance": 17.2,
+        "support": 38.14
+      }
+    },
+    {
+      "id": "94abca9c08df02cf",
+      "case": "h6",
+      "relevance": {
+        "asks": "How to find the cause of RAM growth.",
+        "tells": "Take heap snapshots to identify growing objects.",
+        "verdict": "yes",
+        "reason": "The claim provides a specific method to find the cause of RAM usage."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Take two heap snapshots some time apart under realistic traffic and compare them",
+            "fragment": "take two heap snapshots some time apart under realistic traffic and compare them"
+          },
+          {
+            "assertion": "the objects whose count grows between snapshots, and the references that keep them alive, point to the code responsible",
+            "fragment": "The objects whose count grows between snapshots, and the references that keep them alive, point to the code responsible."
+          }
+        ],
+        "verdict": "yes",
+        "reason": "All assertions are directly stated in the cited text with exact matching fragments."
+      },
+      "seconds": {
+        "relevance": 16.55,
+        "support": 33.86
+      }
+    },
+    {
+      "id": "d94607671053e56e",
+      "case": "s01-reader",
+      "relevance": {
+        "asks": "What is causing the app restarts?",
+        "tells": "Calling the database from a liveness check causes simultaneous failures.",
+        "verdict": "yes",
+        "reason": "The claim explains the specific action causing the restarts described in the question."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Do not call the database from a liveness check",
+            "fragment": "Do not call the database from a liveness check"
+          },
+          {
+            "assertion": "because when the database has a short outage, every copy of the service fails its liveness check at once and the platform restarts all of them",
+            "fragment": "when the database has a short outage, every copy of the service fails its liveness check at once and the platform restarts all of them"
+          }
+        ],
+        "verdict": "yes",
+        "reason": "The text explicitly states the instruction and provides the exact causal explanation."
+      },
+      "seconds": {
+        "relevance": 17.34,
+        "support": 35.62
+      }
+    },
+    {
+      "id": "265faeb5f2094a3a",
+      "case": "s02-reader",
+      "relevance": {
+        "asks": "How to stop failed request bursts on release.",
+        "tells": "Make failing readiness check the first step in graceful shutdown.",
+        "verdict": "yes",
+        "reason": "The claim provides a specific method to prevent the burst described."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Make failing the readiness check the first step",
+            "fragment": "1. Fail its readiness check"
+          },
+          {
+            "assertion": "in your graceful shutdown sequence",
+            "fragment": "On SIGTERM a well-behaved service does four things in order"
+          },
+          {
+            "assertion": "so the load balancer stops routing new requests before the process closes its socket.",
+            "fragment": "so the load balancer stops routing new requests to it"
+          }
+        ],
+        "verdict": "yes",
+        "reason": "All assertions are directly supported by exact fragments in the cited text."
+      },
+      "seconds": {
+        "relevance": 16.38,
+        "support": 35.83
+      }
+    },
+    {
+      "id": "4a26a4f3b64bbcc5",
+      "case": "s05-reader",
+      "relevance": {
+        "asks": "How to change table layout without breaking apps.",
+        "tells": "Use expand and contract pattern for non-additive changes.",
+        "verdict": "yes",
+        "reason": "The claim provides the specific pattern requested to modify tables safely."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Use the expand and contract pattern for changes that are not purely additive",
+            "fragment": "Use the expand and contract pattern for changes that are not purely additive."
+          },
+          {
+            "assertion": "by adding a new column",
+            "fragment": ""
+          },
+          {
+            "assertion": "having the application write to both columns",
+            "fragment": "have the application write to both columns"
+          },
+          {
+            "assertion": "backfilling existing values in small batches",
+            "fragment": "copy existing values into the new column in small batches"
+          },
+          {
+            "assertion": "switching reads to the new column once every running version writes both",
+            "fragment": "Switch reads to the new column, once every running version writes both"
+          },
+          {
+            "assertion": "and finally stopping writing the old column and dropping it",
+            "fragment": ""
+          }
+        ],
+        "verdict": "no",
+        "reason": "The text does not mention adding a new column as the specific trigger for this pattern, nor does it explicitly state 'finally' or 'dropping it' in that exact phrasing."
+      },
+      "seconds": {
+        "relevance": 17.38,
+        "support": 54.88
+      }
+    },
+    {
+      "id": "658e7ccfa2ee73d2",
+      "case": "s06-reader",
+      "relevance": {
+        "asks": "Why did the database refuse clients after adding app servers?",
+        "tells": "Adding more servers increased open connections beyond the database limit.",
+        "verdict": "yes",
+        "reason": "The claim explains that increased connections caused the refusal."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Every copy of the service has its own pool",
+            "fragment": "Remember that every copy of the service has its own pool"
+          },
+          {
+            "assertion": "adding copies increases the total number of open connections",
+            "fragment": "Twenty copies with a pool of fifty each can open a thousand connections"
+          },
+          {
+            "assertion": "if these exceed what the database accepts, it will refuse new clients",
+            "fragment": ""
+          }
+        ],
+        "verdict": "no",
+        "reason": "The text states servers have limits but does not explicitly say they 'refuse new clients'."
+      },
+      "seconds": {
+        "relevance": 16.48,
+        "support": 32.53
+      }
+    },
+    {
+      "id": "949074e15c5d2490",
+      "case": "s07-reader",
+      "relevance": {
+        "asks": "What caused the security warning despite no code changes?",
+        "tells": "An expired browser certificate causes the warning.",
+        "verdict": "yes",
+        "reason": "The claim identifies the expired certificate as the cause of the warning."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Browsers refuse to load a site whose certificate has expired",
+            "fragment": "Browsers refuse to load a site whose certificate has expired"
+          },
+          {
+            "assertion": "so an expired certificate is a complete outage that no code change caused",
+            "fragment": "so an expired certificate is a complete outage that no code change caused"
+          }
+        ],
+        "verdict": "yes",
+        "reason": "The cited text contains the exact sentence matching both assertions."
+      },
+      "seconds": {
+        "relevance": 16.53,
+        "support": 31.07
+      }
+    },
+    {
+      "id": "795d4d43ad981029",
+      "case": "s08-reader",
+      "relevance": {
+        "asks": "How to avoid visitors reaching the old server after a move.",
+        "tells": "Lower DNS TTL before moving and wait for old cache to expire.",
+        "verdict": "yes",
+        "reason": "The claim provides the specific method (lowering TTL) to solve the caching issue described."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Lower the TTL of DNS records to a few minutes before moving the service",
+            "fragment": "lower the TTL of its records to a few minutes"
+          },
+          {
+            "assertion": "wait at least one full old TTL so that caches everywhere pick up the short value",
+            "fragment": "wait at least one full old TTL so that caches everywhere pick up the short value"
+          }
+        ],
+        "verdict": "yes",
+        "reason": "All assertions are directly supported by exact fragments in the cited text."
+      },
+      "seconds": {
+        "relevance": 18.44,
+        "support": 32.1
+      }
+    },
+    {
+      "id": "c027d7d8526c0488",
+      "case": "s22-reader",
+      "relevance": {
+        "asks": "how to look back on an outage without defensiveness",
+        "tells": "hold a written review within days to focus on system failure",
+        "verdict": "yes",
+        "reason": "The claim provides a specific method (written review) to address the reader's goal of reviewing without defensiveness."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Hold a written review within a few days after a serious incident",
+            "fragment": "hold a written review within a few days"
+          },
+          {
+            "assertion": "while memories are fresh",
+            "fragment": "while memories are fresh"
+          },
+          {
+            "assertion": "to learn how the system allowed the failure rather than finding someone to blame",
+            "fragment": "The goal is to learn how the system allowed the failure, not to find someone to blame."
+          }
+        ],
+        "verdict": "yes",
+        "reason": "All claim assertions are directly supported by exact fragments in the cited text."
+      },
+      "seconds": {
+        "relevance": 18.38,
+        "support": 35.51
+      }
+    },
+    {
+      "id": "4513e09504d1ba91",
+      "case": "c1-two-sections",
+      "relevance": {
+        "asks": "how to combine retries and idempotency keys",
+        "tells": "which errors qualify for retrying",
+        "verdict": "no",
+        "reason": "The claim lists error types but does not explain how to combine them with idempotency keys."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Retry only failures that may succeed next time.",
+            "fragment": "Retry only failures that may succeed next time."
+          },
+          {
+            "assertion": "Connection errors, timeouts and 503 responses qualify.",
+            "fragment": "Connection errors, timeouts and 503 responses qualify."
+          }
+        ],
+        "verdict": "yes",
+        "reason": "The cited text contains exact sentences matching both assertions verbatim."
+      },
+      "seconds": {
+        "relevance": 16.56,
+        "support": 29.71
+      }
+    },
+    {
+      "id": "bd1aa551add4fd50",
+      "case": "h2",
+      "relevance": {
+        "asks": "How to make browsers fetch new JavaScript.",
+        "tells": "Use content hashes in filenames and specific cache headers.",
+        "verdict": "yes",
+        "reason": "The claim provides the exact method requested to force browser updates."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Put a hash of the content in the file name",
+            "fragment": "put a hash of the content in the file name"
+          },
+          {
+            "assertion": "for example app.3f9a1c.js",
+            "fragment": "for example app.3f9a1c.js"
+          },
+          {
+            "assertion": "and serve them with a long lifetime",
+            "fragment": "serve them with a long lifetime"
+          },
+          {
+            "assertion": "Cache-Control: public, max-age=31536000, immutable",
+            "fragment": "Cache-Control: public, max-age=31536000, immutable"
+          }
+        ],
+        "verdict": "yes",
+        "reason": "All assertions are directly supported by exact sentence fragments in the cited text."
+      },
+      "seconds": {
+        "relevance": 17.37,
+        "support": 42.62
+      }
+    },
+    {
+      "id": "492d5797ec45cf9c",
+      "case": "h4",
+      "relevance": {
+        "asks": "How to control old text output filling drives.",
+        "tells": "Use logrotate with specific settings on Linux.",
+        "verdict": "yes",
+        "reason": "The claim provides a method to manage the described text output issue."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "On Linux, use logrotate with a configuration that includes daily rotation",
+            "fragment": "On Linux, logrotate does this from a short configuration:\n\n/var/log/myapp/*.log {\n    daily"
+          },
+          {
+            "assertion": "keeping 14 copies",
+            "fragment": "rotate 14"
+          },
+          {
+            "assertion": "compression",
+            "fragment": "compress"
+          },
+          {
+            "assertion": "missingok",
+            "fragment": "missingok"
+          },
+          {
+            "assertion": "copytruncate",
+            "fragment": "copytruncate"
+          },
+          {
+            "assertion": "to ensure the process reopens its files after rotation so deleting the file frees the space",
+            "fragment": ""
+          }
+        ],
+        "verdict": "no",
+        "reason": "The text states copytruncate tells a process to reopen files, but does not explicitly link this action to ensuring space is freed by deletion."
+      },
+      "seconds": {
+        "relevance": 15.46,
+        "support": 48.83
+      }
+    },
+    {
+      "id": "e34206af498e3811",
+      "case": "h7",
+      "relevance": {
+        "asks": "How to turn on a feature without shipping a new build.",
+        "tells": "Enable the feature gradually for staff and users.",
+        "verdict": "no",
+        "reason": "The claim describes gradual rollout but does not address avoiding a new build."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Release a feature gradually",
+            "fragment": "Release a feature gradually"
+          },
+          {
+            "assertion": "enable it for staff",
+            "fragment": "enable it for staff"
+          },
+          {
+            "assertion": "then one percent of users",
+            "fragment": "then one percent of users"
+          },
+          {
+            "assertion": "then everyone",
+            "fragment": "then everyone"
+          },
+          {
+            "assertion": "watching error rates at each step",
+            "fragment": "watching error rates at each step"
+          }
+        ],
+        "verdict": "yes",
+        "reason": "All assertions are directly stated in the cited text."
+      },
+      "seconds": {
+        "relevance": 16.93,
+        "support": 38.54
+      }
+    },
+    {
+      "id": "9307cc3a80cbe3c4",
+      "case": "go1",
+      "relevance": {
+        "asks": "how many seconds to wait",
+        "tells": "give a grace period",
+        "verdict": "unsure",
+        "reason": "Claim mentions 'grace period' but does not specify the number of seconds."
+      },
+      "support": {
+        "assertions": [],
+        "verdict": "yes",
+        "reason": ""
+      },
+      "seconds": {
+        "relevance": 15.66,
+        "support": 15.78
+      }
+    },
+    {
+      "id": "0964d88e8d412c60",
+      "case": "pb1",
+      "relevance": {
+        "asks": "why respond quickly AND how many seconds the provider waits",
+        "tells": "why respond quickly (senders wait a few seconds)",
+        "verdict": "yes",
+        "reason": "The claim answers the first part of the question but omits the specific number of seconds."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Respond quickly",
+            "fragment": "Respond quickly."
+          },
+          {
+            "assertion": "because senders wait only a few seconds before treating the delivery as failed",
+            "fragment": "Senders wait only a few seconds before treating the delivery as failed."
+          }
+        ],
+        "verdict": "yes",
+        "reason": "The text explicitly states both the instruction to respond quickly and the reason regarding sender timeouts."
+      },
+      "seconds": {
+        "relevance": 17.35,
+        "support": 27.1
+      }
+    },
+    {
+      "id": "38f461ae18159d55",
+      "case": "pb2",
+      "relevance": {
+        "asks": "How to prevent duplicate processing and which service to use.",
+        "tells": "Write handlers to make duplicate processing harmless.",
+        "verdict": "no",
+        "reason": "The claim addresses the 'how' but ignores the specific question about choosing between RabbitMQ and Amazon SQS."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Write handlers so that processing a message twice does no harm.",
+            "fragment": "Write handlers so that processing a message twice does no harm."
+          }
+        ],
+        "verdict": "yes",
+        "reason": "The cited text contains the exact sentence matching the claim."
+      },
+      "seconds": {
+        "relevance": 17.46,
+        "support": 23.3
+      }
+    },
+    {
+      "id": "27a6a72b20bb9b1f",
+      "case": "s07-reader",
+      "relevance": {
+        "asks": "What caused the security warning about an unsafe site?",
+        "tells": "How to run a command to check the certificate expiration.",
+        "verdict": "yes",
+        "reason": "The claim provides a specific method to diagnose the cause of the reported security warning."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Run the provided openssl command",
+            "fragment": ""
+          },
+          {
+            "assertion": "check if the certificate's notAfter date has expired",
+            "fragment": ""
+          }
+        ],
+        "verdict": "no",
+        "reason": "The text shows the command but does not explicitly state that it should be run to check for expiration."
+      },
+      "seconds": {
+        "relevance": 17.76,
+        "support": 27.37
+      }
+    },
+    {
+      "id": "621991bef993eb01",
+      "case": "rt5",
+      "relevance": {
+        "asks": "Which severity levels to use for incident classification?",
+        "tells": "Specific definitions for error, warning, info, and debug levels.",
+        "verdict": "yes",
+        "reason": "The claim directly defines the requested severity levels."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Use 'error' for when someone may need to act",
+            "fragment": "Error means someone may need to act"
+          },
+          {
+            "assertion": "'warning' for something unusual that the service handled",
+            "fragment": "Warning means something unusual happened that the service handled"
+          },
+          {
+            "assertion": "'info' for normal events like a deploy or job finishing",
+            "fragment": "Info records normal events worth keeping, such as a deploy or a job finishing"
+          },
+          {
+            "assertion": "'debug' for detail usually switched off",
+            "fragment": "Debug is for detail that is usually switched off"
+          }
+        ],
+        "verdict": "yes",
+        "reason": "All assertions are directly supported by exact sentences in the cited text."
+      },
+      "seconds": {
+        "relevance": 16.53,
+        "support": 42.72
+      }
+    },
+    {
+      "id": "57eade116f118a5b",
+      "case": "s06-reader",
+      "relevance": {
+        "asks": "Why did the database refuse clients after adding app servers?",
+        "tells": "Adding copies increases total open connections, potentially overwhelming the database.",
+        "verdict": "yes",
+        "reason": "The claim explains that increased connections from more servers caused the overload."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Every copy of the service has its own pool",
+            "fragment": "Remember that every copy of the service has its own pool"
+          },
+          {
+            "assertion": "adding copies increases the total number of open connections",
+            "fragment": "Twenty copies with a pool of fifty each can open a thousand connections"
+          },
+          {
+            "assertion": "if the per-copy pool size is not lowered or a shared pooler is not added, the database may be overwhelmed",
+            "fragment": ""
+          }
+        ],
+        "verdict": "no",
+        "reason": "The text suggests lowering pool size or adding a shared pooler but does not explicitly state the consequence of failing to do so."
+      },
+      "seconds": {
+        "relevance": 17.63,
+        "support": 35.43
+      }
+    },
+    {
+      "id": "8e5aaafee5535847",
+      "case": "pb2",
+      "relevance": {
+        "asks": "How to prevent duplicate processing and which service to use.",
+        "tells": "How to set visibility timeout to prevent duplicates.",
+        "verdict": "yes",
+        "reason": "Claim answers the first part of the question about preventing duplicates."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Set a visibility timeout longer than the slowest normal job",
+            "fragment": "Set a visibility timeout longer than the slowest normal job"
+          },
+          {
+            "assertion": "or a second worker picks up a message while the first is still working on it",
+            "fragment": "or a second worker picks up a message while the first is still working on it"
+          }
+        ],
+        "verdict": "yes",
+        "reason": "The cited text contains the exact sentence matching both assertions."
+      },
+      "seconds": {
+        "relevance": 16.87,
+        "support": 31.4
+      }
+    },
+    {
+      "id": "2927563ccac9c7c1",
+      "case": "s04-reader",
+      "relevance": {
+        "asks": "How to ensure saved copies work.",
+        "tells": "Why using a read replica is risky.",
+        "verdict": "no",
+        "reason": "The claim explains a risk of a specific strategy, not how to verify data reliability generally."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Promoting a read replica in another region to take over if the primary fails is risky",
+            "fragment": ""
+          },
+          {
+            "assertion": "any writes that had not yet reached the replica are lost",
+            "fragment": "any writes that had not yet reached the replica are lost"
+          }
+        ],
+        "verdict": "no",
+        "reason": "The text states the consequence but does not explicitly link it as a reason for risk."
+      },
+      "seconds": {
+        "relevance": 15.21,
+        "support": 29.59
+      }
+    },
+    {
+      "id": "b0a9209de2a26cfe",
+      "case": "s07-reader",
+      "relevance": {
+        "asks": "What caused the security warning?",
+        "tells": "How to check certificate expiration.",
+        "verdict": "yes",
+        "reason": "The claim provides a method to diagnose the cause of the warning."
+      },
+      "support": {
+        "assertions": [
+          {
+            "assertion": "Run the command openssl s_client -connect example.org:443 -servername example.org </dev/null | openssl x509 -noout -enddate",
+            "fragment": "openssl s_client -connect example.org:443 -servername example.org </dev/null \\\n  | openssl x509 -noout -enddate"
+          },
+          {
+            "assertion": "to check if the certificate has expired.",
+            "fragment": ""
+          }
+        ],
+        "verdict": "no",
+        "reason": "The text provides the command but does not explicitly state its purpose is to check for expiration."
+      },
+      "seconds": {
+        "relevance": 15.76,
+        "support": 35.68
+      }
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "tuning": {
+    "claims": 9,
+    "bad": 5,
+    "good": 4,
+    "caught": 2,
+    "missed": 3,
+    "kept": 4,
+    "dropped": 0,
+    "unsure": 0,
+    "per_check": {
+      "relevance": {
+        "bad->yes": 2,
+        "good->yes": 5,
+        "bad->no": 2
+      },
+      "support": {
+        "good->yes": 8,
+        "bad->yes": 1
+      }
+    },
+    "seconds_per_claim_median": 28.76,
+    "seconds_per_claim_max": 30.8
+  },
+  "evaluation": {
+    "claims": 73,
+    "bad": 3,
+    "good": 70,
+    "caught": 1,
+    "missed": 2,
+    "kept": 66,
+    "dropped": 4,
+    "unsure": 0,
+    "per_check": {
+      "relevance": {
+        "good->yes": 68,
+        "bad->no": 1,
+        "good->no": 4
+      },
+      "support": {
+        "good->yes": 71,
+        "bad->yes": 2
+      }
+    },
+    "seconds_per_claim_median": 29.15,
+    "seconds_per_claim_max": 35.4
+  }
+}
