@@ -6,7 +6,7 @@
   import { draftClaims, ndjson } from './answer-stream';
   import { answerMarkdown, highlightsFileName, highlightsMarkdown } from './markdown';
   import { historyRelated, relatedPassages, shortExcerpt } from './related-passages';
-  import { blockFromId, highlightAnchor, inReadingOrder, MAX_NOTE, MAX_QUOTE, quoteContext, withHighlight, type SavedHighlight } from './highlights';
+  import { blockFromId, highlightAnchor, inReadingOrder, matchSnippet, MAX_NOTE, MAX_QUOTE, quoteContext, withHighlight, type HighlightHit, type SavedHighlight } from './highlights';
   import { normalize, type Anchor, type QuoteAnchor } from './text-match';
   import { findPublisherPage, pageChoices, publisherPages, type PageLookup, type PageMarker } from './page-markers';
   import EpubReader from './EpubReader.svelte';
@@ -175,6 +175,15 @@
   let deletingHighlight = $state<number>();
   let highlightsProblem = $state('');
   let highlightsStatus = $state('');
+  // Search across every book's saved quotes and notes. The results stay while
+  // the reader opens them, switching books as needed.
+  let highlightQuery = $state('');
+  let submittedHighlightQuery = '';
+  let searchedHighlightQuery = $state('');
+  let highlightHits = $state.raw<HighlightHit[]>();
+  let highlightSearchStatus = $state('');
+  let activeHighlightHit = $state<number>();
+  let highlightSearchRequest = 0;
   let historyProblem = $state('');
   let historyStatus = $state('');
   let deletingAnswer = $state<number>();
@@ -637,6 +646,7 @@
       books = books.map(entry => entry.id === id ? { ...entry, title: updated.title } : entry)
         .sort((a, b) => a.title < b.title ? -1 : a.title > b.title ? 1 : 0);
       libraryStatus = `Renamed to “${updated.title}”.`;
+      refreshHighlightSearch();
       if (book?.id === id) {
         book = { ...book, title: updated.title };
         await finishRename();
@@ -690,6 +700,7 @@
     savedPositions.delete(removed.id);
     books = books.filter(entry => entry.id !== removed.id);
     libraryStatus = `Deleted “${removed.title}”.`;
+    refreshHighlightSearch();
     if (book?.id === removed.id) {
       const next = books[0];
       closeBook();
@@ -861,6 +872,7 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...draft, note: draftNote }),
       });
+      refreshHighlightSearch();
       if (book !== sourceBook) return;
       highlights = withHighlight(highlights, saved);
       draftHighlight = undefined;
@@ -873,6 +885,84 @@
     } finally {
       savingHighlight = false;
     }
+  }
+
+  /** Search saved quotes and notes in every book; `quiet` refreshes without a new announcement. */
+  async function runHighlightSearch(query: string, quiet = false) {
+    const current = ++highlightSearchRequest;
+    if (!quiet) highlightSearchStatus = 'Searching highlights and notes…';
+    try {
+      const found = await api<{ results: HighlightHit[]; total: number }>(`/api/highlights?q=${encodeURIComponent(query)}`);
+      if (current !== highlightSearchRequest) return;
+      highlightHits = found.results;
+      searchedHighlightQuery = query;
+      if (!found.results.some(hit => hit.id === activeHighlightHit)) activeHighlightHit = undefined;
+      const count = (total: number) => `${total} ${total === 1 ? 'highlight' : 'highlights'}`;
+      highlightSearchStatus = !found.total ? `No highlights or notes contain “${query}”.`
+        : found.total > found.results.length ? `Showing the first ${found.results.length} of ${count(found.total)} that contain “${query}”.`
+        : `${count(found.total)} ${found.total === 1 ? 'contains' : 'contain'} “${query}”.`;
+    } catch {
+      if (current === highlightSearchRequest) highlightSearchStatus = 'Highlights and notes couldn’t be searched.';
+    }
+  }
+
+  function searchHighlights(event: SubmitEvent) {
+    event.preventDefault();
+    const query = highlightQuery.trim();
+    if (!query) clearHighlightSearch();
+    else {
+      submittedHighlightQuery = query;
+      void runHighlightSearch(query);
+    }
+  }
+
+  function clearHighlightSearch() {
+    ++highlightSearchRequest;
+    submittedHighlightQuery = '';
+    highlightHits = undefined;
+    searchedHighlightQuery = '';
+    highlightSearchStatus = '';
+    activeHighlightHit = undefined;
+  }
+
+  /** Keep shown results current after a highlight, note or book changes. */
+  function refreshHighlightSearch() {
+    if (submittedHighlightQuery) void runHighlightSearch(submittedHighlightQuery, true);
+  }
+
+  /** "p. 12", "PDF p. 14" or "Location 3" for a result from any book. */
+  function hitPlace(hit: HighlightHit) {
+    if (hit.format === 'epub') return `Location ${hit.page}`;
+    return numbering === 'label' && hit.label ? `p. ${hit.label}` : `PDF p. ${hit.page}`;
+  }
+
+  function hitLink(hit: HighlightHit) {
+    return `?book=${hit.book_id}&page=${hit.page}${hit.block === null ? '' : `&block=${hit.block}`}`;
+  }
+
+  async function openHighlightHit(event: MouseEvent, hit: HighlightHit) {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    event.preventDefault();
+    activeHighlightHit = hit.id;
+    const block = hit.block ?? undefined;
+    const options = {
+      block,
+      missing: `The exact highlight couldn’t be restored. It was saved ${hit.format === 'epub' ? 'in this location' : 'on this page'}.`,
+    };
+    if (book?.id !== hit.book_id) {
+      try {
+        await openBook(hit.book_id, hit.page, 'push', block);
+      } catch (problem) {
+        report(problem);
+        return;
+      }
+      if (book?.id !== hit.book_id) return;
+      goTo(hit.page, [highlightAnchor(hit)], options);
+    } else {
+      goTo(hit.page, [highlightAnchor(hit)], { ...options, remember: true });
+    }
+    // Beside the reader, focus stays on the result so the next one is a Tab away.
+    void showReader(!wide.current);
   }
 
   function openHighlight(event: MouseEvent, entry: SavedHighlight) {
@@ -912,6 +1002,7 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ note: editNote }),
       });
+      refreshHighlightSearch();
       if (book !== sourceBook) return;
       highlights = withHighlight(highlights, saved);
       highlightsStatus = saved.note ? 'Note saved.' : 'Note removed.';
@@ -952,6 +1043,7 @@
     highlightsStatus = '';
     try {
       await api(`/api/books/${sourceBook.id}/highlights/${entry.id}`, { method: 'DELETE' });
+      refreshHighlightSearch();
       if (book !== sourceBook) return;
       highlights = highlights.filter(saved => saved.id !== entry.id);
       if (editingHighlight === entry.id) editingHighlight = undefined;
@@ -1590,6 +1682,36 @@
       </ul>
     {:else}
       <p class="hint">No books yet.</p>
+    {/if}
+    {#if books.length}
+      <search class="find highlight-search" aria-labelledby="highlight-search-title">
+        <h2 id="highlight-search-title">Search highlights and notes</h2>
+        <form class="find-form" aria-labelledby="highlight-search-title" onsubmit={searchHighlights}>
+          <label for="highlight-search-query" class="sr-only">Words in saved highlights and notes, in every book</label>
+          <input id="highlight-search-query" name="highlights-q" type="search" maxlength="200" autocomplete="off"
+            enterkeyhint="search" placeholder="Quote or note, all books" bind:value={highlightQuery}
+            aria-describedby="highlight-search-status"
+            oninput={(event) => { if (!event.currentTarget.value.trim()) clearHighlightSearch(); }} />
+          <button type="submit">Search</button>
+        </form>
+        <p id="highlight-search-status" class="hint" role="status">{highlightSearchStatus}</p>
+        {#if highlightHits?.length}
+          <ol class="find-results highlight-results" aria-label="Highlights and notes found">
+            {#each highlightHits as hit (hit.id)}
+              <li>
+                <a href={hitLink(hit)} aria-current={hit.id === activeHighlightHit ? 'true' : undefined}
+                  onclick={(event) => openHighlightHit(event, hit)}>
+                  <span class="hint"><span class="hit-book">{hit.title}</span> · {hitPlace(hit)}</span>
+                  <span class="find-snippet">{#each matchSnippet(hit.quote, searchedHighlightQuery) as part, partIndex (partIndex)}{#if part.mark}<mark>{part.text}</mark>{:else}{part.text}{/if}{/each}</span>
+                  {#if hit.note}
+                    <span class="hit-note"><span class="hint">Note:</span> {#each matchSnippet(hit.note, searchedHighlightQuery, 120) as part, partIndex (partIndex)}{#if part.mark}<mark>{part.text}</mark>{:else}{part.text}{/if}{/each}</span>
+                  {/if}
+                </a>
+              </li>
+            {/each}
+          </ol>
+        {/if}
+      </search>
     {/if}
     {#if book}
       <search class="find" aria-labelledby="find-title">

@@ -4,6 +4,7 @@ import logging
 import os
 import re
 import sqlite3
+import unicodedata
 from collections.abc import Callable, Iterator
 from contextlib import ExitStack, closing, contextmanager
 from itertools import pairwise
@@ -366,6 +367,15 @@ def evidence_hit(row: sqlite3.Row) -> dict:
     return {"page": row["page"], "section": row["section"], "excerpt": row["excerpt"]}
 
 
+CURLY_QUOTES = str.maketrans("\u2018\u2019\u201c\u201d", "''\"\"")
+
+
+def folded_text(text: str) -> str:
+    """Text as highlight search compares it: casefolded, one space between words."""
+    folded = unicodedata.normalize("NFKC", text).casefold().translate(CURLY_QUOTES)
+    return " ".join(folded.replace("\u00ad", "").split())
+
+
 def add_column(
     db: sqlite3.Connection, table: str, column: str, definition: str
 ) -> None:
@@ -662,6 +672,50 @@ class Library:
                 ).rowcount
                 > 0
             )
+
+    def search_highlights(self, query: str, limit: int) -> tuple[list[dict], int]:
+        """Saved highlights in every book whose quote or note contains the query.
+
+        Plain text: case, Unicode width, curly quotes and runs of whitespace
+        are ignored. Results are ordered by book title, then reading order.
+        Returns at most `limit` results and the number of all matches.
+        """
+        needle = folded_text(query)
+        if not needle:
+            return [], 0
+        results = []
+        total = 0
+        with self.connect() as db:
+            rows = db.execute(
+                "SELECT highlights.id, highlights.book_id, books.title, books.format, "
+                "highlights.page, pages.label, highlights.block, highlights.quote, "
+                "highlights.prefix, highlights.suffix, highlights.note FROM highlights "
+                "JOIN books ON books.id = highlights.book_id "
+                "LEFT JOIN pages ON pages.book_id = highlights.book_id "
+                "AND pages.page = highlights.page "
+                "ORDER BY books.title, books.id, highlights.page, highlights.id"
+            )
+            for row in rows:
+                in_quote = needle in folded_text(row["quote"])
+                in_note = needle in folded_text(row["note"])
+                if not (in_quote or in_note):
+                    continue
+                total += 1
+                if len(results) < limit:
+                    results.append(
+                        dict(row)
+                        | {
+                            "matched": [
+                                field
+                                for field, found in (
+                                    ("quote", in_quote),
+                                    ("note", in_note),
+                                )
+                                if found
+                            ]
+                        }
+                    )
+        return results, total
 
     def ocr_words(self, book_id: str, page: int) -> list[OcrWord]:
         with self.connect() as db:

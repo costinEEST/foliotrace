@@ -212,7 +212,9 @@ main:focus { outline: none; }
 .narrow main > .panel[hidden] { pointer-events: none; }
 
 /* Library */
-.library { overflow: auto; }
+/* Positioned so screen-reader-only text stays inside the scrolling panel
+   instead of stretching the page. */
+.library { overflow: auto; position: relative; }
 /* minmax(0, 1fr): an auto column grows to its widest child's min-content,
    which pushed the column past the panel and scrolled it sideways. */
 .library-content { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; padding: 1rem; align-content: start; }
@@ -324,7 +326,9 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .find-results a:hover { background: var(--accent-soft); }
 .find-results a[aria-current="true"] { background: var(--accent-soft); color: var(--accent-ink); box-shadow: inset 3px 0 0 var(--accent); }
 .find-snippet { overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }
-.find-snippet mark { background: rgb(255 200 0 / 45%); color: inherit; font-weight: 600; border-radius: 2px; }
+.find-snippet mark, .hit-note mark { background: rgb(255 200 0 / 45%); color: inherit; font-weight: 600; border-radius: 2px; }
+.hit-book { font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.hit-note { overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
 /* Matches in the PDF. The page text is transparent, so the underline keeps
    the mark visible on top of dark page images. */
 ::highlight(find-match) {
@@ -652,7 +656,7 @@ select { inline-size: 100%; cursor: pointer; }
 }
 @media (forced-colors: active) {
   .book-entry[aria-current="true"], .contents a[aria-current="location"], .find-results a[aria-current="true"] { outline: 2px solid Highlight; }
-  .find-snippet mark { background: Mark; color: MarkText; }
+  .find-snippet mark, .hit-note mark { background: Mark; color: MarkText; }
   .danger, .danger-strong { border: 2px solid ButtonText; }
   ::highlight(find-match) { background-color: Highlight; text-decoration: underline 3px Highlight; }
   .segmented input:checked + span { outline: 2px solid Highlight; }

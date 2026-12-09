@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { blockFromId, highlightAnchor, inReadingOrder, quoteContext, withHighlight } from '../src/highlights.ts';
+import { blockFromId, highlightAnchor, inReadingOrder, matchSnippet, quoteContext, withHighlight } from '../src/highlights.ts';
 import { anchorMatch, normalize, quoteMatch, textSpans } from '../src/text-match.ts';
 
 test('captures a selection across text nodes with its context', () => {
@@ -74,4 +74,32 @@ test('reads the anchor and EPUB block of a saved highlight', () => {
   assert.equal(blockFromId('epub-l12-b3'), 3);
   assert.equal(blockFromId('chapter-1'), undefined);
   assert.equal(blockFromId(undefined), undefined);
+});
+
+const joined = (parts: { text: string; mark: boolean }[]) =>
+  parts.map(part => part.mark ? `[${part.text}]` : part.text).join('');
+
+test('marks the query in a short text, ignoring case, spacing and quote style', () => {
+  assert.equal(joined(matchSnippet('Use “Closures”   to keep\nstate.', '"closures" to KEEP')), 'Use [“Closures” to keep] state.');
+});
+
+test('shows text around a match deep inside a long note, cut at words', () => {
+  const words = Array.from({ length: 80 }, (_, index) => `word${index}`);
+  words[50] = 'needle';
+  const snippet = joined(matchSnippet(words.join(' '), 'needle', 60));
+  assert.match(snippet, /^…word\d+ .*\[needle\].* word\d+…$/);
+  assert.ok(snippet.length <= 70, snippet);
+});
+
+test('shows the start of a text the query is not in', () => {
+  assert.equal(joined(matchSnippet('alpha beta gamma delta', 'zeta', 12)), 'alpha beta…');
+  assert.equal(joined(matchSnippet('alpha beta', '   ')), 'alpha beta');
+});
+
+test('treats the query as plain text, not a pattern', () => {
+  assert.equal(joined(matchSnippet('Call f(x) or f.x*', 'f.x*')), 'Call f(x) or [f.x*]');
+});
+
+test('marks matches across soft hyphens', () => {
+  assert.equal(joined(matchSnippet('Use a deco\u00adrator.', 'deco\u00adrator')), 'Use a [decorator].');
 });

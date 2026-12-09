@@ -207,3 +207,124 @@ class HighlightUpgradeTests(TestCase):
         self.assertEqual(library.question_history(book_id)[0]["question"], "Why?")
         # Opening it again finds everything in place.
         self.assertEqual(Library(directory).highlights(book_id), [saved])
+
+
+class HighlightSearchTests(TestCase):
+    def setUp(self):
+        self.directory = Path(self.enterContext(TemporaryDirectory()))
+        self.library = Library(self.directory)
+        self.pdf_id = "1" * 64
+        self.epub_id = "2" * 64
+        with self.library.connect() as db, db:
+            db.execute(
+                "INSERT INTO books (id, title, pages) VALUES (?, 'Zebra PDF', 9)",
+                (self.pdf_id,),
+            )
+            db.executemany(
+                "INSERT INTO pages VALUES (?, ?, ?)",
+                [(self.pdf_id, page, str(page - 2)) for page in range(1, 10)],
+            )
+            db.execute(
+                "INSERT INTO books (id, title, pages, format) "
+                "VALUES (?, 'Alpha EPUB', 5, 'epub')",
+                (self.epub_id,),
+            )
+        self.enterContext(patch("backend.main.library", self.library))
+        self.pdf_quote = self.library.save_highlight(
+            self.pdf_id,
+            {"page": 4, "quote": "Closures keep their scope alive.", "note": ""},
+        )
+        self.pdf_note = self.library.save_highlight(
+            self.pdf_id,
+            {"page": 2, "quote": "A plain sentence.", "note": "Remember CLOSURES here"},
+        )
+        self.epub_both = self.library.save_highlight(
+            self.epub_id,
+            {
+                "page": 3,
+                "quote": "“Closures” in Python",
+                "note": "About closures too",
+                "block": 2,
+            },
+        )
+        self.library.save_highlight(
+            self.epub_id, {"page": 1, "quote": "Unrelated text.", "note": "Nothing"}
+        )
+
+    def search(self, query: str) -> dict:
+        response = request("GET", "/api/highlights", params={"q": query})
+        self.assertEqual(response.status_code, 200)
+        return response.json()
+
+    def test_quotes_and_notes_match_across_books_in_title_then_reading_order(self):
+        found = self.search("closures")
+        self.assertEqual(found["total"], 3)
+        assert self.pdf_quote and self.pdf_note and self.epub_both
+        self.assertEqual(
+            [(hit["id"], hit["matched"]) for hit in found["results"]],
+            [
+                (self.epub_both["id"], ["quote", "note"]),
+                (self.pdf_note["id"], ["note"]),
+                (self.pdf_quote["id"], ["quote"]),
+            ],
+        )
+        epub, note_only, quote_only = found["results"]
+        self.assertEqual(
+            {key: epub[key] for key in ("book_id", "title", "format", "page", "block")},
+            {
+                "book_id": self.epub_id,
+                "title": "Alpha EPUB",
+                "format": "epub",
+                "page": 3,
+                "block": 2,
+            },
+        )
+        self.assertIsNone(epub["label"])
+        # Enough to place the quote again when it repeats on its page.
+        self.assertEqual((epub["prefix"], epub["suffix"]), ("", ""))
+        self.assertEqual(
+            (note_only["label"], note_only["quote"]), ("0", "A plain sentence.")
+        )
+        self.assertEqual((quote_only["format"], quote_only["note"]), ("pdf", ""))
+
+    def test_a_query_matches_only_where_it_occurs(self):
+        quote_only = self.search("keep their scope")["results"]
+        self.assertEqual([hit["matched"] for hit in quote_only], [["quote"]])
+        note_only = self.search("remember")["results"]
+        self.assertEqual([hit["matched"] for hit in note_only], [["note"]])
+        self.assertEqual(self.search("not anywhere"), {"results": [], "total": 0})
+
+    def test_case_spacing_quotes_and_width_are_ignored(self):
+        self.assertEqual(self.search("  KEEP   their\nSCOPE ")["total"], 1)
+        self.assertEqual(self.search('"closures" in')["total"], 1)
+        self.assertEqual(
+            self.search("".join(chr(ord(c) + 0xFEE0) for c in "closures"))["total"], 3
+        )
+        self.assertEqual(self.search("   ")["total"], 0)
+
+    def test_renamed_books_show_their_new_title(self):
+        self.library.rename_book(self.pdf_id, "Renamed")
+        titles = {hit["title"] for hit in self.search("closures")["results"]}
+        self.assertEqual(titles, {"Alpha EPUB", "Renamed"})
+
+    def test_deleted_books_leave_no_results(self):
+        self.library.delete_book(self.epub_id)
+        found = self.search("closures")
+        self.assertEqual(found["total"], 2)
+        self.assertEqual({hit["book_id"] for hit in found["results"]}, {self.pdf_id})
+
+    def test_results_are_capped_but_counted(self):
+        for number in range(5):
+            self.library.save_highlight(
+                self.pdf_id, {"page": 5, "quote": f"Closures again {number}"}
+            )
+        with patch("backend.main.HIGHLIGHT_SEARCH_LIMIT", 4):
+            found = self.search("closures")
+        self.assertEqual((len(found["results"]), found["total"]), (4, 8))
+
+    def test_unusable_queries_are_refused(self):
+        self.assertEqual(request("GET", "/api/highlights").status_code, 422)
+        for query in ("", "x" * 201):
+            with self.subTest(query=query):
+                response = request("GET", "/api/highlights", params={"q": query})
+                self.assertEqual(response.status_code, 422)

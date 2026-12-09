@@ -64,3 +64,59 @@ export function blockFromId(id: string | undefined): number | undefined {
   const match = /^epub-l\d+-b(\d+)$/.exec(id ?? '');
   return match ? Number(match[1]) : undefined;
 }
+
+/** One result of searching saved highlights and notes across the library. */
+export type HighlightHit = Pick<SavedHighlight, 'id' | 'page' | 'block' | 'quote' | 'prefix' | 'suffix' | 'note'> & {
+  book_id: string;
+  title: string;
+  format: 'pdf' | 'epub';
+  /** The printed page label of a PDF page, if it has one. */
+  label: string | null;
+  matched: ('quote' | 'note')[];
+};
+
+export type SnippetPart = { text: string; mark: boolean };
+
+/** A pattern for the query as the server matches it: any case, any spacing, straight or curly quotes. */
+function queryPattern(query: string): RegExp | undefined {
+  const words = query.normalize('NFKC').replaceAll('\u00ad', '').trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return;
+  const escaped = words.map(word => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    .replace(/['‘’]/g, '[\'‘’]').replace(/["“”]/g, '["“”]'));
+  return new RegExp(escaped.join('\\s+'), 'iu');
+}
+
+/**
+ * About `chars` characters of `text` around the first match of `query`, cut
+ * at word boundaries, with the match marked. Without a match, the start of
+ * the text.
+ */
+export function matchSnippet(text: string, query: string, chars = 160): SnippetPart[] {
+  const clean = text.normalize('NFKC').replaceAll('\u00ad', '').replace(/\s+/g, ' ').trim();
+  const match = queryPattern(query)?.exec(clean);
+  let start = 0;
+  let end = Math.min(clean.length, chars);
+  if (match) {
+    const room = Math.max(0, chars - match[0].length);
+    start = Math.max(0, match.index - Math.floor(room / 3));
+    end = Math.min(clean.length, Math.max(match.index + match[0].length, start + chars));
+  }
+  // Cut at spaces, but never inside the match.
+  if (start > 0) {
+    const space = clean.indexOf(' ', start);
+    if (space !== -1 && (!match || space < match.index)) start = space + 1;
+  }
+  if (end < clean.length) {
+    const space = clean.lastIndexOf(' ', end);
+    if (space > start && (!match || space >= match.index + match[0].length)) end = space;
+  }
+  const before = start > 0 ? '…' : '';
+  const after = end < clean.length ? '…' : '';
+  if (!match) return [{ text: `${clean.slice(start, end)}${after}`, mark: false }];
+  const parts = [
+    { text: `${before}${clean.slice(start, match.index)}`, mark: false },
+    { text: match[0], mark: true },
+    { text: `${clean.slice(match.index + match[0].length, end)}${after}`, mark: false },
+  ];
+  return parts.filter(part => part.text);
+}

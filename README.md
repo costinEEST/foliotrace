@@ -283,7 +283,17 @@ highlight in reading order: a heading that links back to its PDF page or EPUB
 location (and EPUB block) in Foliotrace, the full quote, and its note if it has
 one. Markdown characters in titles, quotes and notes are escaped so they read
 as written, as in **Copy as Markdown**. Links open while Foliotrace is running
-at the same address. Search across books is future work.
+at the same address.
+
+Use **Search highlights and notes** in the library to find saved quotes and
+notes in every book. It matches the text you type as written, ignoring case,
+spacing and curly quotes, and doesn't use AI or the book text that **Find in
+book** searches. Each result shows the book title, the page or location, the
+quote and the note, with the match marked. Choose a result to open its book at
+the highlight; if the exact quote can't be restored, the reader says so. The
+results stay in place, so you can open another without searching again, and
+they update when you rename or delete a book or change a highlight. The first
+100 matches are shown.
 
 ### Local storage
 

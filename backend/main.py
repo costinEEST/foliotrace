@@ -415,6 +415,18 @@ class HighlightChange(BaseModel):
 HighlightId = Annotated[int, Field(ge=1, le=2**63 - 1)]
 
 
+HIGHLIGHT_SEARCH_LIMIT = 100
+
+
+@app.get("/api/highlights")
+def search_highlights(
+    q: Annotated[str, Query(min_length=1, max_length=200)],
+) -> dict:
+    """Saved quotes and notes across the library that contain the query."""
+    results, total = library.search_highlights(q, HIGHLIGHT_SEARCH_LIMIT)
+    return {"results": results, "total": total}
+
+
 @app.get("/api/books/{book_id}/highlights")
 def get_highlights(book_id: BookId) -> list[dict]:
     get_book(book_id)
