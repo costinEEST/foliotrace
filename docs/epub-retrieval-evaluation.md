@@ -914,6 +914,39 @@ counts as general guidance under the draft rubric. That explanation does not
 recommend a duration. A claim that only says the duration is unspecified
 earns acknowledgment credit.
 
+### Larger-model comparison
+
+The [comparison harness](../benchmarks/epub-retrieval/results/2026-12-09-model-compare/)
+contains 32 frozen retrievals for eight new questions and eight controls, each
+with BM25 and hybrid evidence. No model-comparison answers have been run.
+The proposed comparison uses `qwen3.5:4b` and `qwen3.5:9b` with the production
+prompt and the same 8,192-token context and 512-token generation budget.
+
+Run each model twice on the same macOS host after the chosen models are
+installed and Ollama has unloaded its existing models. The harness refuses
+to evict them. It records the installed model digest, sampled Ollama RSS and
+system swap. RSS is a sum across Ollama processes and can include shared
+pages more than once. Sampling may miss brief peaks.
+
+```sh
+model_dir=benchmarks/epub-retrieval/results/2026-12-09-model-compare
+model_run=$(mktemp -d)
+for run in 1 2; do
+  for size in 4b 9b; do
+    uv run --locked python -I "$model_dir/model_compare.py" answer "$PWD" \
+      "$model_dir/evidence.json" "qwen3.5:$size" "$model_run/$size-$run.json"
+  done
+done
+uv run --locked python -I "$model_dir/model_compare.py" report "$PWD" \
+  "$model_dir/evidence.json" "$model_run/annotations.json" \
+  "$model_run/review.md" "$model_run/scores.json" \
+  "$model_run/4b-1.json" "$model_run/4b-2.json" \
+  "$model_run/9b-1.json" "$model_run/9b-2.json"
+```
+
+Review the generated annotation entries and rerun `report` to score claim
+support and relevance. Reporting uses the saved answers.
+
 ### Limits
 
 - One synthetic book, and the same author wrote the book and the questions.

@@ -148,6 +148,22 @@ class FixtureTests(TestCase):
             self.assertEqual(general[key]["kind"], "general-only", key)
         self.assertLessEqual(set(controls["answerable"]), answerable)
         self.assertLessEqual(set(controls["unsupported"]), unsupported)
+        # The model-comparison set: answerable and general-only cases name a
+        # supported section; related-topic cases name none.
+        for case in self.cases["model_held_out"]:
+            self.assertIn(case["kind"], {"answerable", "general-only", "related-topic"})
+            self.assertEqual(case["kind"] == "related-topic", not case["evidence"])
+            for group in case["evidence"]:
+                self.assertLessEqual(set(group), sections, case["id"])
+            self.assertLessEqual(set(case.get("near", [])), sections, case["id"])
+            for field in ("supported", "unsupported", "traps"):
+                self.assertTrue(case[field].strip(), case["id"])
+        controls = self.cases["model_controls"]
+        self.assertEqual(set(controls), {"general-only", "answerable", "unsupported"})
+        for key in controls["general-only"]:
+            self.assertEqual(general[key]["kind"], "general-only", key)
+        self.assertLessEqual(set(controls["answerable"]), answerable)
+        self.assertLessEqual(set(controls["unsupported"]), unsupported)
         for case in self.cases["one_location"]:
             hits = [
                 location
@@ -180,6 +196,7 @@ class FixtureTests(TestCase):
                 "answer_held_out",
                 "general_held_out",
                 "abstention_held_out",
+                "model_held_out",
             )
             for case in self.cases[kind]
         ]
