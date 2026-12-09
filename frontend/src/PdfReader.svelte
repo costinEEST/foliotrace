@@ -5,14 +5,20 @@
 
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte';
-  import { getDocument, GlobalWorkerOptions, TextLayer, type PDFDocumentProxy, type RenderTask } from 'pdfjs-dist';
+  import { getDocument, GlobalWorkerOptions, TextLayer, type PageViewport, type PDFDocumentProxy, type PDFPageProxy, type RenderTask } from 'pdfjs-dist';
   import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
   import { ocrHighlights, passageHighlights, type OcrWord, type PassageHighlight } from './pdf-highlights';
+  import type { Anchor } from './text-match';
 
-  let { url, page, anchors, marks = [], onoutline }: {
+  let { url, page, anchors, saved = [], missingNote, marks = [], onoutline }: {
     url: string;
     page: number;
-    anchors: string[];
+    /** Passages to highlight and scroll to, such as a citation's source text. */
+    anchors: Anchor[];
+    /** Saved highlights on this page, marked without scrolling. */
+    saved?: Anchor[];
+    /** Shown when `anchors` can't be placed on the page. */
+    missingNote?: string;
     /** Word starts to mark in the page text, such as find matches. */
     marks?: string[];
     onoutline?: (items: OutlineItem[]) => void;
@@ -31,7 +37,10 @@
   let renderedPage = $state<number>();
   let pageSize = $state<{ width: number; height: number }>();
   let highlights = $state<PassageHighlight[]>([]);
-  let scrolledTerms: string[] | undefined;
+  // The page's text and viewport, for placing saved highlights.
+  let rendered = $state.raw<{ text: Awaited<ReturnType<PDFPageProxy['getTextContent']>>; view: PageViewport }>();
+  let savedBoxes = $derived(rendered && saved.length ? passageHighlights(rendered.text, rendered.view, saved) : []);
+  let scrolledTerms: Anchor[] | undefined;
   let scrolledMarks: string[] | undefined;
   // Bumped after each text layer render so marks are applied to the new text.
   let textVersion = $state(0);
@@ -184,10 +193,12 @@
         renderedPage = number;
         highlights = matches;
         textLayerPage = undefined;
+        rendered = undefined;
         textLayerHost.replaceChildren();
         textLayerHost.style.setProperty('--total-scale-factor', String(scale));
         const text = await content;
         if (cancelled) return;
+        rendered = { text, view };
         textLayer = new TextLayer({ textContentSource: text, container: textLayerHost, viewport: view });
         await textLayer.render().catch(() => undefined);
         if (matches.length && terms !== scrolledTerms) {
@@ -266,7 +277,7 @@
           <p role="status">Loading text for PDF page {page}…</p>
         {:else if pageText}
           <h3>PDF page {page} text</h3>
-          <div class="page-transcript">{pageText}</div>
+          <div class="page-transcript" data-page={page}>{pageText}</div>
         {:else}
           <p role="status">This page has no text.</p>
         {/if}
@@ -280,11 +291,22 @@
     <p class="page-status" class:over-page={renderedPage !== undefined} role="status">Loading PDF page {page}…</p>
   {/if}
   {#if error}<p class="page-status" role="alert">{error}</p>{/if}
+  {#if missingNote && anchors.length && !busy && !error && renderedPage === page && !highlights.length}
+    <p class="missing-note" role="status">{missingNote}</p>
+  {/if}
   <div class="sheet" class:unavailable={!!error}
     style:inline-size={pageSize ? `${pageSize.width}px` : undefined}
     style:block-size={pageSize ? `${pageSize.height}px` : undefined}>
     <canvas bind:this={canvas} width="612" height="792" aria-hidden="true"></canvas>
     <div class="passage-highlights" aria-hidden="true">
+      {#each savedBoxes as highlight (highlight)}
+        <span class="saved-highlight"
+          style:left={`${highlight.left}%`}
+          style:top={`${highlight.top}%`}
+          style:width={`${highlight.width}%`}
+          style:height={`${highlight.height}%`}
+          style:transform={`rotate(${highlight.angle}rad)`}></span>
+      {/each}
       {#each highlights as highlight (highlight)}
         <span class="passage-highlight"
           style:left={`${highlight.left}%`}
@@ -294,7 +316,7 @@
           style:transform={`rotate(${highlight.angle}rad)`}></span>
       {/each}
     </div>
-    <div class="text-layer" bind:this={textLayerHost} aria-label={`Text of PDF page ${renderedPage ?? page}`} role="document"></div>
+    <div class="text-layer" bind:this={textLayerHost} data-page={textLayerPage} aria-label={`Text of PDF page ${renderedPage ?? page}`} role="document"></div>
   </div>
   <span class="sr-only" role="status">{!busy && !error && highlights.length ? `Source passage highlighted on PDF page ${renderedPage}.` : ''}</span>
 </div>
@@ -375,6 +397,24 @@
   .over-page { opacity: 0; animation: show-status 0s 250ms forwards; }
   @keyframes show-status { to { opacity: 1; } }
   .passage-highlights { position: absolute; inset: 0; pointer-events: none; overflow: clip; }
+  .saved-highlight {
+    position: absolute;
+    margin: -1px -2px;
+    padding: 1px 2px;
+    border-block-end: 2px solid rgb(0 140 90);
+    background: rgb(80 220 150 / 30%);
+    mix-blend-mode: multiply;
+    transform-origin: top left;
+  }
+  .missing-note {
+    max-inline-size: 40rem;
+    margin: 0 auto 1rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
   .passage-highlight {
     position: absolute;
     margin: -1px -2px;
@@ -424,6 +464,7 @@
   }
   @media (forced-colors: active) {
     .passage-highlight { background: transparent; outline: 2px solid Highlight; mix-blend-mode: normal; }
+    .saved-highlight { background: transparent; border-block-end-color: CanvasText; mix-blend-mode: normal; }
     .reader-tools [aria-pressed="true"] { outline: 2px solid Highlight; }
   }
 </style>

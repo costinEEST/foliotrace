@@ -242,6 +242,7 @@ BOOK_TABLES = (
     "ocr_pages",
     "question_history",
     "reading_positions",
+    "highlights",
     "passages",
 )
 # Rows for EPUB books only, keyed by book_id.
@@ -477,6 +478,19 @@ class Library:
                 );
                 CREATE INDEX IF NOT EXISTS question_history_book
                     ON question_history(book_id, id DESC);
+                -- Text the reader saved, with an optional note. `page` is the
+                -- physical PDF page or EPUB location; prefix and suffix are
+                -- the text around the quote, to place it again when the quote
+                -- occurs more than once. `block` is the EPUB block it starts in.
+                CREATE TABLE IF NOT EXISTS highlights (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT, book_id TEXT NOT NULL,
+                    page INTEGER NOT NULL, quote TEXT NOT NULL,
+                    prefix TEXT NOT NULL DEFAULT '', suffix TEXT NOT NULL DEFAULT '',
+                    note TEXT NOT NULL DEFAULT '', block INTEGER,
+                    created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
+                CREATE INDEX IF NOT EXISTS highlights_book
+                    ON highlights(book_id, page, id);
                 CREATE TABLE IF NOT EXISTS app_settings (
                     key TEXT PRIMARY KEY, value TEXT NOT NULL
                 );
@@ -586,6 +600,65 @@ class Library:
                 db.execute(
                     "DELETE FROM question_history WHERE book_id = ? AND id = ?",
                     (book_id, entry_id),
+                ).rowcount
+                > 0
+            )
+
+    HIGHLIGHT_COLUMNS = "id, page, quote, prefix, suffix, note, block, created"
+
+    def highlights(self, book_id: str) -> list[dict]:
+        """A book's highlights in reading order."""
+        with self.connect() as db:
+            return [
+                dict(row)
+                for row in db.execute(
+                    f"SELECT {self.HIGHLIGHT_COLUMNS} FROM highlights "
+                    "WHERE book_id = ? ORDER BY page, id",
+                    (book_id,),
+                )
+            ]
+
+    def save_highlight(self, book_id: str, highlight: dict) -> dict | None:
+        with self.connect() as db, db:
+            inserted = db.execute(
+                "INSERT INTO highlights "
+                "(book_id, page, quote, prefix, suffix, note, block) "
+                "SELECT id, ?, ?, ?, ?, ?, ? FROM books WHERE id = ?",
+                (
+                    highlight["page"],
+                    highlight["quote"],
+                    highlight.get("prefix", ""),
+                    highlight.get("suffix", ""),
+                    highlight.get("note", ""),
+                    highlight.get("block"),
+                    book_id,
+                ),
+            )
+            if not inserted.rowcount:
+                return None
+            row = db.execute(
+                f"SELECT {self.HIGHLIGHT_COLUMNS} FROM highlights WHERE id = ?",
+                (inserted.lastrowid,),
+            ).fetchone()
+            return dict(row)
+
+    def update_highlight_note(
+        self, book_id: str, highlight_id: int, note: str
+    ) -> dict | None:
+        with self.connect() as db, db:
+            row = db.execute(
+                "UPDATE highlights SET note = ? WHERE book_id = ? AND id = ? "
+                f"RETURNING {self.HIGHLIGHT_COLUMNS}",
+                (note, book_id, highlight_id),
+            ).fetchone()
+            return dict(row) if row else None
+
+    def delete_highlight(self, book_id: str, highlight_id: int) -> bool:
+        with self.connect() as db, db:
+            return (
+                db.execute(
+                    "DELETE FROM highlights WHERE book_id = ? AND id = ?",
+                    (book_id, highlight_id),
                 ).rowcount
                 > 0
             )

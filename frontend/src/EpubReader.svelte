@@ -2,15 +2,19 @@
   import { tick, untrack } from 'svelte';
   import EpubBlocks from './EpubBlocks.svelte';
   import { anchorId, parseLocation, type EpubLocation, type LinkTarget } from './epub-content';
-  import { textSpans } from './text-match';
+  import { textSpans, type Anchor } from './text-match';
 
-  let { bookId, location, locations, anchors, marks = [], target, linkHref, onnavigate }: {
+  let { bookId, location, locations, anchors, saved = [], missingNote, marks = [], target, linkHref, onnavigate }: {
     bookId: string;
     location: number;
     /** How many locations the book has. */
     locations: number;
     /** Passages to highlight, such as a citation's source text. */
-    anchors: string[];
+    anchors: Anchor[];
+    /** Saved highlights in this location, marked without scrolling. */
+    saved?: Anchor[];
+    /** Shown instead of the usual note when `anchors` can't be placed. */
+    missingNote?: string;
     /** Word starts to mark in the text, such as find matches. */
     marks?: string[];
     /** A block to scroll to. A new object scrolls again, even in the same location. */
@@ -71,6 +75,15 @@
     return () => controller.abort();
   });
 
+  function rangesOf(nodes: Text[], terms: readonly Anchor[]): Range[] {
+    return textSpans(nodes.map(node => node.data), terms).map(span => {
+      const range = new Range();
+      range.setStart(nodes[span.start.node], span.start.offset);
+      range.setEnd(nodes[span.end.node], span.end.offset);
+      return range;
+    });
+  }
+
   function textNodes(root: Node): Text[] {
     const nodes: Text[] = [];
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -97,17 +110,12 @@
     void tick().then(() => {
       if (cancelled) return;
       const nodes = textNodes(root);
-      const ranges = terms.length
-        ? textSpans(nodes.map(node => node.data), terms).map(span => {
-            const range = new Range();
-            range.setStart(nodes[span.start.node], span.start.offset);
-            range.setEnd(nodes[span.end.node], span.end.offset);
-            return range;
-          })
-        : [];
+      const ranges = terms.length ? rangesOf(nodes, terms) : [];
       passage = terms.length ? (ranges.length ? 'found' : 'missing') : undefined;
       if (ranges.length && 'highlights' in CSS) {
-        CSS.highlights.set('epub-passage', new Highlight(...ranges));
+        const active = new Highlight(...ranges);
+        active.priority = 1;
+        CSS.highlights.set('epub-passage', active);
       } else {
         // Without the Custom Highlight API, outline the blocks that hold it.
         for (const range of ranges) {
@@ -118,13 +126,33 @@
       }
       const destination = ranges[0]?.startContainer.parentElement
         ?? (jump ? document.getElementById(anchorId(shown.location, jump.block)) : null);
-      if (destination) destination.scrollIntoView({ block: ranges.length ? 'center' : 'start', inline: 'nearest' });
-      else viewport.scrollTo({ top: 0 });
+      void tick().then(() => {
+        if (cancelled) return;
+        if (destination) destination.scrollIntoView({ block: ranges.length ? 'center' : 'start', inline: 'nearest' });
+        else viewport.scrollTo({ top: 0 });
+      });
     });
     return () => {
       cancelled = true;
       if ('highlights' in CSS) CSS.highlights.delete('epub-passage');
       for (const block of cited) delete block.dataset.cited;
+    };
+  });
+
+  // Saved highlights in this location. Without the Custom Highlight API they
+  // aren't marked; opening one from the list still scrolls to its block.
+  $effect(() => {
+    const shown = content;
+    const root = article;
+    const quotes = saved;
+    if (!shown || !root || shown.location !== location || !('highlights' in CSS) || !quotes.length) return;
+    let cancelled = false;
+    void tick().then(() => {
+      if (!cancelled) CSS.highlights.set('epub-saved', new Highlight(...rangesOf(textNodes(root), quotes)));
+    });
+    return () => {
+      cancelled = true;
+      CSS.highlights.delete('epub-saved');
     };
   });
 
@@ -178,6 +206,9 @@
   </div>
 </div>
 
+{#if passage === 'missing' && !busy && !error && anchors.length}
+  <p class="epub-note missing" role="status">{missingNote ?? 'The exact source passage couldn’t be marked. It is in this location.'}</p>
+{/if}
 <div class="viewport epub-viewport" bind:this={viewport} tabindex="-1">
   {#if busy}
     <p class="page-status" role="status">Loading location {location}…</p>
@@ -187,13 +218,10 @@
     <div class="epub-sheet" class:loading={busy || content.location !== location}
       inert={busy || content.location !== location}
       style:--epub-text-size={`${textSize / 100 * 1.0625}rem`} style:--epub-measure={MEASURES[measure]}>
-      {#if passage === 'missing'}
-        <p class="epub-note" role="status">The exact source passage couldn’t be marked. It is in this location.</p>
-      {/if}
       {#if !content.linear}
         <p class="epub-note">This location is outside the main reading order, such as notes or an appendix.</p>
       {/if}
-      <div bind:this={article} role="document" aria-label={`Text of location ${content.location}`}>
+      <div bind:this={article} data-page={content.location} role="document" aria-label={`Text of location ${content.location}`}>
         <EpubBlocks {bookId} {content} {linkHref} {onnavigate} />
       </div>
     </div>
@@ -238,6 +266,12 @@
     background: var(--canvas-bg);
     color: var(--muted);
     font-size: 0.9rem;
+  }
+  .epub-note.missing {
+    max-inline-size: none;
+    margin: 0;
+    border-radius: 0;
+    border-block-end: 1px solid var(--border);
   }
   .page-status {
     margin: 1rem;

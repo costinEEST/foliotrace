@@ -16,6 +16,7 @@ and search run locally.
 - [Import and read books](#import-and-read-books)
   - [EPUB locations](#epub-locations)
   - [PDF numbering](#pdf-numbering)
+  - [Highlights and notes](#highlights-and-notes)
   - [Local storage](#local-storage)
     - [Database schema](#database-schema)
   - [Semantic index (experimental)](#semantic-index-experimental)
@@ -248,6 +249,26 @@ OCR text for the current page.
 On scanned pages, a unique match in the OCR text uses the saved word positions
 to highlight the passage. Ambiguous or unmatched passages open at the cited page.
 
+### Highlights and notes
+
+Select text in the reader (the PDF page, **Page text**, or an EPUB location),
+then choose **Highlight** in the reader bar. Add an optional note and choose
+**Save highlight**, or press Escape to cancel. Highlights are saved in the
+local library and marked in green whenever their page or location is open.
+
+The **Highlights** list in the library shows the open book's highlights in
+reading order. Choose one to open its page or location with the quote
+highlighted, or use **Edit note** (or **Add note**) and **Delete**. Each
+highlight keeps the quote, its physical PDF page or EPUB location, about 80
+characters of text on either side to tell repeated quotes apart, and for EPUBs
+the block it starts in. If the quote can no longer be matched exactly, the page
+or location still opens and the reader says that the exact highlight couldn't
+be restored. Deleting a book deletes its highlights. A highlight must fit on
+one page or location and is at most 2,000 characters.
+
+Keyboard users can select text with caret browsing (F7 in Chrome), Tab to
+**Highlight**, and press Enter. Export and search across books are future work.
+
 ### Local storage
 
 Foliotrace uses **SQLite** through Python's built-in `sqlite3` module, with
@@ -265,7 +286,7 @@ Use **Rename** and **Delete** under the open book in the library. A new
 title is kept when the same book is imported again. Deleting asks for
 confirmation, then removes the library's copy. A single database
 transaction removes its pages, OCR words, search indexes, semantic index,
-reading position and saved answers:
+reading position, saved answers and highlights:
 
 - The book is first renamed to `<sha256>.<format>.deleted`. If another program has
   it open, nothing is removed and the app asks you to close it and try again.
@@ -303,6 +324,7 @@ Verified printed-page mappings are future work.
 | `ocr_pages` | `book_id TEXT NOT NULL`, `page INTEGER NOT NULL`, `words TEXT NOT NULL` | Stores recognized words and normalized bounding boxes as JSON, keyed by book and physical page. |
 | `question_history` | `id INTEGER PRIMARY KEY`, `book_id TEXT NOT NULL`, `question TEXT NOT NULL`, `page INTEGER`, `engine TEXT NOT NULL`, `claims TEXT NOT NULL`, `related TEXT` | Stores answer claims and citations as JSON. Saved abstentions keep up to three related passages as JSON. A null page means whole-book scope. An index on `(book_id, id DESC)` supports newest-first history. |
 | `reading_positions` | `book_id TEXT PRIMARY KEY`, `page INTEGER NOT NULL` | The last PDF page or EPUB location read in each book. It survives reimporting the same file. |
+| `highlights` | `id INTEGER PRIMARY KEY`, `book_id TEXT NOT NULL`, `page INTEGER NOT NULL`, `quote TEXT NOT NULL`, `prefix TEXT NOT NULL`, `suffix TEXT NOT NULL`, `note TEXT NOT NULL`, `block INTEGER`, `created TEXT NOT NULL` | Saved highlights by physical PDF page or EPUB location, with the text around each quote and an optional note. `block` is the EPUB block the quote starts in. An index on `(book_id, page, id)` supports reading order. |
 | `passages` (FTS5) | `book_id`, `page`, `section`, `body` | Stores searchable text by PDF page or EPUB location. FTS5 indexes `section` and `body`. |
 | `epub_books` | `book_id`, `creators`, `language`, `location_version` | EPUB metadata and location format version. |
 | `epub_locations` | `book_id`, `location`, `linear`, `href`, `content` | Structured content by location, with spine source and reading-order flag. |
@@ -315,7 +337,7 @@ Verified printed-page mappings are future work.
 | `semantic_jobs` | `id INTEGER PRIMARY KEY`, `book_id TEXT NOT NULL UNIQUE`, `status TEXT NOT NULL`, `indexed INTEGER NOT NULL`, `total INTEGER NOT NULL`, `model TEXT NOT NULL`, `fingerprint TEXT`, `error TEXT` | At most one embedding job per book: `queued`, `running`, `paused`, `failed` or `complete`, with the passages saved so far and the cache identity of those vectors. |
 | `semantic_vectors` | `book_id TEXT NOT NULL`, `position INTEGER NOT NULL`, `page INTEGER NOT NULL`, `vector BLOB NOT NULL` | One unit-length float32 vector per passage, in passage order, with a composite primary key of `(book_id, position)`. |
 
-`pages.book_id`, `book_ocr.book_id`, `ocr_pages.book_id`, `question_history.book_id`, `reading_positions.book_id`, `passages.book_id`, `semantic_jobs.book_id`, and `semantic_vectors.book_id` reference the book ID in application
+`pages.book_id`, `book_ocr.book_id`, `ocr_pages.book_id`, `question_history.book_id`, `reading_positions.book_id`, `highlights.book_id`, `passages.book_id`, `semantic_jobs.book_id`, and `semantic_vectors.book_id` reference the book ID in application
 code. The schema uses 1-based physical page numbers throughout. The per-book
 index name uses a SHA-256 hash of the book ID, and the index is built from
 `passages` on first search.

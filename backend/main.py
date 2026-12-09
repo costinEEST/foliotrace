@@ -384,6 +384,78 @@ def delete_history(
     return {"deleted": entry_id}
 
 
+HighlightQuote = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)
+]
+HighlightContext = Annotated[str, StringConstraints(max_length=200)]
+HighlightNote = Annotated[
+    str, StringConstraints(strip_whitespace=True, max_length=5000)
+]
+
+
+class Highlight(BaseModel):
+    """Text selected in the reader, saved with an optional note."""
+
+    # The physical PDF page, or the EPUB location.
+    page: Annotated[int, Field(strict=True, ge=1, le=2**31 - 1)]
+    quote: HighlightQuote
+    # Text just before and after the quote, to place it again when the quote
+    # occurs more than once on the page.
+    prefix: HighlightContext = ""
+    suffix: HighlightContext = ""
+    note: HighlightNote = ""
+    # The EPUB block the quote starts in, to scroll to if it can't be matched.
+    block: Annotated[int, Field(strict=True, ge=0, le=2**31 - 1)] | None = None
+
+
+class HighlightChange(BaseModel):
+    note: HighlightNote
+
+
+HighlightId = Annotated[int, Field(ge=1, le=2**63 - 1)]
+
+
+@app.get("/api/books/{book_id}/highlights")
+def get_highlights(book_id: BookId) -> list[dict]:
+    get_book(book_id)
+    return library.highlights(book_id)
+
+
+@app.post(
+    "/api/books/{book_id}/highlights", status_code=201, max_body_size=MAX_JSON_BYTES
+)
+def save_highlight(book_id: BookId, highlight: Highlight) -> dict:
+    book = get_book(book_id)
+    if highlight.page > book["pages"]:
+        raise HTTPException(422, outside_book(book))
+    saved = highlight.model_dump()
+    if book["format"] != "epub":
+        saved["block"] = None
+    if (stored := library.save_highlight(book_id, saved)) is None:
+        raise HTTPException(404, "Book not found.")
+    return stored
+
+
+@app.patch(
+    "/api/books/{book_id}/highlights/{highlight_id}", max_body_size=MAX_JSON_BYTES
+)
+def update_highlight(
+    book_id: BookId, highlight_id: HighlightId, change: HighlightChange
+) -> dict:
+    if (
+        stored := library.update_highlight_note(book_id, highlight_id, change.note)
+    ) is None:
+        raise HTTPException(404, "Highlight not found.")
+    return stored
+
+
+@app.delete("/api/books/{book_id}/highlights/{highlight_id}")
+def delete_highlight(book_id: BookId, highlight_id: HighlightId) -> dict:
+    if not library.delete_highlight(book_id, highlight_id):
+        raise HTTPException(404, "Highlight not found.")
+    return {"deleted": highlight_id}
+
+
 @app.post("/api/books/{book_id}/semantic-index", max_body_size=MAX_JSON_BYTES)
 def build_semantic_index(book_id: BookId) -> dict:
     """Queue the book, or resume its paused, failed or finished job."""

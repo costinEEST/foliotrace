@@ -6,6 +6,8 @@
   import { draftClaims, ndjson } from './answer-stream';
   import { answerMarkdown } from './markdown';
   import { historyRelated, relatedPassages, shortExcerpt } from './related-passages';
+  import { blockFromId, highlightAnchor, inReadingOrder, MAX_NOTE, MAX_QUOTE, quoteContext, withHighlight, type SavedHighlight } from './highlights';
+  import { normalize, type Anchor, type QuoteAnchor } from './text-match';
   import { findPublisherPage, pageChoices, publisherPages, type PageLookup, type PageMarker } from './page-markers';
   import EpubReader from './EpubReader.svelte';
   import type { LinkTarget } from './epub-content';
@@ -89,7 +91,9 @@
   const positionWrites = new Map<string, Promise<void>>();
   let pendingPosition: { id: string; page: number } | undefined;
   let positionTimer: ReturnType<typeof setTimeout> | undefined;
-  let anchors = $state<string[]>([]);
+  let anchors = $state<Anchor[]>([]);
+  /** What the reader says when `anchors` can't be placed, for saved highlights. */
+  let missingNote = $state<string>();
   /** The EPUB block to scroll to; a new object scrolls again. */
   let epubTarget = $state<{ block: number }>();
   /** A publisher page that needs a choice: a repeated label or a missing one. */
@@ -155,7 +159,22 @@
   let deleting = $state(false);
   let libraryStatus = $state('');
   let deleteDialog: HTMLDialogElement;
-  let deleteTarget = $state<{ id: string; title: string; format: BookFormat; answerCount: number }>();
+  let deleteTarget = $state<{ id: string; title: string; format: BookFormat; answerCount: number; highlightCount: number }>();
+  let highlights = $state.raw<SavedHighlight[]>([]);
+  /** Selected text waiting for Save highlight, with an optional note. */
+  let draftHighlight = $state<QuoteAnchor & { page: number; block?: number }>();
+  let draftNote = $state('');
+  let draftProblem = $state('');
+  let savingHighlight = $state(false);
+  /** Why the Highlight button did nothing, such as no selected text. */
+  let highlightHint = $state('');
+  let pressedSelection: ReturnType<typeof readerSelection> | undefined;
+  let editingHighlight = $state<number>();
+  let editNote = $state('');
+  let savingNote = $state(false);
+  let deletingHighlight = $state<number>();
+  let highlightsProblem = $state('');
+  let highlightsStatus = $state('');
   let historyProblem = $state('');
   let historyStatus = $state('');
   let deletingAnswer = $state<number>();
@@ -213,6 +232,8 @@
       : [],
   );
   let currentSection = $derived(sectionOf(page, epubTarget?.block));
+  /** Saved highlights the reader marks on the shown page or location. */
+  let pageHighlights = $derived(highlights.filter(entry => entry.page === page).map(highlightAnchor));
   let sources = $derived.by(() => {
     const list: { page: number; terms: string[] }[] = [];
     for (const claim of claims ?? []) {
@@ -430,9 +451,10 @@
     stopped = false;
     const pendingWrite = positionWrites.get(id);
     if (initialPage === undefined) await pendingWrite;
-    const [result, entries] = await Promise.all([
+    const [result, entries, saved] = await Promise.all([
       api<OpenBook>(`/api/books/${id}`),
       api<HistoryEntry[]>(`/api/books/${id}/history`).catch(() => undefined),
+      api<SavedHighlight[]>(`/api/books/${id}/highlights`).catch(() => undefined),
     ]);
     if (current !== request) return;
     if (navigation === 'restore' && new URLSearchParams(location.search).get('book') !== id) return;
@@ -444,8 +466,15 @@
       renaming = false;
       renameProblem = '';
       publisherLookup = undefined;
+      draftHighlight = undefined;
+      editingHighlight = undefined;
+      highlightHint = '';
     }
     book = result;
+    highlights = inReadingOrder(saved ?? []);
+    highlightsProblem = saved ? '' : 'Highlights couldn’t be loaded.';
+    highlightsStatus = '';
+    deletingHighlight = undefined;
     if (result.format === 'epub') outline = epubOutline(result.contents);
     savedAnswers = entries ?? [];
     retrievalNote = '';
@@ -466,6 +495,7 @@
     const requested = initialPage ?? savedPositions.get(id) ?? result.last_page ?? 1;
     page = Math.min(requested, result.pages);
     anchors = [];
+    missingNote = undefined;
     const block = result.format === 'epub' && initialPage === page ? initialBlock : undefined;
     epubTarget = block === undefined ? undefined : { block };
     if (navigation === 'push') history.pushState(null, '', pageLink(page, block));
@@ -620,15 +650,16 @@
     }
   }
 
-  function removalList(count: number, format: BookFormat) {
+  function removalList(count: number, highlightCount: number, format: BookFormat) {
     const parts = [`the ${format.toUpperCase()}`, 'its search indexes', 'your reading position'];
     if (count) parts.push(`${count} saved ${count === 1 ? 'answer' : 'answers'}`);
+    if (highlightCount) parts.push(`${highlightCount} ${highlightCount === 1 ? 'highlight' : 'highlights'}`);
     return new Intl.ListFormat('en', { type: 'conjunction' }).format(parts);
   }
 
   async function confirmDelete() {
     if (!book || deleting) return;
-    deleteTarget = { id: book.id, title: book.title, format: book.format, answerCount: savedAnswers.length };
+    deleteTarget = { id: book.id, title: book.title, format: book.format, answerCount: savedAnswers.length, highlightCount: highlights.length };
     await tick();
     deleteDialog.showModal();
   }
@@ -679,6 +710,10 @@
     passages = undefined;
     savedRelated = undefined;
     savedAnswers = [];
+    highlights = [];
+    draftHighlight = undefined;
+    editingHighlight = undefined;
+    highlightHint = '';
     outline = [];
     findQuery = '';
     clearFind();
@@ -750,7 +785,165 @@
     }
   }
 
-  function goTo(number: number, highlightTerms: string[] = [], { remember = false, block }: { remember?: boolean; block?: number } = {}) {
+  const SELECTABLE = '.text-layer[data-page], .page-transcript[data-page], [role="document"][data-page]';
+
+  /** The text selected in the reader, with its page and context, or why there is none. */
+  function readerSelection(): (QuoteAnchor & { page: number; block?: number }) | string {
+    const selection = getSelection();
+    const none = `Select text in this ${unit} first, then choose Highlight.`;
+    if (!selection || selection.isCollapsed || !selection.rangeCount) return none;
+    const range = selection.getRangeAt(0);
+    const startNode = range.startContainer;
+    const root = (startNode instanceof Element ? startNode : startNode.parentElement)?.closest<HTMLElement>(SELECTABLE);
+    if (!root?.closest('.reader')) return none;
+    if (!root.contains(range.endContainer)) return `Select text within one ${unit} to highlight it.`;
+    const page = Number(root.dataset.page);
+    if (!Number.isSafeInteger(page) || page < 1) return none;
+    const nodes: Text[] = [];
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) nodes.push(node as Text);
+    const inside = nodes.filter(node => range.intersectsNode(node));
+    const first = inside[0];
+    const last = inside.at(-1);
+    if (!first || !last) return none;
+    const anchor = quoteContext(
+      nodes.map(node => node.data),
+      { node: nodes.indexOf(first), offset: first === range.startContainer ? range.startOffset : 0 },
+      { node: nodes.indexOf(last), offset: last === range.endContainer ? range.endOffset : last.length },
+    );
+    if (!anchor) return none;
+    // The selection's own text keeps the line breaks the page shows; use it
+    // when it is the same text.
+    const shown = selection.toString().replace(/\s+/g, ' ').trim();
+    if (normalize(shown) === normalize(anchor.quote)) anchor.quote = shown;
+    if (Array.from(anchor.quote).length > MAX_QUOTE) {
+      return `Select at most ${MAX_QUOTE.toLocaleString('en')} characters to highlight.`;
+    }
+    const startElement = first.parentElement?.closest<HTMLElement>('.epub-content > [id]');
+    return { ...anchor, page, block: isEpub ? blockFromId(startElement?.id) : undefined };
+  }
+
+  async function startHighlight(event: MouseEvent) {
+    if (savingHighlight) return;
+    // A pointer press can clear the selection before the click arrives.
+    const result = (event.detail > 0 ? pressedSelection : undefined) ?? readerSelection();
+    pressedSelection = undefined;
+    if (typeof result === 'string') {
+      highlightHint = result;
+      return;
+    }
+    highlightHint = '';
+    editingHighlight = undefined;
+    draftHighlight = result;
+    draftNote = '';
+    draftProblem = '';
+    await tick();
+    document.getElementById('highlight-note')?.focus();
+  }
+
+  async function cancelHighlight() {
+    if (savingHighlight) return;
+    draftHighlight = undefined;
+    await tick();
+    document.getElementById('highlight-button')?.focus();
+  }
+
+  async function saveHighlight(event: SubmitEvent) {
+    event.preventDefault();
+    const draft = draftHighlight;
+    if (!book || !draft || savingHighlight) return;
+    const sourceBook = book;
+    savingHighlight = true;
+    draftProblem = '';
+    try {
+      const saved = await api<SavedHighlight>(`/api/books/${sourceBook.id}/highlights`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...draft, note: draftNote }),
+      });
+      if (book !== sourceBook) return;
+      highlights = withHighlight(highlights, saved);
+      draftHighlight = undefined;
+      getSelection()?.removeAllRanges();
+      highlightsStatus = `Highlight saved on ${pageName(saved.page)}.`;
+      await tick();
+      document.getElementById('highlight-button')?.focus();
+    } catch (problem) {
+      if (book === sourceBook) draftProblem = problem instanceof Error ? `The highlight couldn’t be saved. ${problem.message}` : 'The highlight couldn’t be saved.';
+    } finally {
+      savingHighlight = false;
+    }
+  }
+
+  function openHighlight(event: MouseEvent, entry: SavedHighlight) {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    event.preventDefault();
+    goTo(entry.page, [highlightAnchor(entry)], {
+      remember: true,
+      block: entry.block ?? undefined,
+      missing: `The exact highlight couldn’t be restored. It was saved ${isEpub ? 'in this location' : 'on this page'}.`,
+    });
+    void showReader();
+  }
+
+  async function startEditNote(entry: SavedHighlight) {
+    editingHighlight = entry.id;
+    editNote = entry.note;
+    highlightsProblem = '';
+    await tick();
+    document.getElementById('highlight-note-edit')?.focus();
+  }
+
+  async function finishEditNote(id: number) {
+    editingHighlight = undefined;
+    await tick();
+    document.getElementById(`highlight-edit-${id}`)?.focus();
+  }
+
+  async function saveNote(event: SubmitEvent, entry: SavedHighlight) {
+    event.preventDefault();
+    if (!book || savingNote) return;
+    const sourceBook = book;
+    savingNote = true;
+    highlightsProblem = '';
+    try {
+      const saved = await api<SavedHighlight>(`/api/books/${sourceBook.id}/highlights/${entry.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ note: editNote }),
+      });
+      if (book !== sourceBook) return;
+      highlights = withHighlight(highlights, saved);
+      highlightsStatus = saved.note ? 'Note saved.' : 'Note removed.';
+      await finishEditNote(entry.id);
+    } catch {
+      if (book === sourceBook) highlightsProblem = 'The note couldn’t be saved.';
+    } finally {
+      savingNote = false;
+    }
+  }
+
+  async function deleteHighlight(entry: SavedHighlight) {
+    if (!book || deletingHighlight !== undefined) return;
+    const sourceBook = book;
+    deletingHighlight = entry.id;
+    highlightsProblem = '';
+    highlightsStatus = '';
+    try {
+      await api(`/api/books/${sourceBook.id}/highlights/${entry.id}`, { method: 'DELETE' });
+      if (book !== sourceBook) return;
+      highlights = highlights.filter(saved => saved.id !== entry.id);
+      if (editingHighlight === entry.id) editingHighlight = undefined;
+      highlightsStatus = 'Highlight deleted.';
+      document.getElementById('highlights-title')?.focus();
+    } catch {
+      if (book === sourceBook) highlightsProblem = 'The highlight couldn’t be deleted.';
+    } finally {
+      if (book === sourceBook) deletingHighlight = undefined;
+    }
+  }
+
+  function goTo(number: number, highlightTerms: Anchor[] = [], { remember = false, block, missing }: { remember?: boolean; block?: number; missing?: string } = {}) {
     if (!book) return;
     const target = Math.min(book.pages, Math.max(1, number));
     if (remember && (target !== page || block !== epubTarget?.block)) {
@@ -762,6 +955,8 @@
     }
     page = target;
     anchors = [...highlightTerms];
+    missingNote = missing;
+    highlightHint = '';
     epubTarget = block === undefined ? undefined : { block };
     findMarks = [];
     activeFind = undefined;
@@ -1273,7 +1468,7 @@
   {/if}
 {/snippet}
 
-{#snippet icon(name: 'library' | 'settings' | 'back' | 'prev' | 'next' | 'external' | 'download' | 'trash' | 'upload' | 'stop' | 'copy' | 'check' | 'close')}
+{#snippet icon(name: 'library' | 'settings' | 'back' | 'prev' | 'next' | 'external' | 'download' | 'trash' | 'upload' | 'stop' | 'copy' | 'check' | 'close' | 'highlight')}
   <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
     {#if name === 'library'}<path d="M4 5h4v14H4zM10 5h4v14h-4zM16.5 5.5l3.5 1-3.5 13-3.4-1z" />
     {:else if name === 'settings'}<circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1" />
@@ -1287,6 +1482,7 @@
     {:else if name === 'stop'}<rect x="7" y="7" width="10" height="10" rx="1" />
     {:else if name === 'copy'}<rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" />
     {:else if name === 'check'}<path d="m5 12 5 5 9-10" />
+    {:else if name === 'highlight'}<path d="m14 5 5 5-8 8H6v-5zM4 21h16" />
     {:else}<path d="M6 6l12 12M18 6 6 18" />{/if}
   </svg>
 {/snippet}
@@ -1399,6 +1595,52 @@
           </ol>
         {/if}
       </search>
+    {/if}
+    {#if book}
+      <section class="highlights" aria-labelledby="highlights-title">
+        <h2 id="highlights-title" tabindex="-1">Highlights <span class="count">{highlights.length}</span></h2>
+        {#if highlights.length}
+          <ul class="highlight-list">
+            {#each highlights as entry (entry.id)}
+              {@const where = pageName(entry.page)}
+              <li>
+                <a href={pageLink(entry.page, entry.block ?? undefined)} onclick={(event) => openHighlight(event, entry)}>
+                  <span class="hint">{where}{sectionOf(entry.page, entry.block ?? undefined)?.title ? ` · ${sectionOf(entry.page, entry.block ?? undefined)?.title}` : ''}</span>
+                  <span class="highlight-quote">{shortExcerpt(entry.quote, 200)}</span>
+                </a>
+                {#if editingHighlight === entry.id}
+                  <form class="note-form" onsubmit={(event) => saveNote(event, entry)}>
+                    <label for="highlight-note-edit">Note</label>
+                    <textarea id="highlight-note-edit" bind:value={editNote} maxlength={MAX_NOTE} rows="3"
+                      onkeydown={(event) => {
+                        // Escape cancels the edit; inside the library drawer it would otherwise close the drawer.
+                        if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); void finishEditNote(entry.id); }
+                      }}></textarea>
+                    <div class="button-row">
+                      <button type="submit" class="primary" disabled={savingNote}>{savingNote ? 'Saving…' : 'Save note'}</button>
+                      <button type="button" onclick={() => finishEditNote(entry.id)}>Cancel</button>
+                    </div>
+                  </form>
+                {:else}
+                  {#if entry.note}<p class="highlight-note">{entry.note}</p>{/if}
+                  <div class="highlight-actions">
+                    <button type="button" id={`highlight-edit-${entry.id}`} onclick={() => startEditNote(entry)}>
+                      {entry.note ? 'Edit note' : 'Add note'}<span class="sr-only">{` for the highlight at ${where}: ${shortExcerpt(entry.quote, 60)}`}</span>
+                    </button>
+                    <button type="button" class="danger" disabled={deletingHighlight !== undefined} onclick={() => deleteHighlight(entry)}>
+                      {@render icon('trash')}Delete<span class="sr-only">{` the highlight at ${where}: ${shortExcerpt(entry.quote, 60)}`}</span>
+                    </button>
+                  </div>
+                {/if}
+              </li>
+            {/each}
+          </ul>
+        {:else}
+          <p class="hint">Select text in the reader, then choose Highlight to save it here.</p>
+        {/if}
+        {#if highlightsProblem}<p class="field-error" role="alert">{highlightsProblem}</p>{/if}
+        <p class="sr-only" role="status">{highlightsStatus}</p>
+      </section>
     {/if}
     {#if book && outline.length}
       <nav aria-labelledby="contents-title" class="contents">
@@ -1536,6 +1778,13 @@
                 {#if currentSection}<span class="section-name" title={currentSection.title}>{currentSection.title}</span>{/if}
               </p>
               <div class="reader-actions">
+                <button type="button" id="highlight-button" title="Highlight the selected text"
+                  aria-describedby={highlightHint ? 'highlight-hint' : undefined}
+                  onpointerdown={() => { pressedSelection = readerSelection(); }}
+                  onmousedown={(event) => event.preventDefault()}
+                  onclick={startHighlight}>
+                  {@render icon('highlight')}<span class="label-wide">Highlight</span>
+                </button>
                 {#if returnPage !== undefined}
                   <button type="button" onclick={() => history.back()}>{@render icon('back')}Back to {pageName(returnPage)}</button>
                 {/if}
@@ -1576,15 +1825,35 @@
                 </div>
               </div>
             {/if}
+            {#if highlightHint}
+              <p id="highlight-hint" class="highlight-hint" role="status">{highlightHint}</p>
+            {/if}
+            {#if draftHighlight}
+              {@const draft = draftHighlight}
+              <form class="highlight-draft" aria-labelledby="highlight-draft-title" onsubmit={saveHighlight}>
+                <p id="highlight-draft-title" class="highlight-draft-title">New highlight · {pageName(draft.page)}</p>
+                <blockquote>{shortExcerpt(draft.quote)}</blockquote>
+                <label for="highlight-note">Note <span class="hint">(optional)</span></label>
+                <textarea id="highlight-note" bind:value={draftNote} maxlength={MAX_NOTE} rows="2"
+                  onkeydown={(event) => {
+                    if (event.key === 'Escape') { event.preventDefault(); void cancelHighlight(); }
+                  }}></textarea>
+                <div class="button-row">
+                  <button type="submit" class="primary" disabled={savingHighlight}>{savingHighlight ? 'Saving…' : 'Save highlight'}</button>
+                  <button type="button" disabled={savingHighlight} onclick={cancelHighlight}>Cancel</button>
+                </div>
+                {#if draftProblem}<p class="field-error" role="alert">{draftProblem}</p>{/if}
+              </form>
+            {/if}
             {#if isEpub}
               {#key book.id}
-                <EpubReader bookId={book.id} location={page} locations={book.pages} {anchors} marks={findMarks}
+                <EpubReader bookId={book.id} location={page} locations={book.pages} {anchors} saved={pageHighlights} {missingNote} marks={findMarks}
                   target={epubTarget} linkHref={(target) => pageLink(target.location, target.block)} onnavigate={followEpubLink} />
               {/key}
             {:else}
               {#if PdfReader}
                 {#key pdfUrl}
-                  <PdfReader url={pdfUrl} {page} {anchors} marks={findMarks} onoutline={(items) => { outline = items; }} />
+                  <PdfReader url={pdfUrl} {page} {anchors} saved={pageHighlights} {missingNote} marks={findMarks} onoutline={(items) => { outline = items; }} />
                 {/key}
               {:else if pdfReaderFailed}
                 <div class="notice error reader-load-error">
@@ -1796,8 +2065,10 @@
   {#if deleteTarget}
     <h1 id="delete-title">Delete “{deleteTarget.title}”?</h1>
     <p id="delete-description">
-      This removes {removalList(deleteTarget.answerCount, deleteTarget.format)} from this computer.
-      You can import the {deleteTarget.format.toUpperCase()} again{deleteTarget.answerCount ? ', but saved answers can’t be recovered.' : '.'}
+      This removes {removalList(deleteTarget.answerCount, deleteTarget.highlightCount, deleteTarget.format)} from this computer.
+      You can import the {deleteTarget.format.toUpperCase()} again{deleteTarget.answerCount || deleteTarget.highlightCount
+        ? `, but saved ${[deleteTarget.answerCount ? 'answers' : '', deleteTarget.highlightCount ? 'highlights' : ''].filter(Boolean).join(' and ')} can’t be recovered.`
+        : '.'}
     </p>
     <form method="dialog" class="button-row confirm-actions">
       <button type="button" class="danger-strong" onclick={deleteConfirmedBook}>Delete book</button>

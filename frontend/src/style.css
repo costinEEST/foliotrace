@@ -381,6 +381,43 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 }
 .publisher-choice p { margin: 0 0 0.5rem; }
 
+/* Highlights: the form for a new one under the reader bar, and the list
+   beside Find and Contents. */
+.highlight-hint { margin: 0; padding: 0.5rem 0.75rem; border-block-end: 1px solid var(--border); color: var(--muted); font-size: 0.9rem; }
+.highlight-draft {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.6rem 0.75rem;
+  border-block-end: 1px solid var(--border);
+  background: var(--accent-soft);
+  overflow-wrap: anywhere;
+}
+.highlight-draft-title { margin: 0; font-weight: 600; }
+.highlight-draft blockquote,
+.highlight-quote { border-inline-start: 3px solid rgb(0 140 90); padding-inline-start: 0.5rem; }
+.highlight-draft blockquote { margin: 0; max-block-size: 6.5em; overflow: auto; }
+.highlight-draft label, .note-form label { font-weight: 600; }
+.highlight-draft textarea, .note-form textarea { inline-size: 100%; resize: vertical; }
+.highlights { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.4rem; margin-block-start: 0.5rem; }
+.highlights h2 { margin-block-end: 0; }
+.highlight-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; max-block-size: 50dvh; overflow-y: auto; overscroll-behavior: contain; }
+.highlight-list li { display: grid; gap: 0.25rem; padding-block-end: 0.5rem; border-block-end: 1px solid var(--border); }
+.highlight-list a {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.4rem 0.5rem;
+  border-radius: var(--radius);
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 0.9rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.highlight-list a:hover { background: var(--accent-soft); }
+.highlight-note { margin: 0; padding-inline: 0.5rem; font-size: 0.9rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.highlight-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; padding-inline: 0.5rem; }
+.note-form { display: grid; gap: 0.4rem; padding: 0.5rem; border: 1px solid var(--accent); border-radius: var(--radius); background: var(--accent-soft); }
+
 /* EPUB content: the book's structure in the app's typography. The reader
    sets --epub-text-size and --epub-measure for text size and column width. */
 .epub-content {
@@ -423,7 +460,12 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .epub-content .epub-image { display: block; max-inline-size: 100%; block-size: auto; margin-inline: auto; }
 .epub-content .epub-inline-image { max-inline-size: 100%; block-size: auto; vertical-align: middle; }
 .epub-content hr { border: 0; border-block-start: 1px solid var(--border); }
-/* A cited passage. The underline keeps it visible without relying on colour. */
+/* A saved highlight, and a cited passage. The underlines keep them visible without relying on colour. */
+::highlight(epub-saved) {
+  background-color: rgb(80 220 150 / 30%);
+  text-decoration: underline 2px rgb(0 140 90);
+  text-underline-offset: 0.2em;
+}
 ::highlight(epub-passage) {
   background-color: rgb(255 214 0 / 45%);
   text-decoration: underline 2px rgb(160 120 0);
@@ -432,9 +474,11 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .epub-content > [data-cited] { outline: 3px solid rgb(255 200 0); outline-offset: 0.3em; border-radius: 2px; }
 @media (prefers-color-scheme: dark) {
   ::highlight(epub-passage) { background-color: rgb(255 214 0 / 28%); text-decoration-color: rgb(255 214 0); }
+  ::highlight(epub-saved) { background-color: rgb(80 220 150 / 22%); text-decoration-color: rgb(80 220 150); }
 }
 @media (forced-colors: active) {
   ::highlight(epub-passage) { background-color: Highlight; color: HighlightText; }
+  ::highlight(epub-saved) { background-color: transparent; text-decoration-color: CanvasText; }
   .epub-content > [data-cited] { outline-color: Highlight; }
 }
 

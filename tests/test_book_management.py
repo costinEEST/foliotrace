@@ -55,6 +55,11 @@ class BookManagementTests(TestCase):
             )
             db.execute("INSERT INTO reading_positions VALUES (?, 2)", (book_id,))
             db.execute(
+                "INSERT INTO highlights (book_id, page, quote, note) "
+                "VALUES (?, 1, 'Decorators wrap functions.', 'Key idea')",
+                (book_id,),
+            )
+            db.execute(
                 "INSERT INTO passages VALUES (?, 1, 'Intro', 'Decorators wrap functions.')",
                 (book_id,),
             )
@@ -214,6 +219,7 @@ class BookManagementTests(TestCase):
                 "ocr_pages": 1,
                 "question_history": 1,
                 "reading_positions": 1,
+                "highlights": 1,
                 "passages": 1,
                 "books": 1,
                 "index": 1,
