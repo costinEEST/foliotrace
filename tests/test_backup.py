@@ -3,6 +3,8 @@ import io
 import json
 import sqlite3
 import stat
+import subprocess
+import sys
 import threading
 import warnings
 import zipfile
@@ -139,6 +141,47 @@ class BackupTests(TestCase):
             p.name for p in destination.parent.iterdir() if ".restoring-" in p.name
         ]
         self.assertEqual(leftovers, [])
+
+    def test_cli_round_trip_with_spaces_and_unicode(self):
+        workspace = self.root / "Bibliotecă cu spații"
+        workspace.mkdir()
+        source = workspace / "Sursă 書"
+        self.source.rename(source)
+        archive = workspace / "Copie ș.zip"
+        destination = workspace / "Restaurată 書"
+        expected = library_state(source)
+
+        def cli(*args):
+            return subprocess.run(
+                [sys.executable, "-X", "utf8", "-m", "backend.backup", *map(str, args)],
+                capture_output=True,
+                encoding="utf-8",
+                check=False,
+            )
+
+        create = cli("create", archive, "--from", source)
+        self.assertEqual(create.returncode, 0, create.stderr)
+        verify = cli("verify", archive)
+        self.assertEqual(verify.returncode, 0, verify.stderr)
+        restore = cli("restore", archive, "--to", destination)
+        self.assertEqual(restore.returncode, 0, restore.stderr)
+        self.assertEqual(library_state(destination), expected)
+
+        before = archive.read_bytes()
+        duplicate = cli("create", archive, "--from", source)
+        self.assertEqual(duplicate.returncode, 1, duplicate.stderr)
+        self.assertIn("already exists", duplicate.stderr)
+        self.assertEqual(archive.read_bytes(), before)
+
+        empty = workspace / "Empty folder"
+        empty.mkdir()
+        refusal = cli("restore", archive, "--to", empty)
+        self.assertEqual(refusal.returncode, 1, refusal.stderr)
+        self.assertIn("already exists", refusal.stderr)
+        self.assertEqual(list(empty.iterdir()), [])
+        self.assertEqual(
+            set(workspace.iterdir()), {source, archive, destination, empty}
+        )
 
     def test_round_trip_keeps_books_and_everything_saved(self):
         expected = library_state(self.source)
