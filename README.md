@@ -266,6 +266,14 @@ or location still opens and the reader says that the exact highlight couldn't
 be restored. Deleting a book deletes its highlights. A highlight must fit on
 one page or location and is at most 2,000 characters.
 
+On scanned PDF pages, select the text in **Page text**. The highlight is
+marked on the page image using the OCR word positions saved when the book was
+imported, as cited passages are. Foliotrace doesn't run OCR again to show a
+highlight. If a page has no saved word positions, or the quote and its
+surrounding words occur more than once, the page isn't marked. The highlight
+still keeps its quote, note and link, and opening it says that the exact
+highlight couldn't be restored.
+
 Keyboard users can select text with caret browsing (F7 in Chrome), Tab to
 **Highlight**, and press Enter. Export and search across books are future work.
 

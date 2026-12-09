@@ -38,8 +38,12 @@
   let pageSize = $state<{ width: number; height: number }>();
   let highlights = $state<PassageHighlight[]>([]);
   // The page's text and viewport, for placing saved highlights.
-  let rendered = $state.raw<{ text: Awaited<ReturnType<PDFPageProxy['getTextContent']>>; view: PageViewport }>();
-  let savedBoxes = $derived(rendered && saved.length ? passageHighlights(rendered.text, rendered.view, saved) : []);
+  let rendered = $state.raw<{ page: number; text: Awaited<ReturnType<PDFPageProxy['getTextContent']>>; view: PageViewport }>();
+  let savedBoxes = $state.raw<PassageHighlight[]>([]);
+  // Saved OCR word positions by page. Only words stored at import are read;
+  // nothing here runs OCR.
+  const ocrWords = new Map<number, Promise<OcrWord[]>>();
+  const ocrRequests = new AbortController();
   let scrolledTerms: Anchor[] | undefined;
   let scrolledMarks: string[] | undefined;
   // Bumped after each text layer render so marks are applied to the new text.
@@ -53,10 +57,44 @@
   let documentTask = $state.raw<ReturnType<typeof getDocument>>();
   GlobalWorkerOptions.workerSrc = worker;
 
-  async function getOcrWords(number: number, signal: AbortSignal): Promise<OcrWord[]> {
-    const response = await fetch(`${url}/ocr/${number}`, { signal });
-    return response.ok ? response.json() : [];
+  /** A page's saved OCR words, fetched once. A failed request is tried again next time. */
+  function savedOcrWords(number: number): Promise<OcrWord[]> {
+    let words = ocrWords.get(number);
+    if (!words) {
+      words = fetch(`${url}/ocr/${number}`, { signal: ocrRequests.signal })
+        .then(async response => {
+          if (!response.ok) throw new Error(`Could not load OCR words (${response.status})`);
+          return await response.json() as OcrWord[];
+        })
+        .catch(() => {
+          ocrWords.delete(number);
+          return [];
+        });
+      ocrWords.set(number, words);
+    }
+    return words;
   }
+
+  // Saved highlights are placed in the PDF text first. Those it can't place,
+  // as on a scanned page, use the page's saved OCR words when it has them.
+  $effect(() => {
+    const shown = rendered;
+    const quotes = saved;
+    if (!shown || shown.page !== page || !quotes.length) {
+      savedBoxes = [];
+      return;
+    }
+    const native = quotes.map(quote => passageHighlights(shown.text, shown.view, [quote]));
+    const placed = native.flat();
+    savedBoxes = placed;
+    const unplaced = quotes.filter((_, index) => !native[index].length);
+    if (!unplaced.length) return;
+    let cancelled = false;
+    void savedOcrWords(shown.page).then(words => {
+      if (!cancelled && words.length) savedBoxes = [...placed, ...ocrHighlights(words, unplaced)];
+    });
+    return () => { cancelled = true; };
+  });
 
   async function readOutline(pdf: PDFDocumentProxy): Promise<OutlineItem[]> {
     const items: OutlineItem[] = [];
@@ -84,7 +122,10 @@
     const loading = getDocument({ url });
     documentTask = loading;
     void loading.promise.then(readOutline).then(items => onoutline?.(items)).catch(() => onoutline?.([]));
-    return () => { void loading.destroy().catch(() => undefined); };
+    return () => {
+      ocrRequests.abort();
+      void loading.destroy().catch(() => undefined);
+    };
   });
 
   function setFit(mode: 'width' | 'page') {
@@ -126,7 +167,7 @@
         const sheet = await pdf.getPage(number);
         const [content, words] = await Promise.all([
           sheet.getTextContent(),
-          getOcrWords(number, signal).catch(() => []),
+          signal.aborted ? [] : savedOcrWords(number),
         ]);
         if (signal.aborted) return;
         pageText = words.length
@@ -152,7 +193,6 @@
     if (!task || !width || !height) return;
 
     let cancelled = false;
-    const abort = new AbortController();
     let render: RenderTask | undefined;
     let textLayer: TextLayer | undefined;
     busy = true;
@@ -175,12 +215,8 @@
         const [matches] = await Promise.all([
           terms.length ? (async () => {
             const native = await content.then(text => passageHighlights(text, view, terms)).catch(() => []);
-            if (native.length || abort.signal.aborted) return native;
-            try {
-              return ocrHighlights(await getOcrWords(number, abort.signal), terms);
-            } catch {
-              return [];
-            }
+            if (native.length || cancelled) return native;
+            return ocrHighlights(await savedOcrWords(number), terms);
           })() : [],
           render.promise,
         ]);
@@ -198,7 +234,7 @@
         textLayerHost.style.setProperty('--total-scale-factor', String(scale));
         const text = await content;
         if (cancelled) return;
-        rendered = { text, view };
+        rendered = { page: number, text, view };
         textLayer = new TextLayer({ textContentSource: text, container: textLayerHost, viewport: view });
         await textLayer.render().catch(() => undefined);
         if (matches.length && terms !== scrolledTerms) {
@@ -222,7 +258,6 @@
     })();
     return () => {
       cancelled = true;
-      abort.abort();
       render?.cancel();
       textLayer?.cancel();
     };
