@@ -534,6 +534,8 @@ class Library:
             """)
             add_column(db, "book_ocr", "layout_version", "INTEGER NOT NULL DEFAULT 0")
             add_column(db, "books", "format", "TEXT NOT NULL DEFAULT 'pdf'")
+            # Passages shown beside a saved abstention; NULL for other entries.
+            add_column(db, "question_history", "related", "TEXT")
             yield db
 
     def pdf_path(self, book_id: str) -> Path:
@@ -547,22 +549,32 @@ class Library:
     def question_history(self, book_id: str) -> list[dict]:
         with self.connect() as db:
             rows = db.execute(
-                "SELECT id, question, page, engine, claims FROM question_history "
-                "WHERE book_id = ? ORDER BY id DESC",
+                "SELECT id, question, page, engine, claims, related "
+                "FROM question_history WHERE book_id = ? ORDER BY id DESC",
                 (book_id,),
             )
-            return [dict(row) | {"claims": json.loads(row["claims"])} for row in rows]
+            entries = []
+            for row in rows:
+                entry = dict(row) | {"claims": json.loads(row["claims"])}
+                if (related := entry.pop("related")) is not None:
+                    entry["related"] = json.loads(related)
+                entries.append(entry)
+            return entries
 
     def save_question(self, book_id: str, entry: dict) -> int | None:
         with self.connect() as db, db:
             inserted = db.execute(
-                "INSERT INTO question_history (book_id, question, page, engine, claims) "
-                "SELECT id, ?, ?, ?, ? FROM books WHERE id = ?",
+                "INSERT INTO question_history "
+                "(book_id, question, page, engine, claims, related) "
+                "SELECT id, ?, ?, ?, ?, ? FROM books WHERE id = ?",
                 (
                     entry["question"],
                     entry["page"],
                     entry["engine"],
                     json.dumps(entry["claims"], ensure_ascii=False),
+                    json.dumps(entry["related"], ensure_ascii=False)
+                    if entry.get("related") is not None
+                    else None,
                     book_id,
                 ),
             )

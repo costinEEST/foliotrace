@@ -301,7 +301,7 @@ Verified printed-page mappings are future work.
 | `pages` | `book_id TEXT NOT NULL`, `page INTEGER NOT NULL`, `label TEXT` | One row per PDF page or EPUB location, with a composite primary key of `(book_id, page)` and an optional embedded PDF label. |
 | `book_ocr` | `book_id TEXT PRIMARY KEY`, `language TEXT NOT NULL`, `layout_version INTEGER NOT NULL` | Records the OCR language and word-position format used by the last completed OCR import. |
 | `ocr_pages` | `book_id TEXT NOT NULL`, `page INTEGER NOT NULL`, `words TEXT NOT NULL` | Stores recognized words and normalized bounding boxes as JSON, keyed by book and physical page. |
-| `question_history` | `id INTEGER PRIMARY KEY`, `book_id TEXT NOT NULL`, `question TEXT NOT NULL`, `page INTEGER`, `engine TEXT NOT NULL`, `claims TEXT NOT NULL` | Stores completed questions and their answers with citations as JSON. A null page means whole-book scope. An index on `(book_id, id DESC)` supports newest-first history. |
+| `question_history` | `id INTEGER PRIMARY KEY`, `book_id TEXT NOT NULL`, `question TEXT NOT NULL`, `page INTEGER`, `engine TEXT NOT NULL`, `claims TEXT NOT NULL`, `related TEXT` | Stores answer claims and citations as JSON. Saved abstentions keep up to three related passages as JSON. A null page means whole-book scope. An index on `(book_id, id DESC)` supports newest-first history. |
 | `reading_positions` | `book_id TEXT PRIMARY KEY`, `page INTEGER NOT NULL` | The last PDF page or EPUB location read in each book. It survives reimporting the same file. |
 | `passages` (FTS5) | `book_id`, `page`, `section`, `body` | Stores searchable text by PDF page or EPUB location. FTS5 indexes `section` and `body`. |
 | `epub_books` | `book_id`, `creators`, `language`, `location_version` | EPUB metadata and location format version. |
@@ -411,8 +411,11 @@ reading the evidence, which takes the longest on a cold model, then shows a
 **Draft answer** with the text so far. Sources and citation links appear once
 the answer is complete and its citation IDs match retrieved passages. Only the
 completed answer is saved. Open the cited page to check whether the passage
-supports the claim. Stopping discards the draft and closes the request to
-Ollama, as does closing the page.
+supports the claim. When the model finds no answer but the search found
+passages, **Related passages** lists up to three of them with their sections.
+Each link opens the passage in the reader, with highlighting when available.
+Stopping discards the draft and closes the request to Ollama, as does closing
+the page.
 
 `POST /api/books/{id}/answer` returns newline-delimited JSON
 (`application/x-ndjson`): `{"type": "delta", "text": …}` events carry the
@@ -443,9 +446,12 @@ and approve the first-use model download and microphone permission. Wait until
 Foliotrace says **Listening** before speaking. Firefox processes speech on
 your device. See [Mozilla's speech recognition troubleshooting guide](https://support.mozilla.org/en-US/kb/speech-recognition-firefox).
 
-Foliotrace saves answers with claims in the local library database.
-Use **Past questions** to reopen an answer with its original citations and
-engine, or delete an entry. Each book has its own history.
+Foliotrace saves answers with claims in the local library database. It also
+saves a "Not enough evidence" answer when the search found related passages,
+together with up to three of them. Use **Past questions** to reopen an answer
+with its original citations and engine, or a saved abstention with its original
+related passages, without searching again. You can also delete an entry. Each
+book has its own history.
 
 Choose **Copy as Markdown** below an answer to copy the question, the book
 title, each claim with numbered citations, and a **Sources** list naming every

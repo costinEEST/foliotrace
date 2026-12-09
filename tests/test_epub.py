@@ -1116,7 +1116,19 @@ class EpubRolloutTests(TestCase):
         )
         self.assertEqual(books[epub_book["id"]]["format"], "epub")
         self.assertNotIn("contents", self.library.book(pdf))
-        self.assertEqual(len(self.library.question_history(pdf)), 1)
+        # An entry saved before related passages existed reads without them.
+        self.assertEqual(
+            self.library.question_history(pdf),
+            [
+                {
+                    "id": 1,
+                    "question": "Why?",
+                    "page": None,
+                    "engine": "PDF",
+                    "claims": [],
+                }
+            ],
+        )
         # Each book searches only its own passages.
         self.assertEqual(
             [hit["page"] for hit in self.library.find(pdf, "scheduler")["results"]],

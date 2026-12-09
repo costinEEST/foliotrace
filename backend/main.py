@@ -111,6 +111,9 @@ class HistoryEntry(BaseModel):
     # "PDF" and "EPUB" mark answers read directly from the book.
     engine: Literal["Chrome AI", "Ollama", "PDF", "EPUB"]
     claims: list[HistoryClaim]
+    # Up to three of the original ranked passages, saved with an abstention so
+    # reopening it shows the same evidence without searching again.
+    related: list[EvidencePassage] | None = Field(default=None, max_length=3)
 
 
 @app.get("/api/settings")
@@ -343,12 +346,29 @@ def save_history(book_id: BookId, entry: HistoryEntry) -> dict:
         raise HTTPException(
             422, "Citation or question page is outside its search scope."
         )
+    if entry.related is not None:
+        if entry.claims:
+            raise HTTPException(
+                422, "Only an answer without claims keeps related passages."
+            )
+        if any(
+            passage.page > page_count
+            or (entry.page is not None and passage.page != entry.page)
+            for passage in entry.related
+        ):
+            raise HTTPException(
+                422, "A related passage is outside the question's search scope."
+            )
     saved = {
         "question": entry.question,
         "page": entry.page,
         "engine": entry.engine,
         "claims": [claim.model_dump(exclude_none=True) for claim in entry.claims],
     }
+    if entry.related:
+        saved["related"] = [
+            passage.model_dump(exclude_none=True) for passage in entry.related
+        ]
     entry_id = library.save_question(book_id, saved)
     if entry_id is None:
         raise HTTPException(404, "Book not found.")

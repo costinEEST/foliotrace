@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 import httpx
 from fastapi import HTTPException
+from pydantic import ValidationError
 
 from backend import main
 from backend.answers import CHAT_URL
@@ -250,6 +251,69 @@ class PageScopeTests(TestCase):
         for disconnect_before_token in (True, False):
             with self.subTest(disconnect_before_token=disconnect_before_token):
                 asyncio.run(run(disconnect_before_token))
+
+    def test_history_keeps_related_passages_only_with_an_abstention(self):
+        related = [
+            {
+                "page": 2,
+                "section": "Sundials",
+                "excerpt": "A long excerpt " * 40,
+                "anchors": ["first anchor", "second anchor"],
+            },
+            {"page": 2, "section": "", "excerpt": "Another passage."},
+        ]
+        abstention = save_history(
+            self.book_id,
+            HistoryEntry.model_validate(
+                {
+                    "question": "Who built it?",
+                    "page": 2,
+                    "engine": "Ollama",
+                    "claims": [],
+                    "related": related,
+                }
+            ),
+        )
+        answer = save_history(
+            self.book_id,
+            HistoryEntry.model_validate(
+                {
+                    "question": "What does it show?",
+                    "engine": "Ollama",
+                    "claims": [{"text": "Roman numerals.", "pages": [2]}],
+                }
+            ),
+        )
+        saved = {entry["id"]: entry for entry in get_history(self.book_id)}
+        # The full excerpt and anchors survive; nothing is shortened.
+        self.assertEqual(saved[abstention["id"]]["related"], related)
+        self.assertNotIn("related", saved[answer["id"]])
+
+        rejected = (
+            {
+                "claims": [{"text": "Roman numerals.", "pages": [2]}],
+                "related": related[:1],
+            },
+            {"claims": [], "related": [{**related[0], "page": 3}]},
+        )
+        for change in rejected:
+            with self.subTest(change=change), self.assertRaises(HTTPException) as error:
+                save_history(
+                    self.book_id,
+                    HistoryEntry.model_validate(
+                        {"question": "Q?", "page": 2, "engine": "Ollama"} | change
+                    ),
+                )
+            self.assertEqual(error.exception.status_code, 422)
+        with self.assertRaises(ValidationError):
+            HistoryEntry.model_validate(
+                {
+                    "question": "Q?",
+                    "engine": "Ollama",
+                    "claims": [],
+                    "related": related * 2,
+                }
+            )
 
     def test_history_preserves_original_evidence_and_scopes_deletion_to_the_book(self):
         question = HistoryEntry.model_validate(

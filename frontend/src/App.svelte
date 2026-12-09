@@ -5,6 +5,7 @@
   import LibraryDrawer from './LibraryDrawer.svelte';
   import { draftClaims, ndjson } from './answer-stream';
   import { answerMarkdown } from './markdown';
+  import { historyRelated, relatedPassages, shortExcerpt } from './related-passages';
   import { findPublisherPage, pageChoices, publisherPages, type PageLookup, type PageMarker } from './page-markers';
   import EpubReader from './EpubReader.svelte';
   import type { LinkTarget } from './epub-content';
@@ -40,6 +41,8 @@
     /** 'PDF' and 'EPUB' mark answers read directly from the book. */
     engine: ModelEngine | 'PDF' | 'EPUB';
     claims: Claim[];
+    /** Passages kept with an abstention; absent on answers and older entries. */
+    related?: Passage[];
   };
   type PendingAnswer = {
     source: string;
@@ -119,6 +122,9 @@
   let askedPage = $state<number>();
   let passages = $state<Passage[]>();
   let claims = $state<Claim[]>();
+  /** Related passages of a reopened abstention; it is not searched again. */
+  let savedRelated = $state<Passage[]>();
+  let relatedDisclosure: HTMLDetailsElement | undefined = $state();
   /** Claim texts the model has written so far, before citations are checked. */
   let draft = $state<string[]>();
   // The question the shown answer belongs to; the text box may hold a new one.
@@ -201,6 +207,11 @@
   });
   /** "page" or "location", for sentences about the current book. */
   let unit = $derived(isEpub ? 'location' : 'page');
+  let related = $derived(
+    claims?.length === 0 && !searching && !stopped && !answerProblem
+      ? relatedPassages(passages ?? savedRelated)
+      : [],
+  );
   let currentSection = $derived(sectionOf(page, epubTarget?.block));
   let sources = $derived.by(() => {
     const list: { page: number; terms: string[] }[] = [];
@@ -442,6 +453,7 @@
     historyStatus = '';
     deletingAnswer = undefined;
     passages = undefined;
+    savedRelated = undefined;
     claims = undefined;
     question = '';
     answeredQuestion = '';
@@ -665,6 +677,7 @@
     pending = undefined;
     claims = undefined;
     passages = undefined;
+    savedRelated = undefined;
     savedAnswers = [];
     outline = [];
     findQuery = '';
@@ -682,9 +695,9 @@
   }
 
   async function saveAnswer(source: string, entry: Omit<HistoryEntry, 'id'>, current: number) {
-    // Abstentions are not worth keeping: they would fill the history with
-    // entries that have nothing to reopen.
-    if (!entry.claims.length) return;
+    // An abstention is kept only with related passages to reopen; otherwise
+    // it would fill the history with entries that have nothing to show.
+    if (!entry.claims.length && !entry.related?.length) return;
     try {
       const saved = await api<HistoryEntry>(`${source}/history`, {
         method: 'POST',
@@ -698,6 +711,7 @@
   }
 
   async function reopenAnswer(entry: HistoryEntry) {
+    if (relatedDisclosure) relatedDisclosure.open = false;
     pending = undefined;
     failedEngine = undefined;
     answerProblem = '';
@@ -708,6 +722,7 @@
     askedPage = entry.page ?? undefined;
     claims = entry.claims;
     passages = undefined;
+    savedRelated = entry.related;
     answerEngine = entry.engine;
     answerModel = undefined;
     scope = entry.page === null ? 'book' : 'page';
@@ -1145,6 +1160,7 @@
       if (engine === 'Chrome AI') chromeState = 'available';
       await saveAnswer(selected.source, {
         question: selected.question, page: selected.page, engine, claims: result,
+        ...historyRelated(result, selected.evidence),
       }, current);
     } catch (problem) {
       if (current !== request || controller.signal.aborted) return;
@@ -1175,6 +1191,7 @@
     stopped = false;
     pending = undefined;
     passages = undefined;
+    savedRelated = undefined;
     claims = undefined;
     draft = undefined;
     answerEngine = undefined;
@@ -1221,6 +1238,7 @@
         answerEngine = engine;
         await saveAnswer(source, {
           question: askedQuestion, page: sourcePage, engine, claims,
+          ...historyRelated(claims, result.passages),
         }, current);
         return;
       }
@@ -1648,6 +1666,21 @@
                   {:else}
                     <p>{askedPage ? `This ${unit} doesn’t have enough evidence to answer the question.` : 'I couldn’t find enough evidence in this book to answer that question.'}</p>
                   {/each}
+                  {#if related.length}
+                    <details class="evidence" bind:this={relatedDisclosure}>
+                      <summary>Related passages ({related.length})</summary>
+                      <p class="hint">Open a passage to read it in context.</p>
+                      <ol>
+                        {#each related as passage (passage)}
+                          <li>
+                            {#if passage.section}<strong>{passage.section}</strong>{/if}
+                            {@render citation(passage.page, passage.anchors ?? [passage.excerpt], pageName(passage.page))}
+                            <p>{shortExcerpt(passage.excerpt)}</p>
+                          </li>
+                        {/each}
+                      </ol>
+                    </details>
+                  {/if}
                   {#if sources.length}
                     <h4>Sources</h4>
                     <ol class="sources">
@@ -1674,7 +1707,7 @@
                 </article>
               {/if}
 
-              {#if passages?.length}
+              {#if passages?.length && !related.length}
                 <details class="evidence">
                   <summary>Evidence searched ({passages.length} {passages.length === 1 ? 'passage' : 'passages'})</summary>
                   <ol>
