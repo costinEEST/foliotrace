@@ -12,8 +12,15 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - name: Check out the SHA-256 repository
+        shell: bash
+        run: |
+          git init --object-format=sha256
+          git fetch --no-tags --depth=1 "https://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_REF"
+          test "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          git log -1 --oneline
+      - uses: actions/setup-python@v6
         with:
           python-version-file: .python-version
       - name: Install locked dependencies
