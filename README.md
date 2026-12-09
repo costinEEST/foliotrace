@@ -275,7 +275,15 @@ still keeps its quote, note and link, and opening it says that the exact
 highlight couldn't be restored.
 
 Keyboard users can select text with caret browsing (F7 in Chrome), Tab to
-**Highlight**, and press Enter. Export and search across books are future work.
+**Highlight**, and press Enter.
+
+Choose **Export highlights as Markdown** to download the open book's
+highlights as `<title> highlights.md`. The file has the book title, then each
+highlight in reading order: a heading that links back to its PDF page or EPUB
+location (and EPUB block) in Foliotrace, the full quote, and its note if it has
+one. Markdown characters in titles, quotes and notes are escaped so they read
+as written, as in **Copy as Markdown**. Links open while Foliotrace is running
+at the same address. Search across books is future work.
 
 ### Local storage
 

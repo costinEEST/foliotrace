@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { answerMarkdown, escapeMarkdown, type MarkdownAnswer } from '../src/markdown.ts';
+import { answerMarkdown, escapeMarkdown, highlightsFileName, highlightsMarkdown, type MarkdownAnswer } from '../src/markdown.ts';
 
 const labels: Record<number, string> = { 14: '12', 40: '38' };
 const base: MarkdownAnswer = {
@@ -94,4 +94,64 @@ test('EPUB answers cite locations whose links open the same location', () => {
     links.map(([, number, url, title]) => [number, new URL(url).searchParams.get('page'), title]),
     [['1', '312', 'Location 312'], ['2', '313', 'Location 313']],
   );
+});
+
+const pdfHighlights = {
+  book: 'Python *Tricks*',
+  pageTitle: (page: number) => labels[page] ? `page ${labels[page]} (PDF page ${page})` : `PDF page ${page}`,
+  section: (page: number) => page === 40 ? 'Data [Classes]' : undefined,
+  link: (page: number, block?: number) => `http://127.0.0.1:8000/?book=abc&page=${page}${block === undefined ? '' : `&block=${block}`}`,
+};
+
+test('exports highlights with full quotes, notes and page links in the given order', () => {
+  const markdown = highlightsMarkdown({
+    ...pdfHighlights,
+    highlights: [
+      { page: 14, block: null, quote: 'Use `__slots__` to *save* memory', note: '' },
+      { page: 40, block: null, quote: '# Not a heading\n> nor a quote', note: 'Compare with [chapter 2](http://x).\n- not a list\n\n1. Second paragraph <b>' },
+    ],
+  });
+  assert.equal(markdown, [
+    '# Highlights from *Python \\*Tricks\\**',
+    '',
+    '2 highlights, in reading order.',
+    '',
+    '## [Page 12 (PDF page 14)](<http://127.0.0.1:8000/?book=abc&page=14>)',
+    '',
+    '> Use \\`\\_\\_slots\\_\\_\\` to \\*save\\* memory',
+    '',
+    '## [Page 38 (PDF page 40)](<http://127.0.0.1:8000/?book=abc&page=40>) · Data \\[Classes\\]',
+    '',
+    '> \\# Not a heading \\> nor a quote',
+    '',
+    '**Note:** Compare with \\[chapter 2\\](http://x).\\',
+    '\\- not a list',
+    '',
+    '1\\. Second paragraph \\<b\\>',
+    '',
+  ].join('\n'));
+});
+
+test('links EPUB highlights to their location and saved block', () => {
+  const markdown = highlightsMarkdown({
+    book: 'An EPUB',
+    pageTitle: page => `location ${page}`,
+    link: (page, block) => `http://127.0.0.1:8000/?book=e&page=${page}${block === undefined ? '' : `&block=${block}`}`,
+    highlights: [
+      { page: 2, block: 3, quote: 'With a block', note: '  ' },
+      { page: 5, quote: 'Without one', note: 'Short note' },
+    ],
+  });
+  assert.match(markdown, /^## \[Location 2\]\(<http:\/\/127\.0\.0\.1:8000\/\?book=e&page=2&block=3>\)$/m);
+  assert.match(markdown, /^## \[Location 5\]\(<http:\/\/127\.0\.0\.1:8000\/\?book=e&page=5>\)$/m);
+  assert.doesNotMatch(markdown.split('## [Location 5]')[0], /Note:/);
+  assert.match(markdown, /^\*\*Note:\*\* Short note$/m);
+  assert.match(markdown, /^2 highlights, in reading order\.$/m);
+});
+
+test('names the download after the book, without characters file systems refuse', () => {
+  assert.equal(highlightsFileName('Python: Tricks / The "Book"'), 'Python Tricks The Book highlights.md');
+  assert.equal(highlightsFileName(' ... '), 'Book highlights.md');
+  assert.equal(highlightsFileName('x'.repeat(200)), `${'x'.repeat(120)} highlights.md`);
+  assert.equal(highlightsFileName('📚'.repeat(120)), `${'📚'.repeat(56)} highlights.md`);
 });

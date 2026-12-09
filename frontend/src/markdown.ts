@@ -70,3 +70,70 @@ export function answerMarkdown(answer: MarkdownAnswer): string {
   }
   return `${lines.join('\n').trimEnd()}\n`;
 }
+
+export type MarkdownHighlights = {
+  /** Book title. */
+  book: string;
+  /** Saved highlights, already in reading order. */
+  highlights: { page: number; block?: number | null; quote: string; note: string }[];
+  /** Names a page or location for readers, such as "page 12 (PDF page 14)" or "location 3". */
+  pageTitle: (page: number) => string;
+  /** The book section a page or location belongs to, if known. */
+  section?: (page: number, block?: number) => string | undefined;
+  /** An address that opens the book at a page or location, and an EPUB block. */
+  link: (page: number, block?: number) => string;
+};
+
+/**
+ * Escape a note that may span lines. Paragraphs stay paragraphs, and single
+ * line breaks become hard breaks, so the note reads as the reader wrote it.
+ */
+function escapeNote(note: string): string[] {
+  return note.trim().split(/\n[ \t]*\n\s*/)
+    .map(paragraph => paragraph.split('\n').map(escapeMarkdown).filter(Boolean).join('\\\n'))
+    .filter(Boolean);
+}
+
+/**
+ * Format a book's highlights: each full quote as a block quote under a
+ * heading that links to its page or location, then its note, if any.
+ */
+export function highlightsMarkdown(book: MarkdownHighlights): string {
+  const count = book.highlights.length;
+  const lines = [
+    `# Highlights from *${escapeMarkdown(book.book)}*`,
+    '',
+    `${count} ${count === 1 ? 'highlight' : 'highlights'}, in reading order.`,
+    '',
+  ];
+  for (const { page, block, quote, note } of book.highlights) {
+    const target = block ?? undefined;
+    const section = book.section?.(page, target);
+    lines.push(
+      `## [${escapeMarkdown(capitalize(book.pageTitle(page)))}](<${book.link(page, target)}>)`
+        + (section ? ` · ${escapeMarkdown(section)}` : ''),
+      '',
+      `> ${escapeMarkdown(quote)}`,
+      '',
+    );
+    const [first, ...rest] = escapeNote(note);
+    if (first) lines.push(`**Note:** ${first}`, '', ...rest.flatMap(paragraph => [paragraph, '']));
+  }
+  return `${lines.join('\n').trimEnd()}\n`;
+}
+
+/** A download name that fits common filesystem limits, including for Unicode titles. */
+export function highlightsFileName(title: string): string {
+  const stem = title.replace(/[\p{Cc}/\\:*?"<>|]+/gu, ' ').replace(/\s+/g, ' ').trim()
+    .replace(/^[ .]+|[ .]+$/g, '');
+  const suffix = ' highlights.md';
+  const encoder = new TextEncoder();
+  let name = '';
+  let bytes = suffix.length;
+  for (const character of Array.from(stem).slice(0, 120)) {
+    bytes += encoder.encode(character).length;
+    if (bytes > 240) break;
+    name += character;
+  }
+  return `${name.trimEnd() || 'Book'}${suffix}`;
+}

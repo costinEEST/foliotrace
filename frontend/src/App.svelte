@@ -4,7 +4,7 @@
   import { answerInChrome, browserAvailability, isGoogleChrome, type BrowserPrompt, type ModelAvailability } from './browser-ai';
   import LibraryDrawer from './LibraryDrawer.svelte';
   import { draftClaims, ndjson } from './answer-stream';
-  import { answerMarkdown } from './markdown';
+  import { answerMarkdown, highlightsFileName, highlightsMarkdown } from './markdown';
   import { historyRelated, relatedPassages, shortExcerpt } from './related-passages';
   import { blockFromId, highlightAnchor, inReadingOrder, MAX_NOTE, MAX_QUOTE, quoteContext, withHighlight, type SavedHighlight } from './highlights';
   import { normalize, type Anchor, type QuoteAnchor } from './text-match';
@@ -923,6 +923,27 @@
     }
   }
 
+  /** Download the open book's highlights and notes as a Markdown file. */
+  function exportHighlights() {
+    if (!book || !highlights.length) return;
+    const text = highlightsMarkdown({
+      book: book.title,
+      highlights,
+      pageTitle: number => pageTitle(number, 'label'),
+      section: (number, block) => sectionOf(number, block)?.title,
+      link: (number, block) => new URL(pageLink(number, block), location.href).href,
+    });
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/markdown;charset=utf-8' }));
+    const fileName = highlightsFileName(book.title);
+    const link = Object.assign(document.createElement('a'), { href: url, download: fileName });
+    document.body.append(link);
+    link.click();
+    link.remove();
+    // Revoked after the click has started the download.
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+    highlightsStatus = `Download requested for ${fileName}.`;
+  }
+
   async function deleteHighlight(entry: SavedHighlight) {
     if (!book || deletingHighlight !== undefined) return;
     const sourceBook = book;
@@ -1600,6 +1621,9 @@
       <section class="highlights" aria-labelledby="highlights-title">
         <h2 id="highlights-title" tabindex="-1">Highlights <span class="count">{highlights.length}</span></h2>
         {#if highlights.length}
+          <button type="button" class="export-highlights" onclick={exportHighlights}>
+            {@render icon('download')}Export highlights as Markdown
+          </button>
           <ul class="highlight-list">
             {#each highlights as entry (entry.id)}
               {@const where = pageName(entry.page)}
