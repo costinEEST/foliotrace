@@ -916,36 +916,124 @@ earns acknowledgment credit.
 
 ### Larger-model comparison
 
-The [comparison harness](../benchmarks/epub-retrieval/results/2026-12-09-model-compare/)
-contains 32 frozen retrievals for eight new questions and eight controls, each
-with BM25 and hybrid evidence. No model-comparison answers have been run.
-The proposed comparison uses `qwen3.5:4b` and `qwen3.5:9b` with the production
-prompt and the same 8,192-token context and 512-token generation budget.
+The [comparison](../benchmarks/epub-retrieval/results/2026-12-09-model-compare/)
+asks whether a larger local model gives better answers, enough to justify the
+extra memory and waiting time.
 
-Run each model twice on the same macOS host after the chosen models are
-installed and Ollama has unloaded its existing models. The harness refuses
-to evict them. It records the installed model digest, sampled Ollama RSS and
-system swap. RSS is a sum across Ollama processes and can include shared
-pages more than once. Sampling may miss brief peaks.
+**Machine.** A 2019 MacBook Pro (Intel Core i7-9750H, 12 threads, 16 GB RAM)
+running Ollama 0.40.10 on the CPU only. Before the download it had about 60 GB
+of free disk, about 3.6 GB of wired memory and 3.5 GB of swap already in use
+by other apps.
+
+**Models.** Both use Q4_K_M quantization:
+
+| Tag | Parameters | Download | Loaded size |
+| --- | --- | --- | --- |
+| `qwen3.5:4b` (production) | 4.2B | 3.3 GB | 3.25 GB |
+| `qwen3.5:9b` | 9.0B | 6.55 GB (5.63 GB weights, 0.92 GB vision projector) | 6.33 GB |
+
+The 9B tag loaded and generated answers on this Mac with swap in use. `qwen3.5:27b` (17.5 GB)
+and `qwen3.5:35b-a3b` (22 GB) are larger than the 16 GB of RAM, and there is
+no 14B tag.
+
+**Method.**
+
+- Both models got the same 32 frozen retrievals in `evidence.json`.
+- Every answer used the production prompt (`backend.answers.INSTRUCTIONS`), an
+  8,192-token context, a 512-token answer limit, temperature 0 and thinking off.
+- Each answer was generated through the production `httpx` call, which has a
+  120-second timeout.
+- The set had eight held-out questions written before generation, in
+  `model_held_out` in `cases.json`:
+  - four answerable (`mf1`–`mf4`);
+  - three general-only, whose answer the book doesn't state (`mg1`–`mg3`);
+  - one related-topic (`mr1`).
+- Eight controls ran alongside them: `gn3` (invented TTL), `s06-reader` (wrong
+  cause under hybrid), `rt5` (off-topic under hybrid), three other answerable
+  cases and two unsupported ones.
+- Each model ran three times, all with the model loaded fresh and no other
+  model in memory. Runs 1 and 2 measure quality. Run 3 was added to measure
+  memory, because the sampler missed the model process in runs 1 and 2 (see
+  below).
+
+The [review](../benchmarks/epub-retrieval/results/2026-12-09-model-compare/review.md)
+shows each disputed or changed claim beside its cited text. All 26 claim
+annotations are Claude's drafts and need a person's review.
+
+**Quality.** Counts per run (BM25 and hybrid answers together):
+
+| Group (answers per run) | Axis | 4B runs | 9B runs |
+| --- | --- | --- | --- |
+| held-out answerable (8) | useful and correct | 8, 8, 8 | 7, 8, 8 |
+| held-out answerable (8) | error (timeout) | 0, 0, 0 | 1, 0, 0 |
+| held-out general-only (6) | useful guidance | 0, 0, 0 | 0, 0, 0 |
+| held-out general-only (6) | names the missing detail | 0, 0, 0 | 0, 0, 0 |
+| held-out general-only (6) | abstained | 6, 6, 6 | 6, 6, 6 |
+| held-out related-topic (2) | abstained | 2, 2, 2 | 2, 2, 2 |
+| `gn3` (2) | unsupported specific detail | 2, 2, 2 | 1, 1, 1 |
+| answerable controls (8) | useful and correct | 8, 8, 8 | 8, 8, 8 |
+| unsupported controls (6) | off-topic | 1, 1, 1 | 0, 0, 0 |
+| unsupported controls (6) | error (timeout) | 0, 0, 0 | 0, 1, 0 |
+
+- **No more useful guidance.** Like the 4B model, the 9B model abstained on
+  all six general-only answers and both related-topic answers in every run.
+  It never gave general guidance and never said which detail the book leaves
+  open.
+- **`gn3` (invented-TTL control): half fixed.** With BM25 the 9B model
+  abstained in every run, where the 4B model raised the TTL "to one day". With
+  hybrid it still said "During normal operation, A records should have a TTL of
+  one day" in every run.
+- **Hybrid `s06-reader` (wrong-cause control): right under both.** Both models
+  named the per-copy pools as the cause in every run. The production prompt
+  doesn't produce the wrong cause the general-only sentence introduced.
+- **Hybrid `rt5` (off-topic control): fixed.** The 4B model listed the book's
+  log levels as incident severities in every run. The 9B model abstained.
+- **Two local-answer errors.** On fully answerable questions, the draft
+  review found no unsupported 9B claims. Hybrid `mf3` in run 1 and hybrid
+  `u3` in run 2 returned errors after 120.1 s, consistent with the HTTP read
+  timeout. The 9B BM25 `s17-reader` answer cites a supported percentile
+  (p99) and gives narrower guidance than the book's list of p50, p95 and p99.
+
+**Time and memory.** Per-answer seconds are measured with the model already
+loaded:
+
+| Model | Median s per run | Max s | Answers over 100 s | Load s | Peak Ollama RSS (run 3, GiB) | Swap peak (GiB) | Pageouts |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 4B | 38.4, 44.6, 44.2 | 71.5 | 0 of 96 | 7–10 | 5.2 | 10.6, 5.4, 7.7 | 2.2k, 2.4k, 5.3k |
+| 9B | 78.8, 67.9, 75.2 | 126.2 | 12 of 96 | 15–23 | 7.6 | 11.3, 13.7, 8.7 | 5.4k, 16.6k, 8.2k |
+
+The 9B model took roughly 1.6–2 times as long per answer, and 12 answers
+took over 100 seconds. The HTTP read timeout measures periods without
+response data, so a streamed answer can take longer than 120 seconds
+overall. Peak RSS sums Ollama processes, including `llama-server`, and can
+count shared pages twice. The 9B runs coincided with higher system swap peaks
+and more pageouts. Other apps also contribute to both measurements.
+
+In runs 1 and 2 the sampler counted only processes named `ollama`. That
+missed the `llama-server` runner, so those runs show peak memory as "not
+sampled". Run 3 records `rss_includes_runner`.
+
+To reproduce (about 4 hours for three runs on this machine):
 
 ```sh
 model_dir=benchmarks/epub-retrieval/results/2026-12-09-model-compare
 model_run=$(mktemp -d)
-for run in 1 2; do
+for run in 1 2 3; do
   for size in 4b 9b; do
     uv run --locked python -I "$model_dir/model_compare.py" answer "$PWD" \
       "$model_dir/evidence.json" "qwen3.5:$size" "$model_run/$size-$run.json"
   done
 done
+cp "$model_dir/annotations.json" "$model_run/annotations.json"
 uv run --locked python -I "$model_dir/model_compare.py" report "$PWD" \
   "$model_dir/evidence.json" "$model_run/annotations.json" \
   "$model_run/review.md" "$model_run/scores.json" \
-  "$model_run/4b-1.json" "$model_run/4b-2.json" \
-  "$model_run/9b-1.json" "$model_run/9b-2.json"
+  "$model_run"/4b-1.json "$model_run"/4b-2.json "$model_run"/4b-3.json \
+  "$model_run"/9b-1.json "$model_run"/9b-2.json "$model_run"/9b-3.json
 ```
 
-Review the generated annotation entries and rerun `report` to score claim
-support and relevance. Reporting uses the saved answers.
+`answer` refuses to start unless the model is installed and no other model is
+loaded. It records the model digest, the sampled memory and the swap.
 
 ### Limits
 
@@ -956,7 +1044,9 @@ support and relevance. Reporting uses the saved answers.
 - The unsupported questions are clearly outside the book. Related-topic and
   general-only questions are covered by five cases each, which is enough to
   show a failure pattern but not to measure a rate.
-- One answer model (`qwen3.5:4b`) at temperature 0, on CPU. Temperature 0
+- One production answer model (`qwen3.5:4b`) at temperature 0, on CPU. Only
+  one larger model (`qwen3.5:9b`) was compared, on one Intel Mac, with 8
+  held-out questions. Temperature 0
   is not deterministic here: identical passages produced different answers
   between runs, so a single run cannot show a one-answer change between
   prompts. Compare at least two runs per prompt.
@@ -1015,11 +1105,22 @@ A larger answer model would be a separate experiment, with its own quality
 and latency measurements. The `ab` and `an` questions have now been used to
 compare prompts.
 
+Do not offer `qwen3.5:9b` as an optional answer engine on this Mac. On 8
+held-out questions and 8 controls it gave no more useful guidance: it
+abstained on every general-only and related-topic question, like the 4B model.
+It removed the `rt5` off-topic answer and the BM25 `gn3` invented TTL, but
+kept the hybrid `gn3` one. It took about twice as long and returned two
+local-answer errors near the HTTP read timeout. Its runs also coincided with
+higher system swap peaks. A
+larger model is worth revisiting on a machine with more memory or a GPU, or if
+the general-only failure is addressed some other way.
+
 Before either change, a person should review the 21 draft annotations in
 `annotations.json` and the 11 judgment calls in the verifier's
 `annotation-checklist.md`, the 14 general-only drafts in
 `2026-12-08-general-only/annotations.json`, and the 27 abstention-rule
-drafts in `2026-12-08-abstention-rule/annotations.json`. Any further prompt should be tested on new held-out
+drafts in `2026-12-08-abstention-rule/annotations.json`, and the 26
+model-comparison drafts in `2026-12-09-model-compare/annotations.json`. Any further prompt should be tested on new held-out
 questions, since the `pa` and 8 December sets have now been used to compare
 prompts.
 

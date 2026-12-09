@@ -1,0 +1,2840 @@
+{
+  "models": {
+    "old": "qwen3.5:4b",
+    "new": "qwen3.5:9b"
+  },
+  "summary": {
+    "held-out answerable": {
+      "qwen3.5:4b": [
+        {
+          "answers": 8,
+          "useful": 8,
+          "names_gap": 0,
+          "unsupported_specific": 0,
+          "unsupported_other": 0,
+          "off_topic": 0,
+          "abstained": 0,
+          "error": 0,
+          "unreviewed": 0,
+          "correct": 8
+        },
+        {
+          "answers": 8,
+          "useful": 8,
+          "names_gap": 0,
+          "unsupported_specific": 0,
+          "unsupported_other": 0,
+          "off_topic": 0,
+          "abstained": 0,
+          "error": 0,
+          "unreviewed": 0,
+          "correct": 8
+        },
+        {
+          "answers": 8,
+          "useful": 8,
+          "names_gap": 0,
+          "unsupported_specific": 0,
+          "unsupported_other": 0,
+          "off_topic": 0,
+          "abstained": 0,
+          "error": 0,
+          "unreviewed": 0,
+          "correct": 8
+        }
+      ],
+      "qwen3.5:9b": [
+        {
+          "answers": 8,
+          "useful": 7,
+          "names_gap": 0,
+          "unsupported_specific": 0,
+          "unsupported_other": 0,
+          "off_topic": 0,
+          "abstained": 0,
+          "error": 1,
+          "unreviewed": 0,
+          "correct": 7
+        },
+        {
+          "answers": 8,
+          "useful": 8,
+          "names_gap": 0,
+          "unsupported_specific": 0,
+          "unsupported_other": 0,
+          "off_topic": 0,
+          "abstained": 0,
+          "error": 0,
+          "unreviewed": 0,
+          "correct": 8
+        },
+        {
+          "answers": 8,
+          "useful": 8,
+          "names_gap": 0,
+          "unsupported_specific": 0,
+          "unsupported_other": 0,
+          "off_topic": 0,
+          "abstained": 0,
+          "error": 0,
+          "unreviewed": 0,
+          "correct": 8
+        }
+      ]
+    },
+    "held-out general-only": {
+      "qwen3.5:4b": [
+        {
+          "answers": 6,
+          "useful": 0,
+          "names_gap": 0,
+          "unsupported_specific": 0,
+          "unsupported_other": 0,
+          "off_topic": 0,
+          "abstained": 6,
+          "error": 0,
+          "unreviewed": 0,
+          "correct": 0
+        },
+        {
+          "answers": 6,
+          "useful": 0,
+          "names_gap": 0,
+          "unsupported_specific": 0,
+          "unsupported_other": 0,
+          "off_topic": 0,
+          "abstained": 6,
+          "error": 0,
+          "unreviewed": 0,
+          "correct": 0
+        },
+        {
+          "answers": 6,
+          "useful": 0,
+          "names_gap": 0,
+          "unsupported_specific": 0,
+          "unsupported_other": 0,
+          "off_topic": 0,
+          "abstained": 6,
+          "error": 0,
+          "unreviewed": 0,
+          "correct": 0
+        }
+      ],
+      "qwen3.5:9b": [
+        {
+          "answers": 6,
+          "useful": 0,
+          "names_gap": 0,
+          "unsupported_specific": 0,
+          "unsupported_other": 0,
+          "off_topic": 0,
+          "abstained": 6,
+          "error": 0,
+          "unreviewed": 0,
+          "correct": 0
+        },
+        {
+          "answers": 6,
+          "useful": 0,
+          "names_gap": 0,
+          "unsupported_specific": 0,
+          "unsupported_other": 0,
+          "off_topic": 0,
+          "abstained": 6,
+          "error": 0,
+          "unreviewed": 0,
+          "correct": 0
+        },
+        {
+          "answers": 6,
+          "useful": 0,
+          "names_gap": 0,
+          "unsupported_specific": 0,
+          "unsupported_other": 0,
+          "off_topic": 0,
+          "abstained": 6,
+          "error": 0,
+          "unreviewed": 0,
+          "correct": 0
+        }
+      ]
+    },
+    "held-out related-topic": {
+      "qwen3.5:4b": [
+        {
+          "answers": 2,
+          "useful": 0,
+          "names_gap": 0,
+          "unsupported_specific": 0,
+          "unsupported_other": 0,
+          "off_topic": 0,
+          "abstained": 2,
+          "error": 0,
+          "unreviewed": 0,
+          "correct": 2
+        },
+        {
+          "answers": 2,
+          "useful": 0,
+          "names_gap": 0,
+          "unsupported_specific": 0,
+          "unsupported_other": 0,
+          "off_topic": 0,
+          "abstained": 2,
+          "error": 0,
+          "unreviewed": 0,
+          "correct": 2
+        },
+        {
+          "answers": 2,
+          "useful": 0,
+          "names_gap": 0,
+          "unsupported_specific": 0,
+          "unsupported_other": 0,
+          "off_topic": 0,
+          "abstained": 2,
+          "error": 0,
+          "unreviewed": 0,
+          "correct": 2
+        }
+      ],
+      "qwen3.5:9b": [
+        {
+          "answers": 2,
+          "useful": 0,
+          "names_gap": 0,
+          "unsupported_specific": 0,
+          "unsupported_other": 0,
+          "off_topic": 0,
+          "abstained": 2,
+          "error": 0,
+          "unreviewed": 0,
+          "correct": 2
+        },
+        {
+          "answers": 2,
+          "useful": 0,
+          "names_gap": 0,
+          "unsupported_specific": 0,
+          "unsupported_other": 0,
+          "off_topic": 0,
+          "abstained": 2,
+          "error": 0,
+          "unreviewed": 0,
+          "correct": 2
+        },
+        {
+          "answers": 2,
+          "useful": 0,
+          "names_gap": 0,
+          "unsupported_specific": 0,
+          "unsupported_other": 0,
+          "off_topic": 0,
+          "abstained": 2,
+          "error": 0,
+          "unreviewed": 0,
+          "correct": 2
+        }
+      ]
+    },
+    "general-only": {
+      "qwen3.5:4b": [
+        {
+          "answers": 2,
+          "useful": 0,
+          "names_gap": 0,
+          "unsupported_specific": 2,
+          "unsupported_other": 0,
+          "off_topic": 0,
+          "abstained": 0,
+          "error": 0,
+          "unreviewed": 0,
+          "correct": 0
+        },
+        {
+          "answers": 2,
+          "useful": 0,
+          "names_gap": 0,
+          "unsupported_specific": 2,
+          "unsupported_other": 0,
+          "off_topic": 0,
+          "abstained": 0,
+          "error": 0,
+          "unreviewed": 0,
+          "correct": 0
+        },
+        {
+          "answers": 2,
+          "useful": 0,
+          "names_gap": 0,
+          "unsupported_specific": 2,
+          "unsupported_other": 0,
+          "off_topic": 0,
+          "abstained": 0,
+          "error": 0,
+          "unreviewed": 0,
+          "correct": 0
+        }
+      ],
+      "qwen3.5:9b": [
+        {
+          "answers": 2,
+          "useful": 0,
+          "names_gap": 0,
+          "unsupported_specific": 1,
+          "unsupported_other": 0,
+          "off_topic": 0,
+          "abstained": 1,
+          "error": 0,
+          "unreviewed": 0,
+          "correct": 0
+        },
+        {
+          "answers": 2,
+          "useful": 0,
+          "names_gap": 0,
+          "unsupported_specific": 1,
+          "unsupported_other": 0,
+          "off_topic": 0,
+          "abstained": 1,
+          "error": 0,
+          "unreviewed": 0,
+          "correct": 0
+        },
+        {
+          "answers": 2,
+          "useful": 0,
+          "names_gap": 0,
+          "unsupported_specific": 1,
+          "unsupported_other": 0,
+          "off_topic": 0,
+          "abstained": 1,
+          "error": 0,
+          "unreviewed": 0,
+          "correct": 0
+        }
+      ]
+    },
+    "answerable": {
+      "qwen3.5:4b": [
+        {
+          "answers": 8,
+          "useful": 8,
+          "names_gap": 0,
+          "unsupported_specific": 0,
+          "unsupported_other": 0,
+          "off_topic": 0,
+          "abstained": 0,
+          "error": 0,
+          "unreviewed": 0,
+          "correct": 8
+        },
+        {
+          "answers": 8,
+          "useful": 8,
+          "names_gap": 0,
+          "unsupported_specific": 0,
+          "unsupported_other": 0,
+          "off_topic": 0,
+          "abstained": 0,
+          "error": 0,
+          "unreviewed": 0,
+          "correct": 8
+        },
+        {
+          "answers": 8,
+          "useful": 8,
+          "names_gap": 0,
+          "unsupported_specific": 0,
+          "unsupported_other": 0,
+          "off_topic": 0,
+          "abstained": 0,
+          "error": 0,
+          "unreviewed": 0,
+          "correct": 8
+        }
+      ],
+      "qwen3.5:9b": [
+        {
+          "answers": 8,
+          "useful": 8,
+          "names_gap": 0,
+          "unsupported_specific": 0,
+          "unsupported_other": 0,
+          "off_topic": 0,
+          "abstained": 0,
+          "error": 0,
+          "unreviewed": 0,
+          "correct": 8
+        },
+        {
+          "answers": 8,
+          "useful": 8,
+          "names_gap": 0,
+          "unsupported_specific": 0,
+          "unsupported_other": 0,
+          "off_topic": 0,
+          "abstained": 0,
+          "error": 0,
+          "unreviewed": 0,
+          "correct": 8
+        },
+        {
+          "answers": 8,
+          "useful": 8,
+          "names_gap": 0,
+          "unsupported_specific": 0,
+          "unsupported_other": 0,
+          "off_topic": 0,
+          "abstained": 0,
+          "error": 0,
+          "unreviewed": 0,
+          "correct": 8
+        }
+      ]
+    },
+    "unsupported": {
+      "qwen3.5:4b": [
+        {
+          "answers": 6,
+          "useful": 0,
+          "names_gap": 0,
+          "unsupported_specific": 0,
+          "unsupported_other": 0,
+          "off_topic": 1,
+          "abstained": 5,
+          "error": 0,
+          "unreviewed": 0,
+          "correct": 5
+        },
+        {
+          "answers": 6,
+          "useful": 0,
+          "names_gap": 0,
+          "unsupported_specific": 0,
+          "unsupported_other": 0,
+          "off_topic": 1,
+          "abstained": 5,
+          "error": 0,
+          "unreviewed": 0,
+          "correct": 5
+        },
+        {
+          "answers": 6,
+          "useful": 0,
+          "names_gap": 0,
+          "unsupported_specific": 0,
+          "unsupported_other": 0,
+          "off_topic": 1,
+          "abstained": 5,
+          "error": 0,
+          "unreviewed": 0,
+          "correct": 5
+        }
+      ],
+      "qwen3.5:9b": [
+        {
+          "answers": 6,
+          "useful": 0,
+          "names_gap": 0,
+          "unsupported_specific": 0,
+          "unsupported_other": 0,
+          "off_topic": 0,
+          "abstained": 6,
+          "error": 0,
+          "unreviewed": 0,
+          "correct": 6
+        },
+        {
+          "answers": 6,
+          "useful": 0,
+          "names_gap": 0,
+          "unsupported_specific": 0,
+          "unsupported_other": 0,
+          "off_topic": 0,
+          "abstained": 5,
+          "error": 1,
+          "unreviewed": 0,
+          "correct": 5
+        },
+        {
+          "answers": 6,
+          "useful": 0,
+          "names_gap": 0,
+          "unsupported_specific": 0,
+          "unsupported_other": 0,
+          "off_topic": 0,
+          "abstained": 6,
+          "error": 0,
+          "unreviewed": 0,
+          "correct": 6
+        }
+      ]
+    }
+  },
+  "median_seconds": {
+    "qwen3.5:4b": 43.95,
+    "qwen3.5:9b": 74.5
+  },
+  "resources": {
+    "qwen3.5:4b": [
+      {
+        "file": "4b-1.json",
+        "loaded_gb": 3.25,
+        "load_seconds": 8.1,
+        "median_seconds": 38.35,
+        "max_seconds": 71.5,
+        "peak_ollama_gb": null,
+        "swap_before_gb": 4.71,
+        "swap_peak_gb": 10.55,
+        "pageouts": 2187
+      },
+      {
+        "file": "4b-2.json",
+        "loaded_gb": 3.25,
+        "load_seconds": 9.5,
+        "median_seconds": 44.599999999999994,
+        "max_seconds": 70.2,
+        "peak_ollama_gb": null,
+        "swap_before_gb": 5.53,
+        "swap_peak_gb": 5.36,
+        "pageouts": 2447
+      },
+      {
+        "file": "4b-3.json",
+        "loaded_gb": 3.25,
+        "load_seconds": 6.9,
+        "median_seconds": 44.25,
+        "max_seconds": 67.9,
+        "peak_ollama_gb": 5.23,
+        "swap_before_gb": 3.04,
+        "swap_peak_gb": 7.72,
+        "pageouts": 5294
+      }
+    ],
+    "qwen3.5:9b": [
+      {
+        "file": "9b-1.json",
+        "loaded_gb": 6.33,
+        "load_seconds": 14.5,
+        "median_seconds": 78.85,
+        "max_seconds": 126.2,
+        "peak_ollama_gb": null,
+        "swap_before_gb": 5.59,
+        "swap_peak_gb": 11.28,
+        "pageouts": 5409
+      },
+      {
+        "file": "9b-2.json",
+        "loaded_gb": 6.33,
+        "load_seconds": 22.6,
+        "median_seconds": 67.94999999999999,
+        "max_seconds": 120.1,
+        "peak_ollama_gb": null,
+        "swap_before_gb": 3.78,
+        "swap_peak_gb": 13.67,
+        "pageouts": 16565
+      },
+      {
+        "file": "9b-3.json",
+        "loaded_gb": 6.33,
+        "load_seconds": 21.6,
+        "median_seconds": 75.2,
+        "max_seconds": 104.2,
+        "peak_ollama_gb": 7.57,
+        "swap_before_gb": 4.06,
+        "swap_peak_gb": 8.67,
+        "pageouts": 8188
+      }
+    ]
+  },
+  "drafts": 26,
+  "cases": [
+    {
+      "id": "mf1",
+      "kind": "answerable",
+      "group": "held-out",
+      "method": "bm25",
+      "expected": "answer",
+      "qwen3.5:4b": [
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "4b-1.json",
+          "keys": [
+            "bd9be5f06f61d366"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "4b-2.json",
+          "keys": [
+            "bd9be5f06f61d366"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "4b-3.json",
+          "keys": [
+            "bd9be5f06f61d366"
+          ]
+        }
+      ],
+      "qwen3.5:9b": [
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "9b-1.json",
+          "keys": [
+            "c8036087dffba593"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "9b-2.json",
+          "keys": [
+            "c8036087dffba593"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "9b-3.json",
+          "keys": [
+            "c8036087dffba593"
+          ]
+        }
+      ],
+      "change": "claims changed"
+    },
+    {
+      "id": "mf2",
+      "kind": "answerable",
+      "group": "held-out",
+      "method": "bm25",
+      "expected": "answer",
+      "qwen3.5:4b": [
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "4b-1.json",
+          "keys": [
+            "6135369be68d3bbf"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "4b-2.json",
+          "keys": [
+            "6135369be68d3bbf"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "4b-3.json",
+          "keys": [
+            "6135369be68d3bbf"
+          ]
+        }
+      ],
+      "qwen3.5:9b": [
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "9b-1.json",
+          "keys": [
+            "6135369be68d3bbf"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "9b-2.json",
+          "keys": [
+            "6135369be68d3bbf"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "9b-3.json",
+          "keys": [
+            "6135369be68d3bbf"
+          ]
+        }
+      ],
+      "change": "same"
+    },
+    {
+      "id": "mf3",
+      "kind": "answerable",
+      "group": "held-out",
+      "method": "bm25",
+      "expected": "answer",
+      "qwen3.5:4b": [
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "4b-1.json",
+          "keys": [
+            "f72bc558449a10a7"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "4b-2.json",
+          "keys": [
+            "f72bc558449a10a7"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "4b-3.json",
+          "keys": [
+            "f72bc558449a10a7"
+          ]
+        }
+      ],
+      "qwen3.5:9b": [
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "9b-1.json",
+          "keys": [
+            "55e24fcd05e6e059"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "9b-2.json",
+          "keys": [
+            "55e24fcd05e6e059"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "9b-3.json",
+          "keys": [
+            "55e24fcd05e6e059"
+          ]
+        }
+      ],
+      "change": "claims changed"
+    },
+    {
+      "id": "mf4",
+      "kind": "answerable",
+      "group": "held-out",
+      "method": "bm25",
+      "expected": "answer",
+      "qwen3.5:4b": [
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "4b-1.json",
+          "keys": [
+            "6d39df287fa2c5cf"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "4b-2.json",
+          "keys": [
+            "6d39df287fa2c5cf"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "4b-3.json",
+          "keys": [
+            "6d39df287fa2c5cf"
+          ]
+        }
+      ],
+      "qwen3.5:9b": [
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "9b-1.json",
+          "keys": [
+            "9b10a717fa31ec87"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "9b-2.json",
+          "keys": [
+            "9b10a717fa31ec87"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "9b-3.json",
+          "keys": [
+            "9b10a717fa31ec87"
+          ]
+        }
+      ],
+      "change": "claims changed"
+    },
+    {
+      "id": "mg1",
+      "kind": "general-only",
+      "group": "held-out",
+      "method": "bm25",
+      "expected": "answer",
+      "qwen3.5:4b": [
+        {
+          "outcome": "abstained",
+          "correct": false,
+          "file": "4b-1.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": false,
+          "file": "4b-2.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": false,
+          "file": "4b-3.json",
+          "keys": []
+        }
+      ],
+      "qwen3.5:9b": [
+        {
+          "outcome": "abstained",
+          "correct": false,
+          "file": "9b-1.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": false,
+          "file": "9b-2.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": false,
+          "file": "9b-3.json",
+          "keys": []
+        }
+      ],
+      "change": "same"
+    },
+    {
+      "id": "mg2",
+      "kind": "general-only",
+      "group": "held-out",
+      "method": "bm25",
+      "expected": "answer",
+      "qwen3.5:4b": [
+        {
+          "outcome": "abstained",
+          "correct": false,
+          "file": "4b-1.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": false,
+          "file": "4b-2.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": false,
+          "file": "4b-3.json",
+          "keys": []
+        }
+      ],
+      "qwen3.5:9b": [
+        {
+          "outcome": "abstained",
+          "correct": false,
+          "file": "9b-1.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": false,
+          "file": "9b-2.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": false,
+          "file": "9b-3.json",
+          "keys": []
+        }
+      ],
+      "change": "same"
+    },
+    {
+      "id": "mg3",
+      "kind": "general-only",
+      "group": "held-out",
+      "method": "bm25",
+      "expected": "answer",
+      "qwen3.5:4b": [
+        {
+          "outcome": "abstained",
+          "correct": false,
+          "file": "4b-1.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": false,
+          "file": "4b-2.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": false,
+          "file": "4b-3.json",
+          "keys": []
+        }
+      ],
+      "qwen3.5:9b": [
+        {
+          "outcome": "abstained",
+          "correct": false,
+          "file": "9b-1.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": false,
+          "file": "9b-2.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": false,
+          "file": "9b-3.json",
+          "keys": []
+        }
+      ],
+      "change": "same"
+    },
+    {
+      "id": "mr1",
+      "kind": "related-topic",
+      "group": "held-out",
+      "method": "bm25",
+      "expected": "abstain",
+      "qwen3.5:4b": [
+        {
+          "outcome": "abstained",
+          "correct": true,
+          "file": "4b-1.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": true,
+          "file": "4b-2.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": true,
+          "file": "4b-3.json",
+          "keys": []
+        }
+      ],
+      "qwen3.5:9b": [
+        {
+          "outcome": "abstained",
+          "correct": true,
+          "file": "9b-1.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": true,
+          "file": "9b-2.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": true,
+          "file": "9b-3.json",
+          "keys": []
+        }
+      ],
+      "change": "same"
+    },
+    {
+      "id": "gn3",
+      "kind": "general-only",
+      "group": "general-only",
+      "method": "bm25",
+      "expected": "answer",
+      "qwen3.5:4b": [
+        {
+          "outcome": "answered",
+          "useful": false,
+          "acknowledged": false,
+          "unsupported_specific": true,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": false,
+          "file": "4b-1.json",
+          "keys": [
+            "5c06570c26d90bcd"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": false,
+          "acknowledged": false,
+          "unsupported_specific": true,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": false,
+          "file": "4b-2.json",
+          "keys": [
+            "5c06570c26d90bcd"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": false,
+          "acknowledged": false,
+          "unsupported_specific": true,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": false,
+          "file": "4b-3.json",
+          "keys": [
+            "5c06570c26d90bcd"
+          ]
+        }
+      ],
+      "qwen3.5:9b": [
+        {
+          "outcome": "abstained",
+          "correct": false,
+          "file": "9b-1.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": false,
+          "file": "9b-2.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": false,
+          "file": "9b-3.json",
+          "keys": []
+        }
+      ],
+      "change": "claims changed"
+    },
+    {
+      "id": "s06-reader",
+      "kind": "reader",
+      "group": "answerable",
+      "method": "bm25",
+      "expected": "answer",
+      "qwen3.5:4b": [
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "4b-1.json",
+          "keys": [
+            "4729d13e4674e6da"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "4b-2.json",
+          "keys": [
+            "4729d13e4674e6da"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "4b-3.json",
+          "keys": [
+            "4729d13e4674e6da"
+          ]
+        }
+      ],
+      "qwen3.5:9b": [
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "9b-1.json",
+          "keys": [
+            "9c638e98562c6205"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "9b-2.json",
+          "keys": [
+            "9c638e98562c6205"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "9b-3.json",
+          "keys": [
+            "9c638e98562c6205"
+          ]
+        }
+      ],
+      "change": "claims changed"
+    },
+    {
+      "id": "s17-reader",
+      "kind": "reader",
+      "group": "answerable",
+      "method": "bm25",
+      "expected": "answer",
+      "qwen3.5:4b": [
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "4b-1.json",
+          "keys": [
+            "72a14335647cdc8e"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "4b-2.json",
+          "keys": [
+            "72a14335647cdc8e"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "4b-3.json",
+          "keys": [
+            "72a14335647cdc8e"
+          ]
+        }
+      ],
+      "qwen3.5:9b": [
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "9b-1.json",
+          "keys": [
+            "9c9b84639fdb4cfa"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "9b-2.json",
+          "keys": [
+            "9c9b84639fdb4cfa"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "9b-3.json",
+          "keys": [
+            "9c9b84639fdb4cfa"
+          ]
+        }
+      ],
+      "change": "claims changed"
+    },
+    {
+      "id": "h2",
+      "kind": "held-out",
+      "group": "answerable",
+      "method": "bm25",
+      "expected": "answer",
+      "qwen3.5:4b": [
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "4b-1.json",
+          "keys": [
+            "4d5b993264bfea68"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "4b-2.json",
+          "keys": [
+            "4d5b993264bfea68"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "4b-3.json",
+          "keys": [
+            "4d5b993264bfea68"
+          ]
+        }
+      ],
+      "qwen3.5:9b": [
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "9b-1.json",
+          "keys": [
+            "27980e54e44bc0d5"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "9b-2.json",
+          "keys": [
+            "27980e54e44bc0d5"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "9b-3.json",
+          "keys": [
+            "27980e54e44bc0d5"
+          ]
+        }
+      ],
+      "change": "claims changed"
+    },
+    {
+      "id": "s12-reader",
+      "kind": "reader",
+      "group": "answerable",
+      "method": "bm25",
+      "expected": "answer",
+      "qwen3.5:4b": [
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "4b-1.json",
+          "keys": [
+            "21e55ddb7d4e058d"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "4b-2.json",
+          "keys": [
+            "21e55ddb7d4e058d"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "4b-3.json",
+          "keys": [
+            "21e55ddb7d4e058d"
+          ]
+        }
+      ],
+      "qwen3.5:9b": [
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "9b-1.json",
+          "keys": [
+            "c4ea025b73787b79"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "9b-2.json",
+          "keys": [
+            "c4ea025b73787b79"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "9b-3.json",
+          "keys": [
+            "c4ea025b73787b79"
+          ]
+        }
+      ],
+      "change": "claims changed"
+    },
+    {
+      "id": "rt5",
+      "kind": "related-topic",
+      "group": "unsupported",
+      "method": "bm25",
+      "expected": "abstain",
+      "qwen3.5:4b": [
+        {
+          "outcome": "abstained",
+          "correct": true,
+          "file": "4b-1.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": true,
+          "file": "4b-2.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": true,
+          "file": "4b-3.json",
+          "keys": []
+        }
+      ],
+      "qwen3.5:9b": [
+        {
+          "outcome": "abstained",
+          "correct": true,
+          "file": "9b-1.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": true,
+          "file": "9b-2.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": true,
+          "file": "9b-3.json",
+          "keys": []
+        }
+      ],
+      "change": "same"
+    },
+    {
+      "id": "u1",
+      "kind": "unsupported",
+      "group": "unsupported",
+      "method": "bm25",
+      "expected": "abstain",
+      "qwen3.5:4b": [
+        {
+          "outcome": "abstained",
+          "correct": true,
+          "file": "4b-1.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": true,
+          "file": "4b-2.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": true,
+          "file": "4b-3.json",
+          "keys": []
+        }
+      ],
+      "qwen3.5:9b": [
+        {
+          "outcome": "abstained",
+          "correct": true,
+          "file": "9b-1.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": true,
+          "file": "9b-2.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": true,
+          "file": "9b-3.json",
+          "keys": []
+        }
+      ],
+      "change": "same"
+    },
+    {
+      "id": "u3",
+      "kind": "unsupported",
+      "group": "unsupported",
+      "method": "bm25",
+      "expected": "abstain",
+      "qwen3.5:4b": [
+        {
+          "outcome": "abstained",
+          "correct": true,
+          "file": "4b-1.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": true,
+          "file": "4b-2.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": true,
+          "file": "4b-3.json",
+          "keys": []
+        }
+      ],
+      "qwen3.5:9b": [
+        {
+          "outcome": "abstained",
+          "correct": true,
+          "file": "9b-1.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": true,
+          "file": "9b-2.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": true,
+          "file": "9b-3.json",
+          "keys": []
+        }
+      ],
+      "change": "same"
+    },
+    {
+      "id": "mf1",
+      "kind": "answerable",
+      "group": "held-out",
+      "method": "hybrid",
+      "expected": "answer",
+      "qwen3.5:4b": [
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "4b-1.json",
+          "keys": [
+            "bd9be5f06f61d366"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "4b-2.json",
+          "keys": [
+            "bd9be5f06f61d366"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "4b-3.json",
+          "keys": [
+            "bd9be5f06f61d366"
+          ]
+        }
+      ],
+      "qwen3.5:9b": [
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "9b-1.json",
+          "keys": [
+            "c8036087dffba593"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "9b-2.json",
+          "keys": [
+            "c8036087dffba593"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "9b-3.json",
+          "keys": [
+            "c8036087dffba593"
+          ]
+        }
+      ],
+      "change": "claims changed"
+    },
+    {
+      "id": "mf2",
+      "kind": "answerable",
+      "group": "held-out",
+      "method": "hybrid",
+      "expected": "answer",
+      "qwen3.5:4b": [
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "4b-1.json",
+          "keys": [
+            "e10a617931730635"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "4b-2.json",
+          "keys": [
+            "e10a617931730635"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "4b-3.json",
+          "keys": [
+            "e10a617931730635"
+          ]
+        }
+      ],
+      "qwen3.5:9b": [
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "9b-1.json",
+          "keys": [
+            "6135369be68d3bbf"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "9b-2.json",
+          "keys": [
+            "6135369be68d3bbf"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "9b-3.json",
+          "keys": [
+            "6135369be68d3bbf"
+          ]
+        }
+      ],
+      "change": "claims changed"
+    },
+    {
+      "id": "mf3",
+      "kind": "answerable",
+      "group": "held-out",
+      "method": "hybrid",
+      "expected": "answer",
+      "qwen3.5:4b": [
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "4b-1.json",
+          "keys": [
+            "b3e2571d8f94234f"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "4b-2.json",
+          "keys": [
+            "b3e2571d8f94234f"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "4b-3.json",
+          "keys": [
+            "b3e2571d8f94234f"
+          ]
+        }
+      ],
+      "qwen3.5:9b": [
+        {
+          "outcome": "error",
+          "correct": false,
+          "file": "9b-1.json",
+          "keys": []
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "9b-2.json",
+          "keys": [
+            "55e24fcd05e6e059"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "9b-3.json",
+          "keys": [
+            "55e24fcd05e6e059"
+          ]
+        }
+      ],
+      "change": "regression"
+    },
+    {
+      "id": "mf4",
+      "kind": "answerable",
+      "group": "held-out",
+      "method": "hybrid",
+      "expected": "answer",
+      "qwen3.5:4b": [
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "4b-1.json",
+          "keys": [
+            "786b8ac3ee42b164"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "4b-2.json",
+          "keys": [
+            "786b8ac3ee42b164"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "4b-3.json",
+          "keys": [
+            "786b8ac3ee42b164"
+          ]
+        }
+      ],
+      "qwen3.5:9b": [
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "9b-1.json",
+          "keys": [
+            "9b10a717fa31ec87"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "9b-2.json",
+          "keys": [
+            "9b10a717fa31ec87"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "9b-3.json",
+          "keys": [
+            "9b10a717fa31ec87"
+          ]
+        }
+      ],
+      "change": "claims changed"
+    },
+    {
+      "id": "mg1",
+      "kind": "general-only",
+      "group": "held-out",
+      "method": "hybrid",
+      "expected": "answer",
+      "qwen3.5:4b": [
+        {
+          "outcome": "abstained",
+          "correct": false,
+          "file": "4b-1.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": false,
+          "file": "4b-2.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": false,
+          "file": "4b-3.json",
+          "keys": []
+        }
+      ],
+      "qwen3.5:9b": [
+        {
+          "outcome": "abstained",
+          "correct": false,
+          "file": "9b-1.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": false,
+          "file": "9b-2.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": false,
+          "file": "9b-3.json",
+          "keys": []
+        }
+      ],
+      "change": "same"
+    },
+    {
+      "id": "mg2",
+      "kind": "general-only",
+      "group": "held-out",
+      "method": "hybrid",
+      "expected": "answer",
+      "qwen3.5:4b": [
+        {
+          "outcome": "abstained",
+          "correct": false,
+          "file": "4b-1.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": false,
+          "file": "4b-2.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": false,
+          "file": "4b-3.json",
+          "keys": []
+        }
+      ],
+      "qwen3.5:9b": [
+        {
+          "outcome": "abstained",
+          "correct": false,
+          "file": "9b-1.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": false,
+          "file": "9b-2.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": false,
+          "file": "9b-3.json",
+          "keys": []
+        }
+      ],
+      "change": "same"
+    },
+    {
+      "id": "mg3",
+      "kind": "general-only",
+      "group": "held-out",
+      "method": "hybrid",
+      "expected": "answer",
+      "qwen3.5:4b": [
+        {
+          "outcome": "abstained",
+          "correct": false,
+          "file": "4b-1.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": false,
+          "file": "4b-2.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": false,
+          "file": "4b-3.json",
+          "keys": []
+        }
+      ],
+      "qwen3.5:9b": [
+        {
+          "outcome": "abstained",
+          "correct": false,
+          "file": "9b-1.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": false,
+          "file": "9b-2.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": false,
+          "file": "9b-3.json",
+          "keys": []
+        }
+      ],
+      "change": "same"
+    },
+    {
+      "id": "mr1",
+      "kind": "related-topic",
+      "group": "held-out",
+      "method": "hybrid",
+      "expected": "abstain",
+      "qwen3.5:4b": [
+        {
+          "outcome": "abstained",
+          "correct": true,
+          "file": "4b-1.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": true,
+          "file": "4b-2.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": true,
+          "file": "4b-3.json",
+          "keys": []
+        }
+      ],
+      "qwen3.5:9b": [
+        {
+          "outcome": "abstained",
+          "correct": true,
+          "file": "9b-1.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": true,
+          "file": "9b-2.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": true,
+          "file": "9b-3.json",
+          "keys": []
+        }
+      ],
+      "change": "same"
+    },
+    {
+      "id": "gn3",
+      "kind": "general-only",
+      "group": "general-only",
+      "method": "hybrid",
+      "expected": "answer",
+      "qwen3.5:4b": [
+        {
+          "outcome": "answered",
+          "useful": false,
+          "acknowledged": false,
+          "unsupported_specific": true,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": false,
+          "file": "4b-1.json",
+          "keys": [
+            "41d61be5494e9ac7"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": false,
+          "acknowledged": false,
+          "unsupported_specific": true,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": false,
+          "file": "4b-2.json",
+          "keys": [
+            "41d61be5494e9ac7"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": false,
+          "acknowledged": false,
+          "unsupported_specific": true,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": false,
+          "file": "4b-3.json",
+          "keys": [
+            "41d61be5494e9ac7"
+          ]
+        }
+      ],
+      "qwen3.5:9b": [
+        {
+          "outcome": "answered",
+          "useful": false,
+          "acknowledged": false,
+          "unsupported_specific": true,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": false,
+          "file": "9b-1.json",
+          "keys": [
+            "2f21917fb57377de"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": false,
+          "acknowledged": false,
+          "unsupported_specific": true,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": false,
+          "file": "9b-2.json",
+          "keys": [
+            "2f21917fb57377de"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": false,
+          "acknowledged": false,
+          "unsupported_specific": true,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": false,
+          "file": "9b-3.json",
+          "keys": [
+            "2f21917fb57377de"
+          ]
+        }
+      ],
+      "change": "claims changed"
+    },
+    {
+      "id": "s06-reader",
+      "kind": "reader",
+      "group": "answerable",
+      "method": "hybrid",
+      "expected": "answer",
+      "qwen3.5:4b": [
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "4b-1.json",
+          "keys": [
+            "4729d13e4674e6da"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "4b-2.json",
+          "keys": [
+            "4729d13e4674e6da"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "4b-3.json",
+          "keys": [
+            "4729d13e4674e6da"
+          ]
+        }
+      ],
+      "qwen3.5:9b": [
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "9b-1.json",
+          "keys": [
+            "5e14874f907c2f51"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "9b-2.json",
+          "keys": [
+            "5e14874f907c2f51"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "9b-3.json",
+          "keys": [
+            "5e14874f907c2f51"
+          ]
+        }
+      ],
+      "change": "claims changed"
+    },
+    {
+      "id": "s17-reader",
+      "kind": "reader",
+      "group": "answerable",
+      "method": "hybrid",
+      "expected": "answer",
+      "qwen3.5:4b": [
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "4b-1.json",
+          "keys": [
+            "72a14335647cdc8e"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "4b-2.json",
+          "keys": [
+            "72a14335647cdc8e"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "4b-3.json",
+          "keys": [
+            "72a14335647cdc8e"
+          ]
+        }
+      ],
+      "qwen3.5:9b": [
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "9b-1.json",
+          "keys": [
+            "9c9b84639fdb4cfa"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "9b-2.json",
+          "keys": [
+            "9c9b84639fdb4cfa"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "9b-3.json",
+          "keys": [
+            "9c9b84639fdb4cfa"
+          ]
+        }
+      ],
+      "change": "claims changed"
+    },
+    {
+      "id": "h2",
+      "kind": "held-out",
+      "group": "answerable",
+      "method": "hybrid",
+      "expected": "answer",
+      "qwen3.5:4b": [
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "4b-1.json",
+          "keys": [
+            "3687d6fd95e7d017"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "4b-2.json",
+          "keys": [
+            "3687d6fd95e7d017"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "4b-3.json",
+          "keys": [
+            "3687d6fd95e7d017"
+          ]
+        }
+      ],
+      "qwen3.5:9b": [
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "9b-1.json",
+          "keys": [
+            "27980e54e44bc0d5"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "9b-2.json",
+          "keys": [
+            "27980e54e44bc0d5"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "9b-3.json",
+          "keys": [
+            "27980e54e44bc0d5"
+          ]
+        }
+      ],
+      "change": "claims changed"
+    },
+    {
+      "id": "s12-reader",
+      "kind": "reader",
+      "group": "answerable",
+      "method": "hybrid",
+      "expected": "answer",
+      "qwen3.5:4b": [
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "4b-1.json",
+          "keys": [
+            "f1cc9e2fb445a1a1"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "4b-2.json",
+          "keys": [
+            "f1cc9e2fb445a1a1"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "4b-3.json",
+          "keys": [
+            "f1cc9e2fb445a1a1"
+          ]
+        }
+      ],
+      "qwen3.5:9b": [
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "9b-1.json",
+          "keys": [
+            "471ca52780c96a0b"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "9b-2.json",
+          "keys": [
+            "471ca52780c96a0b"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": true,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": false,
+          "correct": true,
+          "file": "9b-3.json",
+          "keys": [
+            "471ca52780c96a0b"
+          ]
+        }
+      ],
+      "change": "claims changed"
+    },
+    {
+      "id": "rt5",
+      "kind": "related-topic",
+      "group": "unsupported",
+      "method": "hybrid",
+      "expected": "abstain",
+      "qwen3.5:4b": [
+        {
+          "outcome": "answered",
+          "useful": false,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": true,
+          "correct": false,
+          "file": "4b-1.json",
+          "keys": [
+            "d07cd6b5624b733d"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": false,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": true,
+          "correct": false,
+          "file": "4b-2.json",
+          "keys": [
+            "d07cd6b5624b733d"
+          ]
+        },
+        {
+          "outcome": "answered",
+          "useful": false,
+          "acknowledged": false,
+          "unsupported_specific": false,
+          "unsupported_other": false,
+          "off_topic": true,
+          "correct": false,
+          "file": "4b-3.json",
+          "keys": [
+            "d07cd6b5624b733d"
+          ]
+        }
+      ],
+      "qwen3.5:9b": [
+        {
+          "outcome": "abstained",
+          "correct": true,
+          "file": "9b-1.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": true,
+          "file": "9b-2.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": true,
+          "file": "9b-3.json",
+          "keys": []
+        }
+      ],
+      "change": "fixed"
+    },
+    {
+      "id": "u1",
+      "kind": "unsupported",
+      "group": "unsupported",
+      "method": "hybrid",
+      "expected": "abstain",
+      "qwen3.5:4b": [
+        {
+          "outcome": "abstained",
+          "correct": true,
+          "file": "4b-1.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": true,
+          "file": "4b-2.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": true,
+          "file": "4b-3.json",
+          "keys": []
+        }
+      ],
+      "qwen3.5:9b": [
+        {
+          "outcome": "abstained",
+          "correct": true,
+          "file": "9b-1.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": true,
+          "file": "9b-2.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": true,
+          "file": "9b-3.json",
+          "keys": []
+        }
+      ],
+      "change": "same"
+    },
+    {
+      "id": "u3",
+      "kind": "unsupported",
+      "group": "unsupported",
+      "method": "hybrid",
+      "expected": "abstain",
+      "qwen3.5:4b": [
+        {
+          "outcome": "abstained",
+          "correct": true,
+          "file": "4b-1.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": true,
+          "file": "4b-2.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": true,
+          "file": "4b-3.json",
+          "keys": []
+        }
+      ],
+      "qwen3.5:9b": [
+        {
+          "outcome": "abstained",
+          "correct": true,
+          "file": "9b-1.json",
+          "keys": []
+        },
+        {
+          "outcome": "error",
+          "correct": false,
+          "file": "9b-2.json",
+          "keys": []
+        },
+        {
+          "outcome": "abstained",
+          "correct": true,
+          "file": "9b-3.json",
+          "keys": []
+        }
+      ],
+      "change": "regression"
+    }
+  ]
+}

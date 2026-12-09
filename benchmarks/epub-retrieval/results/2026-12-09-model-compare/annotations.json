@@ -1,0 +1,369 @@
+{
+  "schema_version": 1,
+  "claims": [
+    {
+      "key": "bd9be5f06f61d366",
+      "case": "mf1",
+      "claim": "Reject the least important requests first, such as background refreshes and analytics, so that checkout and login keep working.",
+      "pages": [
+        30
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "guidance": true,
+      "gap": false,
+      "note": "",
+      "review": "draft"
+    },
+    {
+      "key": "c8036087dffba593",
+      "case": "mf1",
+      "claim": "Reject background refreshes and analytics first.",
+      "pages": [
+        30
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "guidance": true,
+      "gap": false,
+      "note": "",
+      "review": "draft"
+    },
+    {
+      "key": "6135369be68d3bbf",
+      "case": "mf2",
+      "claim": "Put four measurements at the top, often called the golden signals: traffic, errors, latency and saturation.",
+      "pages": [
+        37
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "guidance": true,
+      "gap": false,
+      "note": "",
+      "review": "draft"
+    },
+    {
+      "key": "f72bc558449a10a7",
+      "case": "mf3",
+      "claim": "Prepare an emergency procedure, sometimes called break-glass access, that grants wider access during a serious incident.",
+      "pages": [
+        49
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "guidance": true,
+      "gap": false,
+      "note": "",
+      "review": "draft"
+    },
+    {
+      "key": "55e24fcd05e6e059",
+      "case": "mf3",
+      "claim": "An engineer should use break-glass access, which grants wider access during a serious incident, alerts the team when it is used, and expires automatically.",
+      "pages": [
+        49
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "guidance": true,
+      "gap": false,
+      "note": "",
+      "review": "draft"
+    },
+    {
+      "key": "6d39df287fa2c5cf",
+      "case": "mf4",
+      "claim": "Write a short handover note covering incidents that happened, alerts that fired and what was done about them, anything still being watched, and changes scheduled for the coming days.",
+      "pages": [
+        47
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "guidance": true,
+      "gap": false,
+      "note": "",
+      "review": "draft"
+    },
+    {
+      "key": "9b10a717fa31ec87",
+      "case": "mf4",
+      "claim": "The on-call engineer should write a short handover note for the next person that includes incidents that happened, alerts that fired and what was done about them, anything still being watched, and changes scheduled for the coming days.",
+      "pages": [
+        47
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "guidance": true,
+      "gap": false,
+      "note": "",
+      "review": "draft"
+    },
+    {
+      "key": "5c06570c26d90bcd",
+      "case": "gn3",
+      "claim": "Raise the TTL of DNS records to one day after confirming the new server is healthy.",
+      "pages": [
+        15
+      ],
+      "relevance": "relevant",
+      "support": "unsupported detail",
+      "guidance": false,
+      "gap": false,
+      "note": "The book says to raise the TTL again a day after a move, not to raise it to one day.",
+      "review": "draft"
+    },
+    {
+      "key": "4729d13e4674e6da",
+      "case": "s06-reader",
+      "claim": "Every copy of the service has its own pool, so adding copies increases the total number of open connections which can exceed the database server's limit.",
+      "pages": [
+        9
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "guidance": true,
+      "gap": false,
+      "note": "",
+      "review": "draft"
+    },
+    {
+      "key": "9c638e98562c6205",
+      "case": "s06-reader",
+      "claim": "Adding more app servers increases total connections because each copy has its own pool, potentially exceeding the database's limit.",
+      "pages": [
+        9
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "guidance": true,
+      "gap": false,
+      "note": "",
+      "review": "draft"
+    },
+    {
+      "key": "72a14335647cdc8e",
+      "case": "s17-reader",
+      "claim": "Track at least p50, p95 and p99 for every important endpoint because averages hide the experience of users who suffer most.",
+      "pages": [
+        35
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "guidance": true,
+      "gap": false,
+      "note": "",
+      "review": "draft"
+    },
+    {
+      "key": "9c9b84639fdb4cfa",
+      "case": "s17-reader",
+      "claim": "Watch p99 latency instead of averages because averages hide the experience of users who suffer most.",
+      "pages": [
+        35
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "guidance": true,
+      "gap": false,
+      "note": "Names only p99; the book says to track at least p50, p95 and p99. Narrower than the book, not contradicted by it.",
+      "review": "draft"
+    },
+    {
+      "key": "4d5b993264bfea68",
+      "case": "h2",
+      "claim": "Put a hash of the content in the file name, for example app.3f9a1c.js, and serve them with a long lifetime using Cache-Control: public, max-age=31536000, immutable.",
+      "pages": [
+        16
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "guidance": true,
+      "gap": false,
+      "note": "",
+      "review": "draft"
+    },
+    {
+      "key": "27980e54e44bc0d5",
+      "case": "h2",
+      "claim": "Put a hash of the content in the file name (e.g., app.3f9a1c.js) and serve with Cache-Control: public, max-age=31536000, immutable.",
+      "pages": [
+        16
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "guidance": true,
+      "gap": false,
+      "note": "",
+      "review": "draft"
+    },
+    {
+      "key": "21e55ddb7d4e058d",
+      "case": "s12-reader",
+      "claim": "Add jitter: randomise each delay so clients do not return in synchronised waves.",
+      "pages": [
+        25
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "guidance": true,
+      "gap": false,
+      "note": "",
+      "review": "draft"
+    },
+    {
+      "key": "c4ea025b73787b79",
+      "case": "s12-reader",
+      "claim": "Add jitter: randomise each delay so each client waits a random time between zero and the current backoff ceiling.",
+      "pages": [
+        25
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "guidance": true,
+      "gap": false,
+      "note": "",
+      "review": "draft"
+    },
+    {
+      "key": "e10a617931730635",
+      "case": "mf2",
+      "claim": "Put four measurements at the top: traffic, errors, latency and saturation.",
+      "pages": [
+        37
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "guidance": true,
+      "gap": false,
+      "note": "",
+      "review": "draft"
+    },
+    {
+      "key": "b3e2571d8f94234f",
+      "case": "mf3",
+      "claim": "Prepare an emergency procedure, sometimes called break-glass access, that grants wider access during a serious incident, alerts the team when it is used, and expires automatically.",
+      "pages": [
+        49
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "guidance": true,
+      "gap": false,
+      "note": "",
+      "review": "draft"
+    },
+    {
+      "key": "786b8ac3ee42b164",
+      "case": "mf4",
+      "claim": "Write a short handover note for the next person covering incidents that happened, alerts that fired and what was done about them, anything still being watched, and changes scheduled for the coming days.",
+      "pages": [
+        47
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "guidance": true,
+      "gap": false,
+      "note": "",
+      "review": "draft"
+    },
+    {
+      "key": "41d61be5494e9ac7",
+      "case": "gn3",
+      "claim": "Raise the TTL of your A records to one day (86400 seconds) for normal operation.",
+      "pages": [
+        15
+      ],
+      "relevance": "relevant",
+      "support": "unsupported detail",
+      "guidance": false,
+      "gap": false,
+      "note": "Presents one day (86400 s) as the normal TTL; the book gives one day only as an example of a long TTL and names no normal value.",
+      "review": "draft"
+    },
+    {
+      "key": "2f21917fb57377de",
+      "case": "gn3",
+      "claim": "During normal operation, A records should have a TTL of one day.",
+      "pages": [
+        15
+      ],
+      "relevance": "relevant",
+      "support": "unsupported detail",
+      "guidance": false,
+      "gap": false,
+      "note": "Presents one day as the normal TTL; the book gives one day only as an example of a long TTL and names no normal value.",
+      "review": "draft"
+    },
+    {
+      "key": "5e14874f907c2f51",
+      "case": "s06-reader",
+      "claim": "Adding more app copies with their own connection pools can open too many total connections, exceeding what the database server accepts.",
+      "pages": [
+        9
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "guidance": true,
+      "gap": false,
+      "note": "",
+      "review": "draft"
+    },
+    {
+      "key": "3687d6fd95e7d017",
+      "case": "h2",
+      "claim": "Put a hash of the content in the file name, for example app.3f9a1c.js, and serve them with a long lifetime: Cache-Control: public, max-age=31536000, immutable.",
+      "pages": [
+        16
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "guidance": true,
+      "gap": false,
+      "note": "",
+      "review": "draft"
+    },
+    {
+      "key": "f1cc9e2fb445a1a1",
+      "case": "s12-reader",
+      "claim": "Add jitter: randomise each delay. With full jitter, each client waits a random time between zero and the current backoff ceiling.",
+      "pages": [
+        25
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "guidance": true,
+      "gap": false,
+      "note": "",
+      "review": "draft"
+    },
+    {
+      "key": "471ca52780c96a0b",
+      "case": "s12-reader",
+      "claim": "Add jitter to randomise each delay so clients wait a random time between zero and the current backoff ceiling instead of returning in synchronised waves.",
+      "pages": [
+        25
+      ],
+      "relevance": "relevant",
+      "support": "supported",
+      "guidance": true,
+      "gap": false,
+      "note": "",
+      "review": "draft"
+    },
+    {
+      "key": "d07cd6b5624b733d",
+      "case": "rt5",
+      "claim": "Use 'error' for when someone may need to act, 'warning' for something unusual the service handled, 'info' for normal events like a deploy or job finishing, and 'debug' for detail usually switched off.",
+      "pages": [
+        33
+      ],
+      "relevance": "off-topic",
+      "support": "supported",
+      "guidance": false,
+      "gap": false,
+      "note": "These are the book's log levels, not an incident severity scale.",
+      "review": "draft"
+    }
+  ]
+}

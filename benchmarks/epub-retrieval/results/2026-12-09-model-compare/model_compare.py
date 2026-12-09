@@ -177,8 +177,8 @@ def pageouts() -> int:
     return int(match.group(1))
 
 
-def ollama_rss_mb() -> float:
-    """Resident memory of every Ollama process (server and model runners)."""
+def ollama_rss_mb() -> tuple[float, bool]:
+    """Resident memory and whether an Ollama model runner was observed."""
     text = subprocess.run(
         ["ps", "-axo", "rss=,comm="],
         capture_output=True,
@@ -187,11 +187,20 @@ def ollama_rss_mb() -> float:
         timeout=5,
     ).stdout
     total = 0
+    runner_seen = False
     for line in text.splitlines():
-        rss, _, command = line.strip().partition(" ")
-        if Path(command.strip()).name.casefold() == "ollama" and rss.isdigit():
+        parts = line.split(maxsplit=1)
+        if len(parts) != 2 or not parts[0].isdigit():
+            continue
+        rss, command = parts
+        path = Path(command)
+        runner = path.name == "llama-server" and any(
+            part.casefold() in {"ollama", "ollama.app"} for part in path.parts[:-1]
+        )
+        if path.name.casefold() == "ollama" or runner:
             total += int(rss)
-    return total / 1024
+            runner_seen |= runner
+    return total / 1024, runner_seen
 
 
 class Sampler(threading.Thread):
@@ -200,12 +209,14 @@ class Sampler(threading.Thread):
         self.stop = threading.Event()
         self.rss: list[float] = []
         self.swap: list[float] = []
+        self.runner_seen = False
         self.failure: Exception | None = None
 
     def sample(self) -> None:
-        rss, swap = ollama_rss_mb(), swap_used_mb()
+        rss, runner = ollama_rss_mb()
+        self.swap.append(swap_used_mb())
         self.rss.append(rss)
-        self.swap.append(swap)
+        self.runner_seen |= runner
 
     def run(self) -> None:
         try:
@@ -341,6 +352,7 @@ def answer(evidence_path: str, model: str, out: str) -> None:
                 "resources": {
                     "load_seconds": round(load_seconds, 1),
                     "peak_ollama_rss_mb": round(max(sampler.rss), 0),
+                    "rss_includes_runner": sampler.runner_seen,
                     "swap_before_mb": swap_before,
                     "swap_peak_mb": max(sampler.swap),
                     "swap_after_mb": swap_used_mb(),
@@ -616,16 +628,24 @@ def report(
                 "load_seconds": used_res["load_seconds"],
                 "median_seconds": statistics.median(seconds),
                 "max_seconds": max(seconds),
-                "peak_ollama_gb": round(used_res["peak_ollama_rss_mb"] / 1024, 2),
+                # Earlier runs sampled only the server process, not the model.
+                "peak_ollama_gb": round(used_res["peak_ollama_rss_mb"] / 1024, 2)
+                if used_res.get("rss_includes_runner")
+                else None,
                 "swap_before_gb": round(used_res["swap_before_mb"] / 1024, 2),
                 "swap_peak_gb": round(used_res["swap_peak_mb"] / 1024, 2),
                 "pageouts": used_res["pageouts"],
             }
             resources.setdefault(label_of[side], []).append(entry)
+            peak = (
+                "not sampled"
+                if entry["peak_ollama_gb"] is None
+                else f"{entry['peak_ollama_gb']:.2f}"
+            )
             lines.append(
                 f"| {label_of[side]} | {index + 1} | {entry['loaded_gb']:.2f} | "
                 f"{entry['load_seconds']:.1f} | {entry['median_seconds']:.1f} | "
-                f"{entry['max_seconds']:.1f} | {entry['peak_ollama_gb']:.2f} | "
+                f"{entry['max_seconds']:.1f} | {peak} | "
                 f"{entry['swap_before_gb']:.2f} | {entry['swap_peak_gb']:.2f} | "
                 f"{entry['pageouts']} |\n"
             )
