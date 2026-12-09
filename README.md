@@ -19,6 +19,7 @@ and search run locally.
   - [Highlights and notes](#highlights-and-notes)
   - [Local storage](#local-storage)
     - [Database schema](#database-schema)
+  - [Back up and move your library](#back-up-and-move-your-library)
   - [Semantic index (experimental)](#semantic-index-experimental)
   - [Local-only access](#local-only-access)
 - [Ask questions](#ask-questions)
@@ -367,6 +368,70 @@ Verified printed-page mappings are future work.
 code. The schema uses 1-based physical page numbers throughout. The per-book
 index name uses a SHA-256 hash of the book ID, and the index is built from
 `passages` on first search.
+
+### Back up and move your library
+
+A backup is one ZIP file with the whole library: the original PDFs and EPUBs,
+titles, highlights and notes, saved answers, reading positions, settings, page
+text, OCR text and word positions, and semantic indexes. A restored library
+uses its OCR without Tesseract. It can reuse semantic indexes when the
+embedding model and its digest match. Otherwise, build them again from the
+library panel.
+
+Run these commands from the repository root. Back up the library in
+`FOLIOTRACE_DATA`, or `.foliotrace` when it isn't set:
+
+```sh
+uv run --locked python -m backend.backup create ~/foliotrace-backup.zip
+```
+
+Add `--from /path/to/folio-library` to back up another folder. You can back
+up while Foliotrace is running. The backup uses a consistent SQLite snapshot.
+When moving to another machine, stop Foliotrace before the final
+backup so that later changes aren't left behind. The command never replaces an
+existing file. If a book in the snapshot disappears before it is copied,
+the command stops and asks you to try again.
+
+Check a backup after copying it to the new machine. Verification uses
+temporary space for the database and leaves the archive and library untouched:
+
+```sh
+uv run --locked python -m backend.backup verify ~/foliotrace-backup.zip
+```
+
+Restore it into a folder that doesn't exist yet, then start Foliotrace with
+that folder:
+
+```sh
+uv run --locked python -m backend.backup restore ~/foliotrace-backup.zip --to ~/folio-library
+FOLIOTRACE_DATA="$HOME/folio-library" uv run --locked uvicorn backend.main:app
+```
+
+In Windows PowerShell:
+
+```powershell
+uv run --locked python -m backend.backup create "$HOME\foliotrace-backup.zip"
+uv run --locked python -m backend.backup verify "$HOME\foliotrace-backup.zip"
+uv run --locked python -m backend.backup restore "$HOME\foliotrace-backup.zip" --to "$HOME\folio-library"
+$env:FOLIOTRACE_DATA = "$HOME\folio-library"
+uv run --locked uvicorn backend.main:app
+```
+
+Restore checks the whole backup in a temporary sibling folder before
+publishing the completed library. The backup must contain exactly the books
+its database lists, and each book's SHA-256 must
+match its ID. The database must pass SQLite's integrity check, and its
+highlight, answer and reading-position counts must match the backup's
+manifest. A damaged, incomplete or unexpected backup stops with the reason,
+and the destination folder isn't created. Restore never writes into an
+existing folder, so your current library stays as it was. The destination
+filesystem must support an atomic move that refuses to overwrite an existing
+directory. Open a PDF and an EPUB in the restored library and check a
+highlight, a saved answer and a reading position before retiring the old
+library.
+
+The ZIP isn't encrypted. It contains readable copies of your books, notes and
+answers, so store it as carefully as the library itself.
 
 ### Semantic index (experimental)
 
