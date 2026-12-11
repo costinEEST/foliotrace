@@ -433,6 +433,9 @@ library.
 The ZIP isn't encrypted. It contains readable copies of your books, notes and
 answers, so store it as carefully as the library itself.
 
+For the hosted Windows test workflow, see
+[Verify backups on GitHub Actions](docs/windows-backup-verification.md).
+
 ### Semantic index (experimental)
 
 Foliotrace can embed each book's search passages with a local Ollama model in
